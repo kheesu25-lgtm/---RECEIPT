@@ -1,8 +1,17 @@
 import type { WalletEvent, WalletState } from './types.ts';
 import { runWallet } from './wallet.ts';
 
-/** 여행 기간. 정하지 않았으면 빈 글자. */
-export type Trip = { startDate: string; endDate: string };
+/**
+ * 여행 기간. 날짜는 일차를 나누는 데 쓰고, 정하지 않았으면 빈 글자다.
+ * label은 영수증에 날짜 대신 적는 자유로운 기간 표기다.
+ */
+export type Trip = { startDate: string; endDate: string; label?: string };
+
+/** 영수증 머리에 적을 기간. 직접 적은 표기가 있으면 그대로 쓴다. */
+export function periodText({ startDate, endDate, label }: Trip): string {
+  if (label) return label;
+  return startDate ? `${startDate} ~ ${endDate}` : '';
+}
 
 export const MAX_DAYS = 60;
 
@@ -18,6 +27,7 @@ function nextDay(date: string): string {
 
 /** 입력한 기간이 잘못됐으면 이유를, 괜찮으면 null을 돌려준다. */
 export function checkTrip({ startDate, endDate }: Trip): string | null {
+  if (!startDate && !endDate) return null;
   if (!isDate(startDate) || !isDate(endDate)) return '날짜를 2027-01-31 형식으로 입력하세요';
   if (endDate < startDate) return '돌아오는 날이 출발일보다 빠릅니다';
   const days = (Date.parse(endDate) - Date.parse(startDate)) / 86_400_000 + 1;
@@ -30,10 +40,14 @@ export const isPrepaid = (event: WalletEvent) => event.kind === 'spend' && event
  * 일차별 날짜. 기간을 정하지 않았으면 첫 기록부터 마지막 기록까지다.
  * 기간 뒤에 남긴 기록의 날짜도 빠지지 않게 넣는다.
  */
-export function tripDays(events: readonly WalletEvent[], trip: Trip, currency: string): string[] {
+export function tripDays(
+  events: readonly WalletEvent[], trip: Trip, currency: string, planDates: readonly string[] = [],
+): string[] {
   const dated = events
-    .filter((e) => !isPrepaid(e) && e.currency === currency && isDate(e.date))
+    .filter((e) => !isPrepaid(e) && e.currency === currency)
     .map((e) => e.date)
+    .concat(planDates)
+    .filter(isDate)
     .sort();
   const start = trip.startDate || dated[0];
   if (!start) return [];

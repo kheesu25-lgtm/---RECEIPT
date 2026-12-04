@@ -13,6 +13,13 @@ function relativeLuminance(hex: string): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
+/** 흑백 모드에서 쓰는 같은 밝기의 회색. 입력은 `#aabbcc` 형식이다. */
+export function grayHex(hex: string): string {
+  const [r, g, b] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+  const value = Math.round(0.299 * r + 0.587 * g + 0.114 * b).toString(16).padStart(2, '0');
+  return `#${value}${value}${value}`;
+}
+
 /** 두 색의 명암 대비 (1~21). */
 export function contrastRatio(a: string, b: string): number {
   const [low, high] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => x - y);

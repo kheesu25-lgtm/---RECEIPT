@@ -1,19 +1,21 @@
-/** RGBA 픽셀 배열의 밝기 (0~255). 투명한 부분은 흰 종이로 본다. */
+const grayOf = (data: Uint8ClampedArray, i: number) => 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+
+/** 하프톤 점 크기를 정할 밝기 (0~255). 투명한 부분은 흰 종이로 본다. */
 function luminance(data: Uint8ClampedArray, i: number): number {
-  const gray = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
   const alpha = data[i + 3] / 255;
-  return gray * alpha + 255 * (1 - alpha);
+  return grayOf(data, i) * alpha + 255 * (1 - alpha);
 }
 
-function paint(data: Uint8ClampedArray, i: number, value: number) {
+/** 투명도는 원본을 따라 배경을 지운 스티커의 모양이 남게 한다. */
+function paint(data: Uint8ClampedArray, i: number, value: number, alpha: number) {
   data[i] = data[i + 1] = data[i + 2] = value;
-  data[i + 3] = 255;
+  data[i + 3] = alpha;
 }
 
 /** 원본을 바꾸지 않고 흑백으로 변환한 새 배열을 돌려준다. */
 export function toGrayscale(source: Uint8ClampedArray): Uint8ClampedArray<ArrayBuffer> {
   const out = new Uint8ClampedArray(source.length);
-  for (let i = 0; i < source.length; i += 4) paint(out, i, luminance(source, i));
+  for (let i = 0; i < source.length; i += 4) paint(out, i, grayOf(source, i), source[i + 3]);
   return out;
 }
 
@@ -39,7 +41,8 @@ export function toHalftone(
       for (let y = top; y < bottom; y++) {
         for (let x = left; x < right; x++) {
           const distance = Math.hypot(x + 0.5 - left - cell / 2, y + 0.5 - top - cell / 2);
-          paint(out, (y * width + x) * 4, darkness > 0.01 && distance <= radius ? 17 : 255);
+          const i = (y * width + x) * 4;
+          paint(out, i, darkness > 0.01 && distance <= radius ? 17 : 255, source[i + 3]);
         }
       }
     }

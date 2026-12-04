@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Image, PanResponder, Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 
 import { moveTo, resize, rotate, stick, type PhotoLayout } from '../domain/layout.ts';
@@ -6,7 +6,7 @@ import { dotCells, type DotCell, type Mode } from '../domain/saved.ts';
 import { Chip, mono } from './Chip.tsx';
 // 확장자를 빼야 웹에서 photoStore.web.ts가 선택된다.
 import { photoStore } from './photoStore';
-import type { Photo, Shown } from './photoTypes.ts';
+import { CAMERA_DENIED, type Photo, type PhotoSource, type Shown } from './photoTypes.ts';
 import { useTheme } from './theme.ts';
 
 const dotNames: Record<DotCell, string> = { 6: '작은 점', 9: '중간 점', 13: '큰 점' };
@@ -24,14 +24,15 @@ export function usePhotos() {
   }, []);
 
   /** 새로 넣은 사진을 돌려준다. */
-  const add = async (): Promise<Photo[]> => {
+  const add = async (source: PhotoSource = 'photos'): Promise<Photo[]> => {
     setError('');
     try {
-      const added = await photoStore.add();
+      const added = await photoStore.add(source);
       append(added);
       return added;
-    } catch {
-      setError('사진을 모두 저장하지 못했습니다. 앱을 다시 열어 확인하세요');
+    } catch (problem) {
+      const denied = problem instanceof Error && problem.message === CAMERA_DENIED;
+      setError(denied ? CAMERA_DENIED : '사진을 모두 저장하지 못했습니다. 앱을 다시 열어 확인하세요');
       return [];
     }
   };
@@ -51,9 +52,8 @@ export function usePhotos() {
   return { photos, error, add, remove };
 }
 
-function PhotoImage({ photo, mode, cell }: { photo: Photo; mode: Mode; cell: DotCell }) {
-  const theme = useTheme();
-  const textStyle = [styles.text, { color: theme.ink }];
+/** 모드에 맞게 변환한 그림을 만든다. */
+export function useShown(photo: Photo, mode: Mode, cell: DotCell) {
   const [shown, setShown] = useState<Shown>();
   const [error, setError] = useState('');
   // 하프톤이 아니면 점 크기가 바뀌어도 다시 만들 필요가 없다.
@@ -71,16 +71,26 @@ function PhotoImage({ photo, mode, cell }: { photo: Photo; mode: Mode; cell: Dot
     };
   }, [photo, mode, usedCell]);
 
+  return { shown, error };
+}
+
+function PhotoImage({ photo, mode, cell }: { photo: Photo; mode: Mode; cell: DotCell }) {
+  const theme = useTheme();
+  const textStyle = [styles.text, { color: theme.ink }];
+  const { shown, error } = useShown(photo, mode, cell);
+
   if (error) return <Text style={textStyle}>{error}</Text>;
   if (!shown) return <Text style={textStyle}>변환 중…</Text>;
   return <Image source={{ uri: shown.uri }} style={{ width: '100%', aspectRatio: shown.ratio }} />;
 }
 
 type PlacedProps = {
-  photo: Photo;
+  /** 화면 낭독기와 선택에 쓰는 이름 */
+  name: string;
+  children: ReactNode;
+  /** 붙인 것끼리 겹칠 때의 순서 */
+  level?: number;
   layout: PhotoLayout;
-  mode: Mode;
-  cell: DotCell;
   selected: boolean;
   paper: { width: number; height: number };
   onSelect: () => void;
@@ -91,9 +101,20 @@ type PlacedProps = {
   readOnly: boolean;
 };
 
-/** 영수증 안이나 위에 놓인 사진 한 장. 누르면 선택되고, 붙인 사진은 선택한 뒤 끌어서 옮긴다. */
-export function PlacedPhoto(props: PlacedProps) {
-  const { photo, layout, mode, cell, selected, paper, onSelect, onChange, onMeasure, readOnly } = props;
+type PhotoProps = Omit<PlacedProps, 'name' | 'children' | 'level'> & { photo: Photo; mode: Mode; cell: DotCell };
+
+/** 영수증 안이나 위에 놓인 사진 한 장 */
+export function PlacedPhoto({ photo, mode, cell, ...place }: PhotoProps) {
+  return (
+    <Placed {...place} name="사진 선택">
+      <PhotoImage photo={photo} mode={mode} cell={cell} />
+    </Placed>
+  );
+}
+
+/** 영수증에 놓은 사진이나 테이프. 누르면 선택되고, 붙인 것은 선택한 뒤 끌어서 옮긴다. */
+export function Placed(props: PlacedProps) {
+  const { name, children, level = 1, layout, selected, paper, onSelect, onChange, onMeasure, readOnly } = props;
   const theme = useTheme();
   const floating = layout.placement === 'float';
   const draggable = floating && selected && paper.width > 0;
@@ -131,7 +152,7 @@ export function PlacedPhoto(props: PlacedProps) {
         left: layout.x * paper.width + offset.x,
         top: layout.y * paper.width + offset.y,
         width: layout.width * paper.width,
-        zIndex: selected ? 2 : 1,
+        zIndex: selected ? level + 1 : level,
       }
     : { width: `${layout.width * 100}%`, alignSelf: 'center', marginVertical: 6 };
   // 웹의 터치 화면에서 끄는 동안 화면이 같이 스크롤되지 않게 한다.
@@ -146,13 +167,13 @@ export function PlacedPhoto(props: PlacedProps) {
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="사진 선택"
+        accessibilityLabel={name}
         accessibilityState={{ selected }}
         disabled={readOnly}
         onPress={onSelect}
         style={[styles.frame, { borderColor: selected ? theme.accent : 'transparent' }]}
       >
-        <PhotoImage photo={photo} mode={mode} cell={cell} />
+        {children}
       </Pressable>
     </View>
   );
@@ -193,10 +214,11 @@ type ToolbarProps = {
   onStep: (step: -1 | 1) => void;
   onRemove: () => void;
   onDone: () => void;
-};
+  /** 이 사진을 영수증으로 오린다. */
+  onCut: () => void;};
 
 /** 선택한 사진을 편집하는 화면 아래 도구 모음 */
-export function PhotoToolbar({ layout, currentY, onChange, onStep, onRemove, onDone }: ToolbarProps) {
+export function PhotoToolbar({ layout, currentY, onChange, onStep, onRemove, onDone, onCut }: ToolbarProps) {
   const theme = useTheme();
   const floating = layout.placement === 'float';
   return (
@@ -219,6 +241,7 @@ export function PhotoToolbar({ layout, currentY, onChange, onStep, onRemove, onD
             <Chip label="▼ 아래로" selected={false} onPress={() => onStep(1)} />
           </>
         )}
+        <Chip label="영수증으로 오리기" selected={false} onPress={onCut} />
         <Chip label="사진 삭제" selected={false} onPress={onRemove} />
         <Chip label="완료" selected onPress={onDone} />
       </View>

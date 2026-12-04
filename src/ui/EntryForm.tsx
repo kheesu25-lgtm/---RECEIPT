@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { countries, parseAmount, type Country } from '../domain/countries.ts';
+import { parseTime, type Plan } from '../domain/plan.ts';
+import { isDate } from '../domain/trip.ts';
 import type { WalletEvent } from '../domain/types.ts';
 import { Chip, mono } from './Chip.tsx';
 import { useTheme } from './theme.ts';
 
-type Kind = 'spend' | 'prepaid' | 'openingCash' | 'exchange';
+type Kind = 'spend' | 'prepaid' | 'openingCash' | 'exchange' | 'plan';
 
 export const today = () => {
   const now = new Date();
@@ -14,10 +16,16 @@ export const today = () => {
   return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
 };
 
-/** 영수증이 없어도 지출·항공·숙소·가져간 돈·환전을 직접 적는다. */
-type Props = { country: Country; defaultDate: string; onAdd: (event: WalletEvent) => void };
+type Props = {
+  country: Country;
+  defaultDate: string;
+  onAdd: (event: WalletEvent) => void;
+  onAddPlan: (plan: Omit<Plan, 'id'>) => void;
+};
 
-export function EntryForm({ country, defaultDate, onAdd }: Props) {
+/** 영수증이 없어도 지출·항공·숙소·가져간 돈·환전·일정을 직접 적는다. */
+export function EntryForm({ country, defaultDate, onAdd, onAddPlan }: Props) {
+  const [time, setTime] = useState('');
   const [kind, setKind] = useState<Kind>('spend');
   const [method, setMethod] = useState<'cash' | 'card'>('cash');
   const [category, setCategory] = useState<'flight' | 'lodging'>('flight');
@@ -40,14 +48,26 @@ export function EntryForm({ country, defaultDate, onAdd }: Props) {
   const currency = activeKind === 'prepaid' && paidInKrw ? 'KRW' : country.currency;
   const digits = countries.find((c) => c.currency === currency)?.digits;
 
+  const submitPlan = () => {
+    const at = parseTime(time);
+    if (!isDate(date.trim())) return setError('달력에 있는 날짜를 2027-01-31 형식으로 입력하세요');
+    if (at === null) return setError('시각을 09:30 형식으로 입력하거나 비워 두세요');
+    if (!memo.trim()) return setError('일정 내용을 입력하세요');
+    onAddPlan({ date: date.trim(), time: at, title: memo.trim() });
+    setTime('');
+    setMemo('');
+    setError('');
+  };
+
   const submit = () => {
+    if (activeKind === 'plan') return submitPlan();
     const value = parseAmount(amount, currency);
     if (value === null || ((activeKind === 'openingCash' || activeKind === 'exchange') && value < 0)) {
       setError(digits === 0 ? '금액을 정수로 입력하세요' : '금액을 소수 둘째 자리까지 입력하세요');
       return;
     }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date.trim())) {
-      setError('날짜를 2027-01-31 형식으로 입력하세요');
+    if (!isDate(date.trim())) {
+      setError('달력에 있는 날짜를 2027-01-31 형식으로 입력하세요');
       return;
     }
     const entry = { date: date.trim(), currency, amount: value };
@@ -89,6 +109,7 @@ export function EntryForm({ country, defaultDate, onAdd }: Props) {
         {!domestic && (
           <Chip label="환전" selected={activeKind === 'exchange'} onPress={() => setKind('exchange')} />
         )}
+        <Chip label="일정" selected={activeKind === 'plan'} onPress={() => setKind('plan')} />
       </View>
       {activeKind === 'prepaid' && (
         <>
@@ -105,14 +126,28 @@ export function EntryForm({ country, defaultDate, onAdd }: Props) {
         </>
       )}
       <TextInput style={inputStyle} value={date} onChangeText={setDate} accessibilityLabel="날짜" placeholder="날짜" />
-      <TextInput
-        style={inputStyle}
-        value={amount}
-        onChangeText={setAmount}
-        accessibilityLabel="금액"
-        placeholder={`금액 (${currency})`}
-        keyboardType="numbers-and-punctuation"
-      />
+      {activeKind === 'plan' ? (
+        <>
+          <TextInput
+            style={inputStyle}
+            value={time}
+            onChangeText={setTime}
+            accessibilityLabel="시각"
+            placeholder="시각 (예: 09:30, 선택)"
+            keyboardType="numbers-and-punctuation"
+          />
+          <TextInput style={inputStyle} value={memo} onChangeText={setMemo} accessibilityLabel="일정 내용" placeholder="일정 (예: 오사카성)" />
+        </>
+      ) : (
+        <TextInput
+          style={inputStyle}
+          value={amount}
+          onChangeText={setAmount}
+          accessibilityLabel="금액"
+          placeholder={`금액 (${currency})`}
+          keyboardType="numbers-and-punctuation"
+        />
+      )}
       {activeKind === 'exchange' && (
         <TextInput
           style={inputStyle}
@@ -133,7 +168,7 @@ export function EntryForm({ country, defaultDate, onAdd }: Props) {
         </>
       )}
       {!!error && <Text style={[styles.error, { color: theme.error }]}>{error}</Text>}
-      <Chip label="직접 입력 저장" selected onPress={submit} />
+      <Chip label={activeKind === 'plan' ? '일정 저장' : '직접 입력 저장'} selected onPress={submit} />
     </View>
   );
 }

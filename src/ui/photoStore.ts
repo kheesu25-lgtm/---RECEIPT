@@ -4,7 +4,7 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 
 import { filterPng } from '../domain/pngFilter.ts';
-import { MAX_WIDTH, newPhotoId, type Photo, type PhotoStore } from './photoTypes.ts';
+import { CAMERA_DENIED, MAX_WIDTH, newPhotoId, type Photo, type PhotoStore } from './photoTypes.ts';
 
 function photoFolder(): Directory {
   const folder = new Directory(Paths.document, 'photos');
@@ -25,8 +25,13 @@ export const photoStore: PhotoStore = {
       .map(toPhoto);
   },
 
-  async add() {
-    const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: true });
+  async add(source) {
+    if (source === 'camera' && !(await ImagePicker.requestCameraPermissionsAsync()).granted) {
+      throw new Error(CAMERA_DENIED);
+    }
+    const picked = source === 'camera'
+      ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'] })
+      : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: source === 'photos' });
     if (picked.canceled) return [];
     const folder = photoFolder();
     const added: Photo[] = [];

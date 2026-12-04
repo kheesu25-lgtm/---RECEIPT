@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
-  addDay, checkTrip, dailyAllowance, daySummary, defaultPage, removeLastDay, selectionLabel, settle, spentOf, tripDays,
+  addDay, checkTrip, dailyAllowance, daySummary, defaultPage, periodText, removeLastDay, selectionLabel, settle, spentOf, tripDays,
 } from '../src/domain/trip.ts';
 import type { WalletEvent } from '../src/domain/types.ts';
 
@@ -80,4 +80,13 @@ test('잘못된 기간은 거부한다', () => {
   assert.ok(checkTrip({ startDate: '2027-02-30', endDate: '2027-03-01' }));
   assert.ok(checkTrip({ startDate: '2027-01-10', endDate: '2027-01-09' }));
   assert.ok(checkTrip({ startDate: '2027-01-01', endDate: '2027-12-31' }));
+});
+
+test('기간은 날짜 없이 자유롭게 적을 수 있고, 적은 표기가 날짜보다 먼저 보인다', () => {
+  const free = { startDate: '', endDate: '', label: '벚꽃 필 때부터\n질 때까지' };
+  assert.equal(checkTrip(free), null);
+  assert.equal(periodText(free), free.label);
+  assert.equal(periodText({ ...trip, label: '3박 4일' }), '3박 4일');
+  assert.equal(periodText(trip), '2027-01-10 ~ 2027-01-13');
+  assert.equal(periodText({ startDate: '', endDate: '' }), '');
 });

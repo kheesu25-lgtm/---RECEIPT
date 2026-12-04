@@ -1,15 +1,32 @@
-import type { ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { StyleSheet, Text, View, type TextProps } from 'react-native';
 
 import { formatMoney } from '../domain/countries.ts';
+import { maskMoney } from '../domain/mask.ts';
 import type { WalletEvent } from '../domain/types.ts';
 import { mono } from './Chip.tsx';
 import { useTheme } from './theme.ts';
 
+/** 공유용 미리보기에서 금액을 가릴지 */
+export const HideMoney = createContext(false);
+
+/** 금액을 가리는 중이면 글자 속 금액을 바꿔 돌려주는 함수를 만든다. */
+export function useMoneyText() {
+  const hidden = useContext(HideMoney);
+  return (node: ReactNode): ReactNode => {
+    if (!hidden) return node;
+    // JSX에서 나뉜 글자는 이어 붙여야 기호와 숫자를 함께 가릴 수 있다.
+    const parts = Array.isArray(node) ? node : [node];
+    const plain = parts.every((p) => typeof p === 'string' || typeof p === 'number');
+    return plain ? maskMoney(parts.join('')) : node;
+  };
+}
+
 /** 테마의 글자색을 따르는 글자 */
-export function Ink({ style, muted, ...props }: TextProps & { muted?: boolean }) {
+export function Ink({ style, muted, children, ...props }: TextProps & { muted?: boolean }) {
   const theme = useTheme();
-  return <Text {...props} style={[{ color: muted ? theme.muted : theme.ink }, style]} />;
+  const shown = useMoneyText();
+  return <Text {...props} style={[{ color: muted ? theme.muted : theme.ink }, style]}>{shown(children)}</Text>;
 }
 
 export function Row({ label, value, bold }: { label: string; value: string; bold?: boolean }) {

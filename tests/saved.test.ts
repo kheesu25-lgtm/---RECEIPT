@@ -11,6 +11,9 @@ test('저장한 기록과 설정을 그대로 되살린다', () => {
   const state: SavedState = {
     countryCode: 'US', mode: 'halftone', dotCell: 13, accentColor: '#112233', paperColor: null, inkColor: '#445566',
     events, trip: { startDate: '2027-01-10', endDate: '2027-01-13' }, separateCard: true, photoLayouts:{ p1: { ...defaultLayout, placement: 'float', rotation: -6 } },
+    plans: [{ id: 'p', date: '2027-01-10', time: '09:00', title: '오사카성' }],
+    tapes: { t1: { kind: 'tape', color: 1, pattern: 'dot', layout: { ...defaultLayout, placement: 'float', rotation: 45 } } },
+    cuts: { 'saved-0': { photoId: 'p2', store: { x: 0, y: 0, w: 1, h: 0.2 }, total: { x: 0.1, y: 0.5, w: 0.8, h: 0.1 } } },
   };
   assert.deepEqual(deserialize(serialize(state)), state);
 });

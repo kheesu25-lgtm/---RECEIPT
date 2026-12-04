@@ -1,6 +1,6 @@
 // 웹: 사진 원본은 용량이 커서 IndexedDB에 저장하고, 캔버스로 변환한다.
 import { toGrayscale, toHalftone } from '../domain/imageFilter.ts';
-import { MAX_WIDTH, newPhotoId, type Photo, type PhotoStore } from './photoTypes.ts';
+import { MAX_WIDTH, newPhotoId, type Photo, type PhotoSource, type PhotoStore } from './photoTypes.ts';
 
 const DB = 'travel-receipt';
 const STORE = 'photos';
@@ -28,12 +28,14 @@ async function run<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) =>
 
 const toPhoto = ({ id, blob }: Stored): Photo => ({ id, uri: URL.createObjectURL(blob) });
 
-function chooseFiles(): Promise<File[]> {
+function chooseFiles(source: PhotoSource): Promise<File[]> {
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = 'image/*';
-    input.multiple = true;
+    input.multiple = source === 'photos';
+    // 휴대폰 브라우저에서는 카메라가 바로 열린다. PC에서는 파일 선택이 된다.
+    if (source === 'camera') input.setAttribute('capture', 'environment');
     input.hidden = true;
     const done = () => {
       input.remove();
@@ -51,9 +53,9 @@ export const photoStore: PhotoStore = {
     return (await run<Stored[]>('readonly', (store) => store.getAll())).map(toPhoto);
   },
 
-  async add() {
+  async add(source) {
     const added: Photo[] = [];
-    for (const [index, file] of (await chooseFiles()).entries()) {
+    for (const [index, file] of (await chooseFiles(source)).entries()) {
       const stored = { id: newPhotoId(index), blob: file };
       await run('readwrite', (store) => store.put(stored));
       added.push(toPhoto(stored));

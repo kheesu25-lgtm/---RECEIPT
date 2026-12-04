@@ -1,6 +1,9 @@
 import { normalizeHex } from './color.ts';
 import { countries } from './countries.ts';
+import { isCut, type Cut } from './cut.ts';
 import { isLayout, type PhotoLayout } from './layout.ts';
+import { isPlan, type Plan } from './plan.ts';
+import { isTape, type Tape } from './tape.ts';
 import { isDate, type Trip } from './trip.ts';
 import type { WalletEvent } from './types.ts';
 import { runWallet } from './wallet.ts';
@@ -26,6 +29,11 @@ export type SavedState = {
   separateCard: boolean;
   /** 사진 id별 배치. 없는 사진은 처음 배치를 쓴다. */
   photoLayouts: Record<string, PhotoLayout>;
+  /** 지출 id별 영수증 조각 */
+  cuts: Record<string, Cut>;
+  /** 마스킹 테이프 id별 모양과 배치 */
+  tapes: Record<string, Tape>;
+  plans: Plan[];
 };
 
 export const initialState: SavedState = {
@@ -39,6 +47,9 @@ export const initialState: SavedState = {
   trip: { startDate: '', endDate: '' },
   separateCard: false,
   photoLayouts: {},
+  cuts: {},
+  tapes: {},
+  plans: [],
 };
 
 const VERSION = 1;
@@ -84,11 +95,19 @@ export function deserialize(text: string): SavedState | null {
       trip: {
         startDate: isDate(String(data.trip?.startDate)) ? data.trip.startDate : '',
         endDate: isDate(String(data.trip?.endDate)) ? data.trip.endDate : '',
+        ...(typeof data.trip?.label === 'string' && data.trip.label ? { label: data.trip.label } : {}),
       },
       separateCard: data.separateCard === true,
       photoLayouts: Object.fromEntries(
         Object.entries(data.photoLayouts ?? {}).filter((entry): entry is [string, PhotoLayout] => isLayout(entry[1])),
       ),
+      cuts: Object.fromEntries(
+        Object.entries(data.cuts ?? {}).filter((entry): entry is [string, Cut] => isCut(entry[1])),
+      ),
+      tapes: Object.fromEntries(
+        Object.entries(data.tapes ?? {}).filter((entry): entry is [string, Tape] => isTape(entry[1])),
+      ),
+      plans: Array.isArray(data.plans) ? data.plans.filter(isPlan) : [],
     };
   } catch {
     return null;
