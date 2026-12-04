@@ -1,0 +1,90 @@
+// 웹: 사진 원본은 용량이 커서 IndexedDB에 저장하고, 캔버스로 변환한다.
+import { toGrayscale, toHalftone } from '../domain/imageFilter.ts';
+import { MAX_WIDTH, newPhotoId, type Photo, type PhotoStore } from './photoTypes.ts';
+
+const DB = 'travel-receipt';
+const STORE = 'photos';
+
+type Stored = { id: string; blob: Blob };
+
+function open(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB, 1);
+    request.onupgradeneeded = () => request.result.createObjectStore(STORE, { keyPath: 'id' });
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function run<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  const db = await open();
+  return new Promise<T>((resolve, reject) => {
+    const transaction = db.transaction(STORE, mode);
+    const request = work(transaction.objectStore(STORE));
+    transaction.oncomplete = () => resolve(request.result);
+    transaction.onabort = () => reject(transaction.error);
+  }).finally(() => db.close());
+}
+
+const toPhoto = ({ id, blob }: Stored): Photo => ({ id, uri: URL.createObjectURL(blob) });
+
+function chooseFiles(): Promise<File[]> {
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.multiple = true;
+    input.hidden = true;
+    const done = () => {
+      input.remove();
+      resolve(Array.from(input.files ?? []));
+    };
+    input.onchange = done;
+    input.oncancel = done;
+    document.body.appendChild(input);
+    input.click();
+  });
+}
+
+export const photoStore: PhotoStore = {
+  async load() {
+    return (await run<Stored[]>('readonly', (store) => store.getAll())).map(toPhoto);
+  },
+
+  async add() {
+    const added: Photo[] = [];
+    for (const [index, file] of (await chooseFiles()).entries()) {
+      const stored = { id: newPhotoId(index), blob: file };
+      await run('readwrite', (store) => store.put(stored));
+      added.push(toPhoto(stored));
+    }
+    return added;
+  },
+
+  async remove(photo) {
+    await run('readwrite', (store) => store.delete(photo.id));
+    URL.revokeObjectURL(photo.uri);
+  },
+
+  convert({ uri }, mode, cell) {
+    return new Promise((resolve, reject) => {
+      const image = new window.Image();
+      image.onerror = () => reject(new Error('이미지를 읽을 수 없습니다'));
+      image.onload = () => {
+        const ratio = image.width / image.height;
+        if (mode === 'color') return resolve({ uri, ratio });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.min(image.width, MAX_WIDTH);
+        canvas.height = Math.max(1, Math.round(canvas.width / ratio));
+        const context = canvas.getContext('2d');
+        if (!context) return reject(new Error('이미지를 변환할 수 없습니다'));
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        const { data, width, height } = context.getImageData(0, 0, canvas.width, canvas.height);
+        const result = mode === 'mono' ? toGrayscale(data) : toHalftone(data, width, height, cell);
+        context.putImageData(new ImageData(result, width, height), 0, 0);
+        resolve({ uri: canvas.toDataURL('image/png'), ratio });
+      };
+      image.src = uri;
+    });
+  },
+};

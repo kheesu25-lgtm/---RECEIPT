@@ -1,0 +1,236 @@
+import { useEffect, useRef, useState } from 'react';
+import { Image, PanResponder, Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+
+import { moveTo, resize, rotate, stick, type PhotoLayout } from '../domain/layout.ts';
+import { dotCells, type DotCell, type Mode } from '../domain/saved.ts';
+import { Chip, mono } from './Chip.tsx';
+// 확장자를 빼야 웹에서 photoStore.web.ts가 선택된다.
+import { photoStore } from './photoStore';
+import type { Photo, Shown } from './photoTypes.ts';
+import { useTheme } from './theme.ts';
+
+const dotNames: Record<DotCell, string> = { 6: '작은 점', 9: '중간 점', 13: '큰 점' };
+
+/** 저장한 사진 목록을 불러오고 추가·삭제한다. */
+export function usePhotos() {
+  const [photos, setPhotos] = useState<Photo[]>([]);
+  const [error, setError] = useState('');
+
+  const append = (added: Photo[]) =>
+    setPhotos((list) => [...list, ...added.filter((p) => !list.some((item) => item.id === p.id))]);
+
+  useEffect(() => {
+    photoStore.load().then(append, () => setError('저장된 사진을 불러오지 못했습니다'));
+  }, []);
+
+  /** 새로 넣은 사진을 돌려준다. */
+  const add = async (): Promise<Photo[]> => {
+    setError('');
+    try {
+      const added = await photoStore.add();
+      append(added);
+      return added;
+    } catch {
+      setError('사진을 모두 저장하지 못했습니다. 앱을 다시 열어 확인하세요');
+      return [];
+    }
+  };
+
+  const remove = async (photo: Photo) => {
+    setError('');
+    try {
+      await photoStore.remove(photo);
+      setPhotos((list) => list.filter((item) => item.id !== photo.id));
+      return true;
+    } catch {
+      setError('사진을 삭제하지 못했습니다');
+      return false;
+    }
+  };
+
+  return { photos, error, add, remove };
+}
+
+function PhotoImage({ photo, mode, cell }: { photo: Photo; mode: Mode; cell: DotCell }) {
+  const theme = useTheme();
+  const textStyle = [styles.text, { color: theme.ink }];
+  const [shown, setShown] = useState<Shown>();
+  const [error, setError] = useState('');
+  // 하프톤이 아니면 점 크기가 바뀌어도 다시 만들 필요가 없다.
+  const usedCell: DotCell = mode === 'halftone' ? cell : 9;
+
+  useEffect(() => {
+    let active = true;
+    setError('');
+    photoStore.convert(photo, mode, usedCell).then(
+      (next) => active && setShown(next),
+      () => active && setError('이미지를 변환할 수 없습니다'),
+    );
+    return () => {
+      active = false;
+    };
+  }, [photo, mode, usedCell]);
+
+  if (error) return <Text style={textStyle}>{error}</Text>;
+  if (!shown) return <Text style={textStyle}>변환 중…</Text>;
+  return <Image source={{ uri: shown.uri }} style={{ width: '100%', aspectRatio: shown.ratio }} />;
+}
+
+type PlacedProps = {
+  photo: Photo;
+  layout: PhotoLayout;
+  mode: Mode;
+  cell: DotCell;
+  selected: boolean;
+  paper: { width: number; height: number };
+  onSelect: () => void;
+  onChange: (layout: PhotoLayout) => void;
+  /** 종이 안에서의 세로 위치와 높이. 붙이기를 시작할 위치와 이미지 여백을 정할 때 쓴다. */
+  onMeasure: (y: number, height: number) => void;
+  /** 미리보기에서는 선택하지 않는다. */
+  readOnly: boolean;
+};
+
+/** 영수증 안이나 위에 놓인 사진 한 장. 누르면 선택되고, 붙인 사진은 선택한 뒤 끌어서 옮긴다. */
+export function PlacedPhoto(props: PlacedProps) {
+  const { photo, layout, mode, cell, selected, paper, onSelect, onChange, onMeasure, readOnly } = props;
+  const theme = useTheme();
+  const floating = layout.placement === 'float';
+  const draggable = floating && selected && paper.width > 0;
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const latest = useRef({ draggable, layout, paper, onChange });
+  latest.current = { draggable, layout, paper, onChange };
+
+  const [responder] = useState(() => {
+    // 끌기를 넘겨받는 순간 이동 거리가 0부터 다시 세어지므로, 그 전에 움직인 거리를 따로 기억한다.
+    let carried = { x: 0, y: 0 };
+    const wants = (_: unknown, g: { dx: number; dy: number }) => {
+      const yes = latest.current.draggable && Math.abs(g.dx) + Math.abs(g.dy) > 3;
+      if (yes) carried = { x: g.dx, y: g.dy };
+      return yes;
+    };
+    return PanResponder.create({
+      onMoveShouldSetPanResponder: wants,
+      onMoveShouldSetPanResponderCapture: wants,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderMove: (_, g) => setOffset({ x: carried.x + g.dx, y: carried.y + g.dy }),
+      onPanResponderRelease: (_, g) => {
+        const { layout: from, paper: size, onChange: change } = latest.current;
+        setOffset({ x: 0, y: 0 });
+        const x = from.x + (carried.x + g.dx) / size.width;
+        const y = from.y + (carried.y + g.dy) / size.width;
+        change(moveTo(from, x, y, size.height / size.width));
+      },
+      onPanResponderTerminate: () => setOffset({ x: 0, y: 0 }),
+    });
+  });
+
+  const place: ViewStyle = floating
+    ? {
+        position: 'absolute',
+        left: layout.x * paper.width + offset.x,
+        top: layout.y * paper.width + offset.y,
+        width: layout.width * paper.width,
+        zIndex: selected ? 2 : 1,
+      }
+    : { width: `${layout.width * 100}%`, alignSelf: 'center', marginVertical: 6 };
+  // 웹의 터치 화면에서 끄는 동안 화면이 같이 스크롤되지 않게 한다.
+  const noScroll = Platform.OS === 'web' && draggable ? ({ touchAction: 'none', userSelect: 'none' } as ViewStyle) : null;
+
+  return (
+    <View
+      {...responder.panHandlers}
+      onLayout={(e) => onMeasure(e.nativeEvent.layout.y, e.nativeEvent.layout.height)}
+      // 폭이 100%를 넘으면 가운데 정렬로 양옆이 똑같이 삐져나간다.
+      style={[place, noScroll, { transform: [{ rotate: `${layout.rotation}deg` }] }]}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="사진 선택"
+        accessibilityState={{ selected }}
+        disabled={readOnly}
+        onPress={onSelect}
+        style={[styles.frame, { borderColor: selected ? theme.accent : 'transparent' }]}
+      >
+        <PhotoImage photo={photo} mode={mode} cell={cell} />
+      </Pressable>
+    </View>
+  );
+}
+
+type ControlsProps = {
+  mode: Mode;
+  cell: DotCell;
+  count: number;
+  error: string;
+  onAdd: () => void;
+  onCellChange: (cell: DotCell) => void;
+};
+
+export function PhotoControls({ mode, cell, count, error, onAdd, onCellChange }: ControlsProps) {
+  const theme = useTheme();
+  return (
+    <View style={styles.box}>
+      <Chip label="사진 추가" selected={false} onPress={onAdd} />
+      {count > 0 && <Text style={[styles.text, { color: theme.muted }]}>사진을 누르면 크기·기울기·위치를 바꿉니다</Text>}
+      {mode === 'halftone' && (
+        <View style={styles.line}>
+          {dotCells.map((c) => (
+            <Chip key={c} label={dotNames[c]} selected={c === cell} onPress={() => onCellChange(c)} />
+          ))}
+        </View>
+      )}
+      {!!error && <Text style={[styles.text, { color: theme.error }]}>{error}</Text>}
+    </View>
+  );
+}
+
+type ToolbarProps = {
+  layout: PhotoLayout;
+  /** 내용 안에 넣은 사진의 지금 세로 위치 (종이 폭에 대한 비율) */
+  currentY: number;
+  onChange: (layout: PhotoLayout) => void;
+  onStep: (step: -1 | 1) => void;
+  onRemove: () => void;
+  onDone: () => void;
+};
+
+/** 선택한 사진을 편집하는 화면 아래 도구 모음 */
+export function PhotoToolbar({ layout, currentY, onChange, onStep, onRemove, onDone }: ToolbarProps) {
+  const theme = useTheme();
+  const floating = layout.placement === 'float';
+  return (
+    <View style={[styles.toolbar, { backgroundColor: theme.paper, borderColor: theme.accent }]}>
+      <View style={styles.line}>
+        <Chip label="내용에 넣기" selected={!floating} onPress={() => onChange({ ...layout, placement: 'inline' })} />
+        <Chip label="영수증에 붙이기" selected={floating} onPress={() => !floating && onChange(stick(layout, currentY))} />
+      </View>
+      <View style={styles.line}>
+        <Chip label="작게" selected={false} onPress={() => onChange(resize(layout, -0.1))} />
+        <Chip label="크게" selected={false} onPress={() => onChange(resize(layout, 0.1))} />
+        <Chip label="↺ 기울기" selected={false} onPress={() => onChange(rotate(layout, -3))} />
+        <Chip label="↻ 기울기" selected={false} onPress={() => onChange(rotate(layout, 3))} />
+        <Chip label="똑바로" selected={false} onPress={() => onChange({ ...layout, rotation: 0 })} />
+      </View>
+      <View style={styles.line}>
+        {!floating && (
+          <>
+            <Chip label="▲ 위로" selected={false} onPress={() => onStep(-1)} />
+            <Chip label="▼ 아래로" selected={false} onPress={() => onStep(1)} />
+          </>
+        )}
+        <Chip label="사진 삭제" selected={false} onPress={onRemove} />
+        <Chip label="완료" selected onPress={onDone} />
+      </View>
+      {floating && <Text style={[styles.text, { color: theme.muted }]}>사진을 끌어서 옮기세요</Text>}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  box: { gap: 8 },
+  line: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
+  frame: { borderWidth: 2, borderStyle: 'dashed' },
+  toolbar: { borderTopWidth: 2, padding: 10, gap: 6 },
+  text: { fontFamily: mono, fontSize: 13, textAlign: 'center' },
+});

@@ -1,25 +1,26 @@
-/** 환전: 낸 원화(수수료 포함)와 받은 외화 */
-export type Exchange = {
+type WalletEntry = {
+  /** 사진을 끼워 넣을 자리를 가리킬 때 쓴다. */
+  id?: string;
+  date: string;
+  currency: string;
+  amount: number;
+};
+
+export type Exchange = WalletEntry & {
   kind: 'exchange';
-  date: string;
   krw: number;
-  foreign: number;
 };
 
-/** 현금 지출 (외화) */
-export type CashSpend = {
-  kind: 'spend';
-  date: string;
-  foreign: number;
-};
-
-export type WalletEvent = Exchange | CashSpend;
+export type WalletEvent =
+  | Exchange
+  | (WalletEntry & { kind: 'reexchange'; krw: number })
+  | (WalletEntry & { kind: 'openingCash' })
+  | (WalletEntry & { kind: 'spend'; method: 'cash' | 'card'; prepaid?: boolean; memo?: string; category?: 'flight' | 'lodging' });
 
 export type WalletState = {
-  /** 남은 외화 */
-  foreign: number;
-  /** 남은 외화의 원화 가치 */
-  krw: number;
-  /** 현금 지출별 원화액 (입력 순서) */
-  spentKrw: number[];
+  brought: number;
+  balance: number;
+  cashSpent: number;
+  cardSpent: number;
+  prepaidSpent: number;
 };

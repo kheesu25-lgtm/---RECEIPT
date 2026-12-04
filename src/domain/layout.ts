@@ -1,0 +1,67 @@
+/**
+ * 사진 배치. 크기와 위치는 기기가 달라도 같은 모양이 되도록 비율로 저장한다.
+ * inline은 영수증 내용 사이에 넣고, float는 영수증 위에 붙인다.
+ */
+export type PhotoLayout = {
+  placement: 'inline' | 'float';
+  /** 사진이 놓인 페이지: pre, day:<날짜>, now, total. 없으면 pre. */
+  page?: string;
+  /** inline이면 내용 폭, float면 종이 폭에 대한 비율. 1을 넘으면 밖으로 삐져나간다. */
+  width: number;
+  /** 기울기 (도) */
+  rotation: number;
+  /** inline일 때 넣는 자리: top, records, totals, bottom, event:<기록 id> */
+  anchor: string;
+  /** float일 때 왼쪽 위 위치. 둘 다 종이 폭에 대한 비율이다. */
+  x: number;
+  y: number;
+};
+
+export const defaultLayout: PhotoLayout = {
+  placement: 'inline', width: 1, rotation: 0, anchor: 'bottom', x: 0, y: 0,
+};
+
+export const MIN_WIDTH = 0.2;
+export const MAX_WIDTH = 1.3;
+export const MAX_ROTATION = 30;
+
+const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
+const round = (value: number) => Math.round(value * 1000) / 1000;
+
+export function resize(layout: PhotoLayout, delta: number): PhotoLayout {
+  return { ...layout, width: round(clamp(layout.width + delta, MIN_WIDTH, MAX_WIDTH)) };
+}
+
+export function rotate(layout: PhotoLayout, delta: number): PhotoLayout {
+  return { ...layout, rotation: clamp(layout.rotation + delta, -MAX_ROTATION, MAX_ROTATION) };
+}
+
+/** 사진의 가로 중심은 종이 안에 남겨서, 반쯤 삐져나가도 다시 잡을 수 있게 한다. */
+export function moveTo(layout: PhotoLayout, x: number, y: number, maxY: number): PhotoLayout {
+  const half = layout.width / 2;
+  return { ...layout, x: round(clamp(x, -half, 1 - half)), y: round(clamp(y, -0.2, Math.max(0, maxY))) };
+}
+
+/** 영수증 위에 붙인다. 오른쪽으로 살짝 삐져나가고 비스듬한 모양에서 시작한다. */
+export function stick(layout: PhotoLayout, y: number): PhotoLayout {
+  const width = Math.min(layout.width, 0.5);
+  return {
+    ...layout, placement: 'float', width, rotation: layout.rotation || -6,
+    x: round(1.1 - width), y: round(Math.max(0, y)),
+  };
+}
+
+/** 지금 보이는 자리 목록에서 위(-1)나 아래(1)로 옮긴다. */
+export function moveAnchor(anchors: readonly string[], current: string, step: -1 | 1): string {
+  const at = anchors.indexOf(current);
+  const from = at === -1 ? anchors.length - 1 : at;
+  return anchors[clamp(from + step, 0, anchors.length - 1)];
+}
+
+export function isLayout(value: unknown): value is PhotoLayout {
+  if (typeof value !== 'object' || value === null) return false;
+  const l = value as Record<string, unknown>;
+  return (l.placement === 'inline' || l.placement === 'float') && typeof l.anchor === 'string' &&
+    (l.page === undefined || typeof l.page === 'string') &&
+    [l.width, l.rotation, l.x, l.y].every((n) => Number.isFinite(n));
+}

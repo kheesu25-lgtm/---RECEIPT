@@ -1,36 +1,71 @@
 import type { WalletEvent, WalletState } from './types.ts';
 
-/**
- * 가중평균 환율로 현금 지갑을 계산한다 (PRD 5.3).
- * events는 시간순이어야 하며, 추가 환전은 이전 지출의 원화액을 바꾸지 않는다.
- */
-export function runWallet(events: readonly WalletEvent[]): WalletState {
-  let foreign = 0;
-  let krw = 0;
-  const spentKrw: number[] = [];
+// 소수를 그대로 더하면 오차가 쌓이므로 1/1000 단위 정수로 계산한다. 통화의 소수 자릿수는 최대 3자리다.
+const SCALE = 1000;
+
+function toUnits(amount: number, date: string): number {
+  const units = Math.round(amount * SCALE);
+  if (!Number.isSafeInteger(units) || units / SCALE !== amount) {
+    throw new RangeError(`${date}: 금액은 소수 셋째 자리까지만 입력할 수 있습니다`);
+  }
+  return units;
+}
+
+/** 통화별로 여행 중 지출과 현금 잔액을 집계한다. */
+export function runWallet(events: readonly WalletEvent[]): Map<string, WalletState> {
+  const wallets = new Map<string, WalletState>();
 
   for (const event of events) {
-    if (!(event.foreign > 0)) {
-      throw new RangeError(`${event.date}: 외화 금액은 0보다 커야 합니다`);
+    if (!Number.isFinite(event.amount) || event.amount === 0 ||
+        (event.kind !== 'spend' && event.amount < 0)) {
+      throw new RangeError(`${event.date}: 금액이 올바르지 않습니다`);
+    }
+    if ((event.kind === 'exchange' || event.kind === 'reexchange') &&
+        (!Number.isFinite(event.krw) || event.krw <= 0)) {
+      throw new RangeError(`${event.date}: 원화 금액은 0보다 커야 합니다`);
     }
 
-    if (event.kind === 'exchange') {
-      if (!(event.krw > 0)) {
-        throw new RangeError(`${event.date}: 원화 금액은 0보다 커야 합니다`);
-      }
-      foreign += event.foreign;
-      krw += event.krw;
-      continue;
+    const amount = toUnits(event.amount, event.date);
+    // 집계 중에는 1/1000 단위로 보관하고, 반환 직전에 원래 단위로 되돌린다.
+    const wallet = wallets.get(event.currency) ?? {
+      brought: 0,
+      balance: 0,
+      cashSpent: 0,
+      cardSpent: 0,
+      prepaidSpent: 0,
+    };
+
+    switch (event.kind) {
+      case 'openingCash':
+      case 'exchange':
+        wallet.brought += amount;
+        wallet.balance += amount;
+        break;
+      case 'reexchange':
+        wallet.balance -= amount;
+        break;
+      case 'spend':
+        if (event.prepaid) {
+          wallet.prepaidSpent += amount;
+        } else if (event.method === 'card') {
+          wallet.cardSpent += amount;
+        } else {
+          wallet.cashSpent += amount;
+          wallet.balance -= amount;
+        }
+        break;
     }
 
-    if (event.foreign > foreign) {
-      throw new RangeError(`${event.date}: 지갑의 현금보다 많이 지출했습니다`);
-    }
-    const cost = event.foreign === foreign ? krw : Math.round((krw * event.foreign) / foreign);
-    foreign -= event.foreign;
-    krw -= cost;
-    spentKrw.push(cost);
+    wallets.set(event.currency, wallet);
   }
 
-  return { foreign, krw, spentKrw };
+  for (const wallet of wallets.values()) {
+    wallet.brought /= SCALE;
+    wallet.balance /= SCALE;
+    wallet.cashSpent /= SCALE;
+    wallet.cardSpent /= SCALE;
+    wallet.prepaidSpent /= SCALE;
+  }
+
+  return wallets;
 }

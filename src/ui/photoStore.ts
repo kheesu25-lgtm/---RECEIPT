@@ -1,0 +1,67 @@
+// 휴대폰: 원본은 앱 문서 폴더에 복사해 두고, 변환한 그림은 캐시에 만든다.
+import { Directory, File, Paths } from 'expo-file-system';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import * as ImagePicker from 'expo-image-picker';
+
+import { filterPng } from '../domain/pngFilter.ts';
+import { MAX_WIDTH, newPhotoId, type Photo, type PhotoStore } from './photoTypes.ts';
+
+function photoFolder(): Directory {
+  const folder = new Directory(Paths.document, 'photos');
+  folder.create({ idempotent: true, intermediates: true });
+  return folder;
+}
+
+const toPhoto = (file: File): Photo => ({ id: file.name, uri: file.uri });
+const cached = (id: string, suffix: string) => new File(Paths.cache, `${id}.${suffix}.png`);
+const suffixes = ['mono', 'halftone-6', 'halftone-9', 'halftone-13'];
+
+export const photoStore: PhotoStore = {
+  async load() {
+    return photoFolder()
+      .list()
+      .filter((item): item is File => item instanceof File)
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map(toPhoto);
+  },
+
+  async add() {
+    const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: true });
+    if (picked.canceled) return [];
+    const folder = photoFolder();
+    const added: Photo[] = [];
+    for (const [index, asset] of picked.assets.entries()) {
+      const extension = /\.([a-z0-9]+)$/i.exec(asset.uri)?.[1] ?? 'jpg';
+      const target = new File(folder, `${newPhotoId(index)}.${extension}`);
+      await new File(asset.uri).copy(target);
+      added.push(toPhoto(target));
+    }
+    return added;
+  },
+
+  async remove(photo) {
+    new File(photo.uri).delete();
+    for (const suffix of suffixes) {
+      const file = cached(photo.id, suffix);
+      if (file.exists) file.delete();
+    }
+  },
+
+  async convert(photo, mode, cell) {
+    const original = await ImageManipulator.manipulate(photo.uri).renderAsync();
+    const ratio = original.width / original.height;
+    if (mode === 'color') return { uri: photo.uri, ratio };
+
+    const target = cached(photo.id, mode === 'mono' ? 'mono' : `halftone-${cell}`);
+    if (target.exists && target.size > 0) return { uri: target.uri, ratio };
+
+    const small = original.width > MAX_WIDTH
+      ? await ImageManipulator.manipulate(photo.uri).resize({ width: MAX_WIDTH }).renderAsync()
+      : original;
+    const png = await small.saveAsync({ format: SaveFormat.PNG });
+    const result = filterPng(await new File(png.uri).bytes(), mode, cell);
+    target.create({ overwrite: true });
+    await target.write(result);
+    return { uri: target.uri, ratio };
+  },
+};
