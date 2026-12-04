@@ -4,6 +4,8 @@ import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { osakaEvents } from './src/domain/sample';
 import { runWallet } from './src/domain/wallet';
 
+// 지출과 남은 돈은 여행국 통화로만 표기하고, 원화는 환전 기록에만 쓴다.
+const yen = (value: number) => `¥${value.toLocaleString('ko-KR')}`;
 const won = (value: number) => `${value.toLocaleString('ko-KR')}원`;
 
 function Row({ label, value, bold }: { label: string; value: string; bold?: boolean }) {
@@ -17,7 +19,10 @@ function Row({ label, value, bold }: { label: string; value: string; bold?: bool
 
 export default function App() {
   const wallet = runWallet(osakaEvents);
-  const total = wallet.spentKrw.reduce((a, b) => a + b, 0);
+  const exchanges = osakaEvents.filter((e) => e.kind === 'exchange');
+  const spends = osakaEvents.filter((e) => e.kind === 'spend');
+  const brought = exchanges.reduce((sum, e) => sum + e.foreign, 0);
+  const total = spends.reduce((sum, e) => sum + e.foreign, 0);
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
@@ -25,13 +30,21 @@ export default function App() {
         <Text style={styles.title}>OSAKA TRIP</Text>
         <Text style={styles.center}>현금 지출 예시</Text>
         <View style={styles.rule} />
-        {wallet.spentKrw.map((value, i) => (
-          <Row key={i} label={`${i + 1}일차`} value={won(value)} />
+        {spends.map((e, i) => (
+          <Row key={i} label={e.date} value={yen(e.foreign)} />
         ))}
         <View style={styles.rule} />
-        <Row label="현금 지출 합계" value={won(total)} bold />
-        <Row label="남은 현금" value={`${wallet.foreign.toLocaleString('ko-KR')}엔`} />
-        <Row label="남은 현금 가치" value={won(wallet.krw)} />
+        <Row label="현금 지출 합계" value={yen(total)} bold />
+        <Row label="가져간 경비" value={yen(brought)} />
+        <Row label="남은 돈" value={yen(wallet.foreign)} />
+        <View style={styles.rule} />
+        <Text style={styles.center}>환전 기록</Text>
+        {exchanges.map((e, i) => (
+          <View key={i}>
+            <Row label={e.date} value={`${won(e.krw)} → ${yen(e.foreign)}`} />
+            <Row label="적용 환율" value={`100엔 = ${won(Math.round((e.krw / e.foreign) * 10000) / 100)}`} />
+          </View>
+        ))}
         <View style={styles.rule} />
         <Text style={styles.center}>(・ω・)ノ SEE YOU TOMORROW</Text>
       </View>
