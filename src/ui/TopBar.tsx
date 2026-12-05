@@ -8,6 +8,7 @@ import type { WalletEvent } from '../domain/types.ts';
 import { runWallet } from '../domain/wallet.ts';
 import { boldFace, Chip, mono } from './Chip.tsx';
 import { Amount, describe, Ink, Row, styles as receipt } from './Receipt.tsx';
+import { topPad } from './safeTop.ts';
 import { useTheme } from './theme.ts';
 
 type Props = {
@@ -152,7 +153,7 @@ export function TopBar({ days, tab, events, today, onTab, onEdit, onShare, onSet
 }
 
 const styles = StyleSheet.create({
-  bar: { borderBottomWidth: 2, paddingTop: Platform.OS === 'web' ? 4 : 40, paddingBottom: 4, paddingHorizontal: 12 },
+  bar: { borderBottomWidth: 2, paddingTop: topPad(4), paddingBottom: 4, paddingHorizontal: 12 },
   inner: { width: '100%', maxWidth: 400, alignSelf: 'center', gap: 3 },
   line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   side: { width: 86, alignItems: 'flex-start' },

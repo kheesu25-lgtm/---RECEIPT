@@ -7,6 +7,7 @@ import { CutPiece } from './CutPiece.tsx';
 import { useShown } from './Photos.tsx';
 import type { Photo } from './photoTypes.ts';
 import { Ink, styles as receipt } from './Receipt.tsx';
+import { topPad } from './safeTop.ts';
 import { useTheme } from './theme.ts';
 
 export type GalleryItem = { id: string; photo: Photo; frame?: Rect; title: string; date: string; amount: string };
@@ -119,7 +120,7 @@ export function ReceiptGallery({ pending, items, onOpenPending, onOpen, onImport
 }
 const styles = StyleSheet.create({
   cover: { zIndex: 19 },
-  head: { borderBottomWidth: 2, paddingTop: Platform.OS === 'web' ? 10 : 52, paddingBottom: 10, gap: 2 },
+  head: { borderBottomWidth: 2, paddingTop: topPad(10), paddingBottom: 10, gap: 2 },
   heading: { ...boldFace, fontSize: 16, textAlign: 'center' },
   list: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12, padding: 12 },
   wide: { width: '100%' },

@@ -2,11 +2,11 @@ import { createContext, useContext, type ReactNode } from 'react';
 import { StyleSheet, Text, View, type TextProps } from 'react-native';
 
 import { formatMoney } from '../domain/countries.ts';
-import { printable } from '../domain/glyph.ts';
 import { maskMoney } from '../domain/mask.ts';
 import { categoryNames } from '../domain/trip.ts';
 import type { WalletEvent } from '../domain/types.ts';
 import { boldFace, mono } from './Chip.tsx';
+import { print } from './japaneseFace.tsx';
 import { useTheme } from './theme.ts';
 
 /** 공유용 미리보기에서 금액을 가릴지 */
@@ -28,12 +28,11 @@ export function useMoneyText() {
 export function Ink({ style, muted, children, ...props }: TextProps & { muted?: boolean }) {
   const theme = useTheme();
   const shown = useMoneyText();
-  const print = (node: ReactNode): ReactNode =>
-    typeof node === 'string' ? printable(node) : Array.isArray(node) ? node.map(print) : node;
+
   // 아이폰은 한글을 낱말 단위로 줄 바꿈한다. 웹은 ScrollStyle.tsx가 맡는다.
   return (
     <Text lineBreakStrategyIOS="hangul-word" {...props} style={[{ color: muted ? theme.muted : theme.ink, fontFamily: mono }, style]}>
-      {print(shown(children))}
+      {print(shown(children), style)}
     </Text>
   );
 }

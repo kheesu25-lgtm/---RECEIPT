@@ -3,6 +3,7 @@ import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import { applyShortcut, findShortcuts, stripColorEmoji, type Emoticon } from '../domain/emoticon.ts';
 import { Chip } from './Chip.tsx';
+import { inputFace } from './japaneseFace.tsx';
 import { Ink, styles as receipt } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
 
@@ -21,6 +22,7 @@ export function KaoInput({ value, onChangeText, ...props }: Props) {
     <View style={styles.box}>
       <TextInput
         {...props}
+        style={[props.style, inputFace(value)]}
         value={value}
         onChangeText={(text) => {
           const cleaned = stripColorEmoji(text);

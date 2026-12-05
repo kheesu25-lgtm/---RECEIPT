@@ -6,6 +6,7 @@ import { CutPiece } from './CutPiece.tsx';
 import { useShown } from './Photos.tsx';
 import type { Photo } from './photoTypes.ts';
 import { Ink, styles as receipt } from './Receipt.tsx';
+import { topPad } from './safeTop.ts';
 import { useTheme } from './theme.ts';
 
 type Props = {
@@ -54,7 +55,7 @@ export function ReceiptViewer({ photo, frame, title, actions, onClose }: Props) 
 
 const styles = StyleSheet.create({
   cover: { zIndex: 20 },
-  head: { borderBottomWidth: 2, paddingTop: Platform.OS === 'web' ? 10 : 52, paddingBottom: 10, paddingHorizontal: 16 },
+  head: { borderBottomWidth: 2, paddingTop: topPad(10), paddingBottom: 10, paddingHorizontal: 16 },
   title: { ...boldFace, fontSize: 16, textAlign: 'center' },
   content: { padding: 12 },
   bar: { flexDirection: 'row', gap: 8, borderTopWidth: 2, paddingTop: 6, paddingHorizontal: 12, paddingBottom: Platform.OS === 'web' ? 6 : 18 },

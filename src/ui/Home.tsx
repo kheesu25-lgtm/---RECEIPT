@@ -7,6 +7,7 @@ import type { TripCard } from '../domain/shelf.ts';
 import { About, HelpButton } from './About.tsx';
 import { boldFace, mono } from './Chip.tsx';
 import { Ink, Rule, styles as receipt } from './Receipt.tsx';
+import { topPad } from './safeTop.ts';
 import { useTheme } from './theme.ts';
 import { TripPopup } from './TripPopup.tsx';
 
@@ -199,7 +200,7 @@ export function Home({ current, past, busy, notice, pinnedId, onNew, onOpen, onP
   );
 }
 
-const HEAD_TOP = Platform.OS === 'web' ? 20 : 52;
+const HEAD_TOP = topPad(20);
 const HEAD_BOTTOM = 14;
 
 const styles = StyleSheet.create({

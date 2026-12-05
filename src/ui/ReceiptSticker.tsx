@@ -5,6 +5,7 @@ import type { Cut } from '../domain/cut.ts';
 import type { Mode } from '../domain/saved.ts';
 import { mono } from './Chip.tsx';
 import { CutPiece } from './CutPiece.tsx';
+import { print } from './japaneseFace.tsx';
 import { useShown } from './Photos.tsx';
 import type { Photo } from './photoTypes.ts';
 import { HideMoney, useMoneyText } from './Receipt.tsx';
@@ -32,7 +33,7 @@ export function CutSticker({ photo, cut, mode, label, amount, about }: CutProps)
   return (
     <View style={[styles.paper, { backgroundColor: theme.paper, padding: width * 0.05, gap: width * 0.03 }]} onLayout={(e) => onLayout(e.nativeEvent.layout.width)}>
       <CutPiece shown={shown} rect={cut.store} />
-      {!!label && <Text style={[text(0.07), ink]}>{money(label)}</Text>}
+      {!!label && <Text style={[text(0.07), ink]}>{print(money(label))}</Text>}
       <CutPiece shown={shown} rect={cut.total} covered={hidden} />
       <Text style={[text(0.11), styles.right, { color: theme.accent }]}>{money(amount)}</Text>
       {!!about && <Text style={[text(0.055), styles.right, { color: theme.muted }]}>{money(about)}</Text>}
@@ -51,7 +52,7 @@ export function DaySticker({ title, rows, more, total, about }: DayProps) {
   const money = useMoneyText();
   const row = (label: string, value: string, size: number, color: string, key?: number) => (
     <View key={key} style={[styles.row, { gap: width * 0.03 }]}>
-      <Text style={[text(size), styles.label, { color }]} numberOfLines={1}>{money(label)}</Text>
+      <Text style={[text(size), styles.label, { color }]} numberOfLines={1}>{print(money(label))}</Text>
       <Text style={[text(size), { color }]}>{money(value)}</Text>
     </View>
   );

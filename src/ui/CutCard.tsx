@@ -14,7 +14,7 @@ type Props = {
   cut: Cut;
   mode: Mode;
   cell: DotCell;
-  /** 한글 상호 표기. 없으면 빈 글자. */
+  /** 상호 표기. 없으면 빈 글자. */
   label: string;
   amount: string;
   about: string | null;

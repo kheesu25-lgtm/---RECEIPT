@@ -9,6 +9,7 @@ import type { Split, WalletEvent } from '../domain/types.ts';
 import { boldFace, Chip, mono } from './Chip.tsx';
 import { describe, Ink, Row, Rule, styles as receipt } from './Receipt.tsx';
 import { SplitPicker } from './SplitPicker.tsx';
+import { topPad } from './safeTop.ts';
 import { useTheme } from './theme.ts';
 
 type Spend = Extract<WalletEvent, { kind: 'spend' }>;
@@ -195,7 +196,7 @@ export function FriendsScreen({ members, myName, onRename, events, onAdd, onRemo
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  head: { borderBottomWidth: 2, paddingTop: Platform.OS === 'web' ? 10 : 46, paddingBottom: 10 },
+  head: { borderBottomWidth: 2, paddingTop: topPad(10), paddingBottom: 10 },
   title: { fontSize: 16 },
   content: { width: '100%', maxWidth: 400, alignSelf: 'center', padding: 12, gap: 10 },
   paper: { padding: 14, gap: 8 },

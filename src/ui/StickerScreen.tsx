@@ -6,6 +6,7 @@ import { HideMoney, Ink, styles as receipt } from './Receipt.tsx';
 // 확장자를 빼야 웹에서 saveImage.web.ts가 선택된다.
 import { saveImage } from './saveImage';
 import type { StickerChoice } from './stickerChoices.tsx';
+import { topPad } from './safeTop.ts';
 import { useTheme } from './theme.ts';
 
 const WIDTH = 300;
@@ -71,7 +72,7 @@ export function StickerScreen({ choices, hideMoney, onHideMoney, onClose }: Prop
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { flexGrow: 1, alignItems: 'center', paddingVertical: 40, gap: 12 },
+  content: { flexGrow: 1, alignItems: 'center', paddingTop: topPad(40), paddingBottom: 40, gap: 12 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, paddingHorizontal: 12 },
   frame: { width: WIDTH, padding: 12 },
   bar: { borderTopWidth: 2, padding: 10, gap: 6 },

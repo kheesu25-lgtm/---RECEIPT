@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
 
+import { print } from './japaneseFace.tsx';
 import { useTheme } from './theme.ts';
 
 /** 앱에 넣은 D2Coding. 기기마다 같은 글씨로 보인다. 불러오기는 FontGate.tsx */
@@ -26,7 +27,7 @@ export function Chip({ label, selected, onPress, tall }: Props) {
       hitSlop={tall ? 6 : undefined}
       style={[styles.chip, tall && styles.tall, { borderColor: theme.accent }, selected && { backgroundColor: theme.accent }]}
     >
-      <Text style={[styles.text, { color: selected ? theme.onAccent : theme.ink }]}>{label}</Text>
+      <Text style={[styles.text, { color: selected ? theme.onAccent : theme.ink }]}>{print(label)}</Text>
     </Pressable>
   );
 }
