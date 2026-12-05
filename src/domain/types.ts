@@ -25,7 +25,11 @@ export type WalletEvent =
   | Exchange
   | (WalletEntry & { kind: 'reexchange'; krw: number })
   | (WalletEntry & { kind: 'openingCash'; rate?: number })
-  | (WalletEntry & { kind: 'spend'; method: 'cash' | 'card'; prepaid?: boolean; memo?: string; category?: PrepaidCategory; split?: Split });
+  | (WalletEntry & {
+      kind: 'spend'; method: 'cash' | 'card'; prepaid?: boolean; memo?: string; category?: PrepaidCategory; split?: Split;
+      /** 카드사가 청구한 원화. 나눠 냈어도 전체 금액이다. */
+      billed?: number;
+    });
 
 export type WalletState = {
   brought: number;

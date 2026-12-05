@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { approxKrw } from '../domain/approx.ts';
+import { totalNote, wonOf } from '../domain/billed.ts';
 import { formatMoney } from '../domain/countries.ts';
 import {
   cashOutOf, dailyAllowance, daySummary, isPrepaid, selectionLabel, settle, shortDay, spentOf, type Selection, type Trip,
@@ -78,14 +78,12 @@ export function PageBody(props: BodyProps) {
   const { page, events, days, trip, dayNames, today, selection, entries, photosAt, schedule, timeline } = props;
   const plans = pagePlans(props).filter((p) => props.withPending || p.done);
   const { first, second } = pageLists(props);
-  const krwOf = (value: number) => approxKrw(events, CURRENCY, value);
-  const about = (value: number) => {
-    const krw = value === 0 ? null : krwOf(value);
-    return krw === null ? null : `약 ${won(krw)}`;
-  };
-  const money = (label: string, value: number, bold?: boolean) => (
-    <Amount label={label} value={yen(value)} about={about(value)} bold={bold} />
+  /** spends는 금액에 든 지출이다. 청구 원화를 적은 카드 결제는 그 금액으로 더한다. 현금 잔액에는 주지 않는다. */
+  const money = (label: string, value: number, bold?: boolean, spends?: readonly WalletEvent[]) => (
+    <Amount label={label} value={yen(value)} about={totalNote(events, CURRENCY, value, spends)} bold={bold} />
   );
+  const spendsOn = (list: readonly string[]) => events.filter((e) => !isPrepaid(e) && e.kind === 'spend' && list.includes(e.date));
+  const allSpends = events.filter((e) => e.kind === 'spend');
   /** 그날까지 가져간 돈. 원화나 환율을 모두 적었으면 원화 합계를 함께 보인다. */
   const brought = (value: number, until?: string) => {
     const krw = broughtKrw(until ? events.filter((e) => e.date <= until) : events, CURRENCY);
@@ -127,7 +125,7 @@ export function PageBody(props: BodyProps) {
         <Rule />
         {prepaidRows(true)}
         {!!before && money('출발 전에 준비한 엔화', before.brought)}
-        {!!before && spentOf(before) !== 0 && money('출발 전 지출', spentOf(before))}
+        {!!before && spentOf(before) !== 0 && money('출발 전 지출', spentOf(before), false, second)}
         {plans.length > 0 && (
           <>
             <Rule />
@@ -162,7 +160,7 @@ export function PageBody(props: BodyProps) {
         <Row label="현금" value={yen(day.cashSpent)} />
         <Row label="카드" value={yen(day.cardSpent)} />
         <Rule />
-        {money('하루 소계', spentOf(day), true)}
+        {money('하루 소계', spentOf(day), true, spendsOn([date]))}
         <Row label="누적 지출" value={yen(spentOf(upTo))} />
         {brought(upTo.brought, date)}
         {friendCash(upTo)}
@@ -181,15 +179,16 @@ export function PageBody(props: BodyProps) {
   }
 
   /** 엔화 합계와 원화 사전비용, 둘을 원화로 합친 참고 금액 */
-  const sumRows = (spent: number, paid: readonly (readonly [string, number])[], yenLabel: string) => {
+  const sumRows = (spent: number, paid: readonly (readonly [string, number])[], yenLabel: string, spends: readonly WalletEvent[]) => {
     const prepaidYen = paid.find(([c]) => c === CURRENCY)?.[1] ?? 0;
     const prepaidWon = paid.find(([c]) => c === 'KRW')?.[1] ?? 0;
-    const converted = spent + prepaidYen === 0 ? 0 : krwOf(spent + prepaidYen);
+    const total = spent + prepaidYen;
+    const converted = total === 0 ? { won: 0, exact: true } : wonOf(events, CURRENCY, total, spends);
     return (
       <>
         <Row label={yenLabel} value={yen(spent + prepaidYen)} bold />
         {prepaidWon !== 0 && <Row label="원화 사전비용" value={won(prepaidWon)} bold />}
-        {converted !== null && <Row label="원화로 모두 약" value={won(converted + prepaidWon)} bold />}
+        {converted !== null && <Row label={converted.exact ? '원화로 모두' : '원화로 모두 약'} value={won(converted.won + prepaidWon)} bold />}
         {converted === null && <Ink muted style={styles.about}>{'환전이나 환율을 기록하면\n원화 합계를 보여줍니다'}</Ink>}
       </>
     );
@@ -213,7 +212,7 @@ export function PageBody(props: BodyProps) {
             <Rule />
             <Heading>날짜별 지출</Heading>
             {dayTable(picked)}
-            {money('일차 지출 합계', result.spent, true)}
+            {money('일차 지출 합계', result.spent, true, spendsOn(picked))}
             <Row label="그중 현금" value={yen(result.cash)} />
             <Row label="그중 카드" value={yen(result.card)} />
             <Row label="하루 평균 지출" value={yen(Math.round(result.spent / picked.length))} />
@@ -234,7 +233,7 @@ export function PageBody(props: BodyProps) {
           <>
             <Rule />
             <Heading>선택한 항목 합계</Heading>
-            {sumRows(result.spent, result.prepaid, '엔화')}
+            {sumRows(result.spent, result.prepaid, '엔화', [...spendsOn(picked), ...(selection.prepaid ? events.filter(isPrepaid) : [])])}
           </>
         )}
         <Rule />
@@ -263,7 +262,7 @@ export function PageBody(props: BodyProps) {
       <Heading>날짜별 지출</Heading>
       {dayTable(days)}
       <Rule />
-      {money('여행 중 지출', spent, true)}
+      {money('여행 중 지출', spent, true, allSpends.filter((e) => !isPrepaid(e)))}
       <Row label="그중 현금" value={yen(wallet?.cashSpent ?? 0)} />
       <Row label="그중 카드" value={yen(wallet?.cardSpent ?? 0)} />
       {prepaidRows()}
@@ -287,7 +286,7 @@ export function PageBody(props: BodyProps) {
       )}
       <Rule />
       <Heading>총 여행 경비</Heading>
-      {sumRows(spent, prepaid.map(([c, w]) => [c, w.prepaidSpent] as const), '엔화 (사전비용 포함)')}
+      {sumRows(spent, prepaid.map(([c, w]) => [c, w.prepaidSpent] as const), '엔화 (사전비용 포함)', allSpends)}
       {photosAt('totals')}
     </>
   );

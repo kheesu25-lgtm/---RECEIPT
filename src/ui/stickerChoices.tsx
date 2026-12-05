@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { approxKrw } from '../domain/approx.ts';
+import { totalNote, wonNote } from '../domain/billed.ts';
 import { formatMoney } from '../domain/countries.ts';
 import type { SavedState } from '../domain/saved.ts';
 import { myShareOf } from '../domain/split.ts';
@@ -18,10 +18,6 @@ export function stickerChoices(
   state: SavedState, photos: readonly Photo[], days: readonly string[], currency: string, focusDate: string,
 ): StickerChoice[] {
   const yen = (value: number) => formatMoney(value, currency);
-  const about = (value: number) => {
-    const krw = value === 0 ? null : approxKrw(state.events, currency, value);
-    return krw === null ? null : `약 ${formatMoney(krw, 'KRW')}`;
-  };
   const spends = state.events.flatMap((e) =>
     e.kind === 'spend' && !isPrepaid(e) && e.currency === currency ? [e] : []);
   const first = <T extends { date: string }>(list: T[]) =>
@@ -35,7 +31,7 @@ export function stickerChoices(
       source: `cut:${e.id}`,
       name: `${e.memo || '오린 영수증'} ${yen(myShareOf(e))}`,
       render: () => (
-        <CutSticker photo={original} cut={cut} mode={state.mode} label={e.memo ?? ''} amount={yen(myShareOf(e))} about={about(myShareOf(e))} />
+        <CutSticker photo={original} cut={cut} mode={state.mode} label={e.memo ?? ''} amount={yen(myShareOf(e))} about={wonNote(state.events, e)} />
       ),
     }];
   });
@@ -54,7 +50,7 @@ export function stickerChoices(
           rows={list.slice(0, MAX_ROWS).map((e) => [e.memo || '지출', yen(myShareOf(e))] as const)}
           more={Math.max(0, list.length - MAX_ROWS)}
           total={yen(total)}
-          about={about(total)}
+          about={totalNote(state.events, currency, total, list)}
         />
       ),
     };

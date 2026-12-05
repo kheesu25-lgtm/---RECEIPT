@@ -1,11 +1,13 @@
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { canBill } from '../domain/billed.ts';
 import { formatMoney } from '../domain/countries.ts';
 import type { Plan } from '../domain/plan.ts';
 import type { Item } from '../domain/roll.ts';
 import { myShareOf } from '../domain/split.ts';
 import type { WalletEvent } from '../domain/types.ts';
+import { BillRow } from './BillRow.tsx';
 import { Chip } from './Chip.tsx';
 import { describe, Ink, styles as receipt } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
@@ -22,6 +24,8 @@ export type TimelineActions = {
   /** 기록 줄 아래에 붙는 영수증 조각과 사진 */
   extras: (event: WalletEvent, showCut: boolean) => ReactNode;
   onRemoveEvent: (event: WalletEvent) => void;
+  /** 카드 결제의 청구 원화를 적거나(won) 지운다(null). */
+  onBill: (event: WalletEvent, won: number | null) => void;
   onToggleDone: (plan: Plan) => void;
   onRemovePlan: (plan: Plan) => void;
 };
@@ -95,7 +99,9 @@ export function EventRow({ event, actions, dated, timed }: {
         removeLabel={`${describe(event)} 삭제`}
         readOnly={actions.readOnly}
       />
-      <About text={actions.about(event)} />
+      {canBill(event) && !actions.readOnly
+        ? <BillRow event={event} about={actions.about(event)} onBill={(won) => actions.onBill(event, won)} />
+        : <About text={actions.about(event)} />}
       <Shared text={actions.splitNote(event)} />
       {actions.extras(event, true)}
     </>

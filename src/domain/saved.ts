@@ -132,6 +132,7 @@ function tidy(event: WalletEvent): WalletEvent {
   // 일정과 지출을 연결하던 값은 이제 쓰지 않는다. 지출은 따로 한 줄로 보인다.
   delete next.planId;
   if ('split' in next && !isSplit(next.split)) delete next.split;
+  if ('billed' in next && !(typeof next.billed === 'number' && Number.isInteger(next.billed) && next.billed > 0)) delete next.billed;
   if ('rate' in next && !(typeof next.rate === 'number' && Number.isFinite(next.rate) && next.rate > 0)) delete next.rate;
   return next as WalletEvent;
 }

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from '
 import { BackHandler, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { approxKrw } from './src/domain/approx.ts';
+import { setBilled, wonNote } from './src/domain/billed.ts';
 import { rateNote } from './src/domain/rate.ts';
 import { countries, formatMoney } from './src/domain/countries.ts';
 import { Barcode } from './src/ui/Barcode.tsx';
@@ -527,8 +528,8 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
     // 환전과 환율을 적은 가져간 돈은 적어 둔 환율을 보인다.
     const noted = rateNote(e);
     if (noted !== null) return noted;
-    const mine = myShareOf(e);
-    const krw = (e.kind === 'spend' || e.kind === 'openingCash') && mine !== 0 ? approxKrw(events, e.currency, mine) : null;
+    if (e.kind === 'spend') return myShareOf(e) === 0 ? null : wonNote(events, e);
+    const krw = e.kind === 'openingCash' && e.amount !== 0 ? approxKrw(events, e.currency, e.amount) : null;
     return krw === null ? null : `약 ${formatMoney(krw, 'KRW')}`;
   };
 
@@ -562,6 +563,7 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
       return [card, ...photosAt(`event:${e.id}`)];
     },
     onRemoveEvent: removeEvent,
+    onBill: (e, won) => update((current) => ({ events: setBilled(current.events, e.id ?? '', won) })),
     onToggleDone: (plan) =>
       update((current) => ({ plans: current.plans.map((p) => (p.id === plan.id ? { ...p, done: !p.done } : p)) })),
     onRemovePlan: (plan) => update((current) => ({ plans: current.plans.filter((p) => p.id !== plan.id) })),
