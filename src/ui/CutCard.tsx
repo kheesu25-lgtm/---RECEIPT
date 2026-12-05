@@ -20,11 +20,11 @@ type Props = {
   about: string | null;
   /** 미리보기에서는 누를 수 없다. */
   readOnly: boolean;
-  onEdit: () => void;
+  onOpen: () => void;
 };
 
 /** 일본어 활자가 남은 상호·합계 조각 옆에 한글 표기와 확인한 엔화 금액을 붙인다. */
-export function CutCard({ photo, cut, mode, cell, label, amount, about, readOnly, onEdit }: Props) {
+export function CutCard({ photo, cut, mode, cell, label, amount, about, readOnly, onOpen }: Props) {
   const theme = useTheme();
   // 하프톤은 작은 활자를 뭉개므로 조각은 흑백으로 보여준다.
   const { shown, error } = useShown(photo, mode === 'color' ? 'color' : 'mono', cell);
@@ -43,9 +43,9 @@ export function CutCard({ photo, cut, mode, cell, label, amount, about, readOnly
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${label || '영수증'} 조각 다시 오리기`}
+      accessibilityLabel={`${label || '영수증'} 전체 사진 보기`}
       disabled={readOnly}
-      onPress={onEdit}
+      onPress={onOpen}
       style={styles.card}
     >
       {!!error && <Ink style={receipt.center}>{error}</Ink>}

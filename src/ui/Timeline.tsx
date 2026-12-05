@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { formatMoney } from '../domain/countries.ts';
 import type { Plan } from '../domain/plan.ts';
 import type { Item } from '../domain/roll.ts';
+import { myShareOf } from '../domain/split.ts';
 import type { WalletEvent } from '../domain/types.ts';
 import { Chip } from './Chip.tsx';
 import { describe, Ink, styles as receipt } from './Receipt.tsx';
@@ -75,14 +76,21 @@ function Shared({ text }: { text: string | null }) {
   return text ? <Ink muted style={[styles.tag, styles.shared]}>└ {text}</Ink> : null;
 }
 
-export function EventRow({ event, actions, dated }: { event: WalletEvent; actions: TimelineActions; dated?: boolean }) {
+export function EventRow({ event, actions, dated, timed }: {
+  event: WalletEvent;
+  actions: TimelineActions;
+  dated?: boolean;
+  /** 함께 보이는 줄 가운데 시각을 적은 것이 있으면 모두 시각 칸을 둬 이름을 맞춘다. */
+  timed?: boolean;
+}) {
   return (
     <>
       <Line
-        time={dated ? event.time : (event.time ?? '')}
+        // 시각을 아무도 적지 않았으면 칸을 없애 이름을 종이 왼쪽에 붙인다.
+        time={timed ? (event.time ?? '') : undefined}
         // 사전비용 구역에는 여러 날의 기록이 모여 날짜를 함께 적는다.
         name={dated ? describe(event) : titleOf(event)}
-        value={formatMoney(event.amount, event.currency)}
+        value={formatMoney(myShareOf(event), event.currency)}
         onRemove={() => actions.onRemoveEvent(event)}
         removeLabel={`${describe(event)} 삭제`}
         readOnly={actions.readOnly}
@@ -95,9 +103,10 @@ export function EventRow({ event, actions, dated }: { event: WalletEvent; action
 }
 
 /** 일정 한 줄. 누르면 완료 표시와 삭제가 열린다. */
-export function PlanRow({ plan, actions, date }: {
+export function PlanRow({ plan, actions, date, timed }: {
   plan: Plan;
   actions: TimelineActions;
+  timed?: boolean;
   /** 사전비용 구역에는 여러 날의 일정이 모여 날짜를 함께 적는다. */
   date?: string;
 }) {
@@ -107,7 +116,7 @@ export function PlanRow({ plan, actions, date }: {
   return (
     <>
       <Line
-        time={plan.time}
+        time={timed || plan.time ? (plan.time ?? '') : undefined}
         name={date ? `${date} ${plan.title}` : plan.title}
         tag={plan.done ? '완료' : '예정'}
         onPress={() => setOpen((on) => !on)}
@@ -128,11 +137,12 @@ export function PlanRow({ plan, actions, date }: {
 
 /** 하루의 일정과 기록. 사진을 줄 사이에 끼울 수 있게 감싸지 않고 늘어놓는다. */
 export function timelineRows(items: readonly Item[], actions: TimelineActions): ReactNode {
+  const timed = items.some((item) => !!(item.kind === 'plan' ? item.plan.time : item.event.time));
   return items.map((item) =>
     item.kind === 'plan' ? (
-      <PlanRow key={item.plan.id} plan={item.plan} actions={actions} />
+      <PlanRow key={item.plan.id} plan={item.plan} actions={actions} timed={timed} />
     ) : (
-      <EventRow key={item.event.id} event={item.event} actions={actions} />
+      <EventRow key={item.event.id} event={item.event} actions={actions} timed={timed} />
     ),
   );
 }

@@ -61,12 +61,15 @@ export function removeLastDay(days: readonly string[]): Trip {
   return days.length > 2 ? { startDate: days[0], endDate: days[days.length - 2] } : { startDate: '', endDate: '' };
 }
 
-export const emptyWallet: WalletState = { brought: 0, balance: 0, cashSpent: 0, cardSpent: 0, prepaidSpent: 0 };
+export const emptyWallet: WalletState = { brought: 0, balance: 0, cashSpent: 0, cardSpent: 0, prepaidSpent: 0, lentCash: 0, borrowedCash: 0 };
 
 const walletOf = (events: readonly WalletEvent[], currency: string) => runWallet(events).get(currency) ?? emptyWallet;
 
-/** 현금과 카드를 합친 여행 중 지출. 사전 지출은 빠진다. */
+/** 현금과 카드를 합친 여행 중 지출. 사전비용은 빠진다. */
 export const spentOf = (w: WalletState) => Math.round((w.cashSpent + w.cardSpent) * 1000) / 1000;
+
+/** 실제로 내 지갑에서 나간 현금. 친구 몫을 대신 낸 것은 넣고, 친구가 대신 낸 것은 뺀다. */
+export const cashOutOf = (w: WalletState) => Math.round((w.cashSpent + w.lentCash - w.borrowedCash) * 1000) / 1000;
 
 /** 그날 하루의 집계(today)와 그날까지의 누적(upTo). */
 export function daySummary(events: readonly WalletEvent[], currency: string, date: string) {

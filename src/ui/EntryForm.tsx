@@ -28,10 +28,11 @@ type Props = {
   initialKind?: Kind;
   /** 있으면 지출을 적으면서 나눠 낼 수 있다. */
   members: readonly Member[];
+  myName: string;
 };
 
-/** 영수증이 없어도 지출·사전 예약(항공·숙소·티켓 등)·가져간 돈·환전·일정을 직접 적는다. */
-export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind = 'spend', members }: Props) {
+/** 영수증이 없어도 지출·사전비용(항공·숙소·티켓 등)·가져간 돈·환전·일정을 직접 적는다. */
+export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind = 'spend', members, myName }: Props) {
   // null이면 나누지 않는 지출이다.
   const [sharing, setSharing] = useState<SplitDraft | null>(null);
   const [time, setTime] = useState('');
@@ -54,7 +55,7 @@ export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind 
   // 국내 여행은 원화가 그 나라 통화라서 환전이 없다.
   const domestic = country.currency === 'KRW';
   const activeKind: Kind = domestic && kind === 'exchange' ? 'spend' : kind;
-  // 사전 예약은 원화로 미리 결제하는 경우가 많아 결제 통화를 고를 수 있다.
+  // 사전비용은 원화로 미리 결제하는 경우가 많아 결제 통화를 고를 수 있다.
   const currency = activeKind === 'prepaid' && paidInKrw ? 'KRW' : country.currency;
   const digits = countries.find((c) => c.currency === currency)?.digits;
 
@@ -148,7 +149,7 @@ export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind 
         <View style={styles.chips}>
           <Chip label="지출" selected={activeKind === 'spend'} onPress={() => setKind('spend')} />
           <Chip
-            label="사전 예약"
+            label="사전비용"
             selected={activeKind === 'prepaid'}
             onPress={() => {
               setKind('prepaid');
@@ -236,7 +237,7 @@ export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind 
             <Chip label="친구와 나눠 내기" selected={!!sharing} onPress={() => setSharing((on) => (on ? null : draftOf(members)))} />
           </View>
           {sharing && (
-            <SplitPicker members={members} currency={currency} amount={parseAmount(amount, currency)} draft={sharing} onChange={setSharing} />
+            <SplitPicker members={members} me={myName} currency={currency} amount={parseAmount(amount, currency)} draft={sharing} onChange={setSharing} />
           )}
         </>
       )}

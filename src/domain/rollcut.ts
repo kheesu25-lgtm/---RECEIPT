@@ -4,7 +4,7 @@
 export const ROLLCUT_FACE = '(@・ω・)ノ';
 
 /** 큰 화면에 쓰는 기본형 */
-export const ROLLCUT = `${ROLLCUT_FACE}\n  ╰──╯`;
+export const ROLLCUT = `${ROLLCUT_FACE}\n ╰────╯`;
 
 /** 상황별 한 줄 표정 */
 export const rollcutFaces = {

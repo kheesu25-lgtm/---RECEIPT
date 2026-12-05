@@ -4,17 +4,17 @@ import { test } from 'node:test';
 import { osakaEvents } from '../src/domain/sample.ts';
 import { runWallet } from '../src/domain/wallet.ts';
 
-test('추가 환전은 현금과 가져간 경비를 늘리고 이전 지출은 유지한다', () => {
+test('추가 환전은 현금과 가져간 돈을 늘리고 이전 지출은 유지한다', () => {
   const before = runWallet(osakaEvents.slice(0, 3)).get('JPY');
   const after = runWallet(osakaEvents.slice(0, 4)).get('JPY');
   assert.deepEqual(before, {
-    brought: 50_000, balance: 20_000, cashSpent: 30_000, cardSpent: 0, prepaidSpent: 0,
+    brought: 50_000, balance: 20_000, cashSpent: 30_000, cardSpent: 0, prepaidSpent: 0, lentCash: 0, borrowedCash: 0,
   });
   assert.deepEqual(after, { ...before, brought: 80_000, balance: 50_000 });
   assert.equal(runWallet(osakaEvents).get('JPY')?.balance, 40_000);
 });
 
-test('통화별로 합산하고 카드와 사전 지출은 현금 잔액에서 제외한다', () => {
+test('통화별로 합산하고 카드와 사전비용은 현금 잔액에서 제외한다', () => {
   const wallets = runWallet([
     { kind: 'openingCash', date: 'd1', currency: 'JPY', amount: 1_000 },
     { kind: 'spend', date: 'd1', currency: 'JPY', amount: 200, method: 'card' },
@@ -24,10 +24,10 @@ test('통화별로 합산하고 카드와 사전 지출은 현금 잔액에서 �
     { kind: 'spend', date: 'd0', currency: 'KRW', amount: 20_000, method: 'cash', prepaid: true },
   ]);
   assert.deepEqual(wallets.get('JPY'), {
-    brought: 1_000, balance: 300, cashSpent: 200, cardSpent: 200, prepaidSpent: 0,
+    brought: 1_000, balance: 300, cashSpent: 200, cardSpent: 200, prepaidSpent: 0, lentCash: 0, borrowedCash: 0,
   });
   assert.deepEqual(wallets.get('KRW'), {
-    brought: 0, balance: 0, cashSpent: 0, cardSpent: 0, prepaidSpent: 20_000,
+    brought: 0, balance: 0, cashSpent: 0, cardSpent: 0, prepaidSpent: 20_000, lentCash: 0, borrowedCash: 0,
   });
 });
 
@@ -40,7 +40,7 @@ test('소수 통화는 오차 없이 합산한다', () => {
     { kind: 'spend', date: 'd1', currency: 'USD', amount: 0.005, method: 'card' },
   ]).get('USD');
   assert.deepEqual(wallet, {
-    brought: 0.3, balance: 0, cashSpent: 0.3, cardSpent: 12.345, prepaidSpent: 0,
+    brought: 0.3, balance: 0, cashSpent: 0.3, cardSpent: 12.345, prepaidSpent: 0, lentCash: 0, borrowedCash: 0,
   });
 });
 

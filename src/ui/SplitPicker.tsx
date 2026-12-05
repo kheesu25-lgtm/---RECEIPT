@@ -8,6 +8,8 @@ import { useTheme } from './theme.ts';
 
 type Props = {
   members: readonly Member[];
+  /** 직접 정한 내 이름 */
+  me: string;
   currency: string;
   /** 지금 적은 금액. 아직 알 수 없으면 null */
   amount: number | null;
@@ -16,7 +18,7 @@ type Props = {
 };
 
 /** 누가 냈고 누구와 나눠 썼는지 고른다. 똑같이 나누거나 각자의 금액을 적는다. */
-export function SplitPicker({ members, currency, amount, draft, onChange }: Props) {
+export function SplitPicker({ members, me, currency, amount, draft, onChange }: Props) {
   const theme = useTheme();
   const everyone = [ME, ...members.map((m) => m.id)];
   const toggle = (id: string) =>
@@ -33,13 +35,13 @@ export function SplitPicker({ members, currency, amount, draft, onChange }: Prop
       <Ink muted style={receipt.center}>누가 냈나요</Ink>
       <View style={styles.chips}>
         {everyone.map((id) => (
-          <Chip key={id} label={`${nameOf(members, id)} 결제`} selected={draft.payer === id} onPress={() => onChange({ ...draft, payer: id })} />
+          <Chip key={id} label={`${nameOf(members, id, me)} 결제`} selected={draft.payer === id} onPress={() => onChange({ ...draft, payer: id })} />
         ))}
       </View>
       <Ink muted style={receipt.center}>누구와 나눠 썼나요</Ink>
       <View style={styles.chips}>
         {everyone.map((id) => (
-          <Chip key={id} label={`${draft.among.includes(id) ? '✓ ' : ''}${nameOf(members, id)}`} selected={draft.among.includes(id)} onPress={() => toggle(id)} />
+          <Chip key={id} label={`${draft.among.includes(id) ? '✓ ' : ''}${nameOf(members, id, me)}`} selected={draft.among.includes(id)} onPress={() => toggle(id)} />
         ))}
       </View>
       <View style={styles.chips}>
@@ -49,26 +51,28 @@ export function SplitPicker({ members, currency, amount, draft, onChange }: Prop
       {draft.fixed
         ? draft.among.map((id) => (
             <View key={id} style={styles.line}>
-              <Ink style={[receipt.text, styles.name]}>{nameOf(members, id)}</Ink>
+              <Ink style={[receipt.text, styles.name]}>{nameOf(members, id, me)}</Ink>
               <TextInput
                 style={[styles.input, { color: theme.ink, borderColor: theme.muted }]}
                 value={draft.fixed![id] ?? ''}
                 onChangeText={(text) => onChange({ ...draft, fixed: { ...draft.fixed, [id]: text } })}
-                accessibilityLabel={`${nameOf(members, id)} 몫`}
+                accessibilityLabel={`${nameOf(members, id, me)} 몫`}
                 placeholder="금액"
                 placeholderTextColor={theme.muted}
                 keyboardType="numbers-and-punctuation"
               />
             </View>
           ))
-        : shares && Object.entries(shares).map(([id, value]) => <Row key={id} label={`${nameOf(members, id)} 몫`} value={formatMoney(value, currency)} />)}
+        : shares && Object.entries(shares).map(([id, value]) => <Row key={id} label={`${nameOf(members, id, me)} 몫`} value={formatMoney(value, currency)} />)}
       {!!draft.fixed && amount !== null && (
         <Row
           label="적은 합계 / 지출"
           value={`${formatMoney(draft.among.reduce((sum, id) => sum + (parseAmount(draft.fixed![id] ?? '', currency) ?? 0), 0), currency)} / ${formatMoney(amount, currency)}`}
         />
       )}
-      {draft.payer !== ME && <Ink muted style={receipt.center}>{'친구가 낸 돈은\n내 지갑과 합계에서 빠집니다'}</Ink>}
+      <Ink muted style={receipt.center}>
+        {draft.payer === ME ? '지출에는 내 몫만 더합니다' : '지출에는 내 몫만 더하고\n내 현금은 줄지 않습니다'}
+      </Ink>
     </View>
   );
 }

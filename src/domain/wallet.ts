@@ -1,4 +1,4 @@
-import { paidByOther } from './split.ts';
+import { myShareOf, paidByOther } from './split.ts';
 import type { WalletEvent, WalletState } from './types.ts';
 
 // 소수를 그대로 더하면 오차가 쌓이므로 1/1000 단위 정수로 계산한다. 통화의 소수 자릿수는 최대 3자리다.
@@ -34,6 +34,8 @@ export function runWallet(events: readonly WalletEvent[]): Map<string, WalletSta
       cashSpent: 0,
       cardSpent: 0,
       prepaidSpent: 0,
+      lentCash: 0,
+      borrowedCash: 0,
     };
 
     switch (event.kind) {
@@ -45,18 +47,24 @@ export function runWallet(events: readonly WalletEvent[]): Map<string, WalletSta
       case 'reexchange':
         wallet.balance -= amount;
         break;
-      case 'spend':
-        // 친구가 낸 돈은 내 지갑에서 나가지 않는다.
-        if (paidByOther(event)) break;
+      case 'spend': {
+        // 지출에는 내 몫만 더하고, 현금 잔액은 실제로 내 지갑에서 나간 만큼 줄인다.
+        const mine = event.split ? toUnits(myShareOf(event), event.date) : amount;
         if (event.prepaid) {
-          wallet.prepaidSpent += amount;
+          wallet.prepaidSpent += mine;
         } else if (event.method === 'card') {
-          wallet.cardSpent += amount;
+          wallet.cardSpent += mine;
         } else {
-          wallet.cashSpent += amount;
-          wallet.balance -= amount;
+          wallet.cashSpent += mine;
+          if (paidByOther(event)) {
+            wallet.borrowedCash += mine;
+          } else {
+            wallet.balance -= amount;
+            wallet.lentCash += amount - mine;
+          }
         }
         break;
+      }
     }
 
     wallets.set(event.currency, wallet);
@@ -68,6 +76,8 @@ export function runWallet(events: readonly WalletEvent[]): Map<string, WalletSta
     wallet.cashSpent /= SCALE;
     wallet.cardSpent /= SCALE;
     wallet.prepaidSpent /= SCALE;
+    wallet.lentCash /= SCALE;
+    wallet.borrowedCash /= SCALE;
   }
 
   return wallets;

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { buildSplit, draftOf, isInUse, ME, nameProblem, settleSplits, sharesOf, splitNote } from '../src/domain/split.ts';
+import { buildSplit, draftOf, isInUse, ME, myNameProblem, myShareOf, nameProblem, settleSplits, sharesOf, splitNote } from '../src/domain/split.ts';
 import type { WalletEvent } from '../src/domain/types.ts';
 import { runWallet } from '../src/domain/wallet.ts';
 
@@ -21,15 +21,18 @@ test('서로 낸 돈을 상계해 주고받을 돈을 계산한다', () => {
   assert.deepEqual(result.transfers, [{ from: 'b', to: ME, amount: 1000 }, { from: 'a', to: ME, amount: 700 }]);
 });
 
-test('친구가 낸 지출은 내 지갑과 합계에 넣지 않는다', () => {
+test('지출에는 내 몫만 더하고 현금은 실제로 낸 만큼 줄인다', () => {
   const events: WalletEvent[] = [
     { kind: 'openingCash', date: '2027-01-10', currency: 'JPY', amount: 10000 },
     spend(3000, ME, { [ME]: 1, a: 1 }),
     spend(2000, 'a', { [ME]: 1, a: 1 }),
   ];
   const wallet = runWallet(events).get('JPY')!;
-  assert.equal(wallet.cashSpent, 3000);
+  assert.equal(wallet.cashSpent, 2500);
   assert.equal(wallet.balance, 7000);
+  assert.equal(wallet.lentCash, 1500);
+  assert.equal(wallet.borrowedCash, 1000);
+  assert.equal(myShareOf(spend(900, ME, { a: 1 })), 0);
 });
 
 test('금액을 직접 나누면 합이 맞아야 하고 다시 열어도 그대로다', () => {
@@ -48,8 +51,12 @@ test('나 혼자 쓴 것은 나누기로 남기지 않고, 이름이 올라 있�
   const events = [spend(500, 'a', { [ME]: 1 })];
   assert.ok(isInUse(events, 'a'));
   assert.ok(!isInUse(events, 'b'));
-  assert.equal(splitNote(members, events[0]), '민지 결제(내 합계 제외) · 나 나눔');
+  assert.equal(splitNote(members, events[0]), '민지 결제 · 나 나눔');
   assert.ok(nameProblem(members, ' 민지 '));
   assert.ok(nameProblem(members, '나'));
   assert.equal(nameProblem(members, '서연'), '');
+  assert.ok(nameProblem(members, '희수', '희수'));
+  assert.ok(myNameProblem(members, '민지'));
+  assert.equal(myNameProblem(members, ''), '');
+  assert.equal(splitNote(members, events[0], '희수'), '민지 결제 · 희수 나눔');
 });

@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react';
-import { Image, PanResponder, Platform, ScrollView, StyleSheet, TextInput, View, type ViewStyle } from 'react-native';
+import { Image, PanResponder, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type ViewStyle } from 'react-native';
 
 import { parseAmount } from '../domain/countries.ts';
-import { centerAt, defaultStore, defaultTotal, grow, rectBetween, type Cut, type Rect } from '../domain/cut.ts';
+import {
+  centerAt, cropBox, defaultStore, defaultTotal, intoFrame, isWhole, outOfFrame, rectBetween, WHOLE, type Cut, type Rect,
+} from '../domain/cut.ts';
 import { parseTime } from '../domain/plan.ts';
 import { isDate } from '../domain/trip.ts';
 import { Chip, mono } from './Chip.tsx';
@@ -21,42 +23,60 @@ export type CutDraft = {
   amount: string;
   label: string;
   method: 'cash' | 'card';
+  /** 사진에서 영수증이 있는 범위 */
+  frame: Rect;
+  /** 상호와 합계 자리. 범위 안의 비율이다. */
   store: Rect;
   total: Rect;
 };
 
 export const newDraft = (date: string, time = ''): CutDraft => ({
-  date, time, amount: '', label: '', method: 'cash', store: defaultStore, total: defaultTotal,
+  date, time, amount: '', label: '', method: 'cash', frame: WHOLE, store: defaultStore, total: defaultTotal,
 });
 
 export type CutResult = { date: string; time: string; amount: number; label: string; method: 'cash' | 'card'; cut: Cut };
 
 type Target = 'store' | 'total';
-const names: Record<Target, string> = { store: '상호', total: '합계' };
+const names: Record<Target | 'frame', string> = { frame: '영수증', store: '상호', total: '합계' };
 
-type Props = { photo: Photo; initial: CutDraft; onSave: (result: CutResult) => void; onCancel: () => void };
+type Props = {
+  photo: Photo;
+  initial: CutDraft;
+  onSave: (result: CutResult) => void;
+  /** 지금 정리하지 않고 사진과 잡은 범위만 갤러리에 둔다. 이미 저장한 지출을 다시 오릴 때는 없다. */
+  onKeep?: (frame: Rect) => void;
+  onCancel: () => void;
+};
 
-/** 1단계에서 상호·합계 줄을 오리고, 2단계에서 조각을 보며 한글 표기와 금액을 확인한다. */
-export function CutEditor({ photo, initial, onSave, onCancel }: Props) {
+/** 1단계에서 영수증 범위를 잡고, 2단계에서 상호·합계 줄을 오리고, 3단계에서 조각을 보며 한글 표기와 금액을 확인한다. */
+export function CutEditor({ photo, initial, onSave, onKeep, onCancel }: Props) {
   const theme = useTheme();
   // 오릴 때는 원래 색의 원본을 본다.
   const { shown, error: photoError } = useShown(photo, 'color', 9);
-  const [step, setStep] = useState<'cut' | 'check'>('cut');
+  const [step, setStep] = useState<'frame' | 'cut' | 'check'>('frame');
   const [target, setTarget] = useState<Target>('store');
   const [draft, setDraft] = useState(initial);
+  // 상호·합계 자리를 어느 범위 안의 비율로 적었는지
+  const [base, setBase] = useState(initial.frame);
+  // 자리를 한 번이라도 잡았으면 범위를 바꿔도 같은 곳에 남긴다.
+  const [placed, setPlaced] = useState(!!initial.amount);
   const [error, setError] = useState('');
   const [area, setArea] = useState({ width: 0, height: 0 });
   const change = (part: Partial<CutDraft>) => setDraft((current) => ({ ...current, ...part }));
 
-  // 원본 전체가 보이도록 남은 자리에 맞춘다.
-  const width = shown ? Math.min(area.width, area.height * shown.ratio) : 0;
-  const size = { width, height: shown ? width / shown.ratio : 0 };
+  // 범위를 잡을 때는 사진 전체를, 줄을 오릴 때는 영수증 범위만 남은 자리에 맞춰 보여준다.
+  const view = step === 'frame' ? WHOLE : base;
+  const ratio = shown ? (shown.ratio * view.w) / view.h : 1;
+  const width = shown ? Math.min(area.width, area.height * ratio) : 0;
+  const size = { width, height: shown ? width / ratio : 0 };
+  const crop = shown && width > 0 ? cropBox(view, shown.ratio, width) : null;
 
-  const latest = useRef({ size, target, rect: draft[target] });
-  latest.current = { size, target, rect: draft[target] };
+  const editing: Target | 'frame' = step === 'frame' ? 'frame' : target;
+  const latest = useRef({ size, editing, rect: draft[editing] });
+  latest.current = { size, editing, rect: draft[editing] };
   const [responder] = useState(() => {
     let start = { x: 0, y: 0 };
-    const set = (rect: Rect) => change({ [latest.current.target]: rect });
+    const set = (rect: Rect) => change({ [latest.current.editing]: rect });
     const moved = (g: { dx: number; dy: number }) => Math.abs(g.dx) + Math.abs(g.dy) > 8;
     const end = (g: { dx: number; dy: number }) => ({
       x: start.x + g.dx / latest.current.size.width,
@@ -80,9 +100,9 @@ export function CutEditor({ photo, initial, onSave, onCancel }: Props) {
   });
   const noScroll = Platform.OS === 'web' ? ({ touchAction: 'none', userSelect: 'none', cursor: 'crosshair' } as unknown as ViewStyle) : null;
 
-  const outline = (key: Target) => {
+  const outline = (key: Target | 'frame') => {
     const r = draft[key];
-    const active = key === target;
+    const active = key === editing;
     return (
       <View
         key={key}
@@ -98,12 +118,24 @@ export function CutEditor({ photo, initial, onSave, onCancel }: Props) {
           borderColor: theme.accent,
         }}
       >
-        <Ink style={[styles.tag, { backgroundColor: theme.paper }]}>{names[key]}</Ink>
+        <Ink style={[styles.tag, key === 'frame' && styles.tagInside, { backgroundColor: theme.paper }]}>{names[key]}</Ink>
       </View>
     );
   };
 
-  const adjust = (rect: Rect) => change({ [target]: rect });
+  const adjust = (rect: Rect) => change({ [editing]: rect });
+
+  const confirmFrame = () => {
+    if (placed) {
+      const move = (rect: Rect) => intoFrame(outOfFrame(rect, base), draft.frame);
+      change({ store: move(draft.store), total: move(draft.total) });
+    }
+    setBase(draft.frame);
+    setPlaced(true);
+    setStep('cut');
+  };
+  const store = outOfFrame(draft.store, base);
+  const total = outOfFrame(draft.total, base);
   const inputStyle = [styles.input, { color: theme.ink, borderColor: theme.muted }];
 
   const save = () => {
@@ -118,9 +150,69 @@ export function CutEditor({ photo, initial, onSave, onCancel }: Props) {
       amount,
       label: draft.label.trim(),
       method: draft.method,
-      cut: { photoId: photo.id, store: draft.store, total: draft.total },
+      cut: { photoId: photo.id, store, total, ...(isWhole(base) ? {} : { frame: base }) },
     });
   };
+
+  /** 끌어서 네모를 그리는 사진. view 범위만 보여준다. */
+  const board = (label: string, keys: readonly (Target | 'frame')[]) => (
+    <View style={styles.area} onLayout={(e) => setArea(e.nativeEvent.layout)}>
+      {!!photoError && <Ink style={receipt.center}>{photoError}</Ink>}
+      {shown && crop && (
+        <View style={size}>
+          <View style={[size, styles.window]}>
+            <Image
+              source={{ uri: shown.uri }}
+              style={{ position: 'absolute', left: crop.left, top: crop.top, width: crop.imageWidth, height: crop.imageHeight }}
+            />
+          </View>
+          <View {...responder.panHandlers} accessibilityLabel={label} style={[StyleSheet.absoluteFill, noScroll]}>
+            {keys.map(outline)}
+          </View>
+        </View>
+      )}
+    </View>
+  );
+
+  // 크기는 손가락으로 끌어 그리고, 단추는 자리만 조금씩 옮긴다.
+  const rect = draft[editing];
+  const move = (dx: number, dy: number) => adjust(centerAt(rect, rect.x + rect.w / 2 + dx, rect.y + rect.h / 2 + dy));
+  const arrows = [['◀', '왼쪽으로', -0.01, 0], ['▲', '위로', 0, -0.01], ['▼', '아래로', 0, 0.01], ['▶', '오른쪽으로', 0.01, 0]] as const;
+  const nudges = (
+    <View style={styles.line}>
+      {arrows.map(([mark, name, dx, dy]) => (
+        <Pressable
+          key={mark}
+          accessibilityRole="button"
+          accessibilityLabel={name}
+          onPress={() => move(dx, dy)}
+          style={[styles.arrow, { borderColor: theme.accent }]}
+        >
+          <Ink style={styles.arrowText}>{mark}</Ink>
+        </Pressable>
+      ))}
+    </View>
+  );
+
+  if (step === 'frame') {
+    return (
+      <View style={[styles.screen, { backgroundColor: theme.paper }]}>
+        <Ink style={receipt.center}>{'영수증 크기만큼 끌어서 네모를 그리세요\n그대로 두면 사진 전체를 씁니다'}</Ink>
+        {board('영수증 범위', ['frame'])}
+        {nudges}
+        <View style={styles.line}>
+          <Chip label="취소" selected={false} onPress={onCancel} />
+          <Chip label="사진 전체" selected={false} onPress={() => change({ frame: WHOLE })} />
+          <Chip label="다음: 줄 오리기" selected onPress={confirmFrame} />
+        </View>
+        {onKeep && (
+          <View style={styles.line}>
+            <Chip label="저장만 하기 (나중에 편집)" selected={false} tall onPress={() => onKeep(draft.frame)} />
+          </View>
+        )}
+      </View>
+    );
+  }
 
   if (step === 'cut') {
     return (
@@ -129,30 +221,13 @@ export function CutEditor({ photo, initial, onSave, onCancel }: Props) {
         <View style={styles.line}>
           <Chip label="상호 줄" selected={target === 'store'} onPress={() => setTarget('store')} />
           <Chip label="합계 줄" selected={target === 'total'} onPress={() => setTarget('total')} />
+          <Chip label="범위 다시 잡기" selected={false} onPress={() => setStep('frame')} />
         </View>
-        <View style={styles.area} onLayout={(e) => setArea(e.nativeEvent.layout)}>
-          {!!photoError && <Ink style={receipt.center}>{photoError}</Ink>}
-          {shown && size.width > 0 && (
-            <View style={size}>
-              <Image source={{ uri: shown.uri }} style={size} />
-              <View {...responder.panHandlers} accessibilityLabel="오릴 자리" style={[StyleSheet.absoluteFill, noScroll]}>
-                {outline('store')}
-                {outline('total')}
-              </View>
-            </View>
-          )}
-        </View>
+        {board('오릴 자리', ['store', 'total'])}
         <View style={styles.preview}>
-          <CutPiece shown={shown} rect={draft[target]} maxHeight={80} />
+          <CutPiece shown={shown} rect={target === 'store' ? store : total} maxHeight={80} />
         </View>
-        <View style={styles.line}>
-          <Chip label="▲" selected={false} onPress={() => adjust({ ...draft[target], y: Math.max(0, draft[target].y - 0.01) })} />
-          <Chip label="▼" selected={false} onPress={() => adjust({ ...draft[target], y: Math.min(1 - draft[target].h, draft[target].y + 0.01) })} />
-          <Chip label="높게" selected={false} onPress={() => adjust(grow(draft[target], 0, 0.01))} />
-          <Chip label="낮게" selected={false} onPress={() => adjust(grow(draft[target], 0, -0.01))} />
-          <Chip label="넓게" selected={false} onPress={() => adjust(grow(draft[target], 0.05, 0))} />
-          <Chip label="좁게" selected={false} onPress={() => adjust(grow(draft[target], -0.05, 0))} />
-        </View>
+        {nudges}
         <View style={styles.line}>
           <Chip label="취소" selected={false} onPress={onCancel} />
           <Chip label="다음: 금액 확인" selected onPress={() => setStep('check')} />
@@ -164,7 +239,7 @@ export function CutEditor({ photo, initial, onSave, onCancel }: Props) {
   return (
     <ScrollView style={{ backgroundColor: theme.paper }} contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
       <Ink style={receipt.center}>합계 조각</Ink>
-      <CutPiece shown={shown} rect={draft.total} maxHeight={140} />
+      <CutPiece shown={shown} rect={total} maxHeight={140} />
       <TextInput
         style={inputStyle}
         value={draft.amount}
@@ -174,7 +249,7 @@ export function CutEditor({ photo, initial, onSave, onCancel }: Props) {
         keyboardType="numbers-and-punctuation"
       />
       <Ink style={receipt.center}>상호 조각</Ink>
-      <CutPiece shown={shown} rect={draft.store} maxHeight={140} />
+      <CutPiece shown={shown} rect={store} maxHeight={140} />
       <KaoInput
         style={inputStyle}
         value={draft.label}
@@ -209,9 +284,14 @@ const styles = StyleSheet.create({
   screen: { flex: 1, paddingTop: 44, paddingBottom: 24, paddingHorizontal: 12, gap: 8 },
   area: { flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   preview: { height: 84, justifyContent: 'center' },
+  window: { overflow: 'hidden' },
+  arrow: { width: 56, height: 44, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  arrowText: { fontSize: 16 },
   line: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
   form: { paddingTop: 44, paddingBottom: 40, paddingHorizontal: 24, gap: 10, width: '100%', maxWidth: 440, alignSelf: 'center' },
   input: { borderWidth: 1, padding: 10, fontFamily: mono, fontSize: 16 },
   // 오릴 글자를 가리지 않게 네모 위에 둔다.
   tag: { position: 'absolute', left: -2, bottom: '100%', fontFamily: mono, fontSize: 11, paddingHorizontal: 3 },
+  // 범위가 사진 전체일 때도 이름표가 보이게 네모 안에 둔다.
+  tagInside: { left: 0, bottom: undefined, top: 0 },
 });

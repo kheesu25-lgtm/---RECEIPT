@@ -6,7 +6,7 @@ import { broughtKrw, rateNote } from '../domain/rate.ts';
 import { daySummary, spentOf } from '../domain/trip.ts';
 import type { WalletEvent } from '../domain/types.ts';
 import { runWallet } from '../domain/wallet.ts';
-import { Chip, mono } from './Chip.tsx';
+import { boldFace, Chip, mono } from './Chip.tsx';
 import { Amount, describe, Ink, Row, styles as receipt } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
 
@@ -129,7 +129,9 @@ export function TopBar({ days, tab, events, today, onTab, onEdit, onShare, onSet
         {open && (
           <View style={styles.detail}>
             <Row label="누적 총지출" value={yen(wallet ? spentOf(wallet) : 0)} />
-            <Amount label="가져간 경비" value={yen(wallet?.brought ?? 0)} about={broughtWon === null ? null : `원화 ${formatMoney(broughtWon, 'KRW')}`} />
+            <Amount label="가져간 돈 합계" value={yen(wallet?.brought ?? 0)} about={broughtWon === null ? null : `원화 ${formatMoney(broughtWon, 'KRW')}`} />
+            {!!wallet?.lentCash && <Row label="친구 몫 대신 낸 현금" value={yen(wallet.lentCash)} />}
+            {!!wallet?.borrowedCash && <Row label="친구가 내 준 현금" value={yen(wallet.borrowedCash)} />}
             {money.length === 0 && <Ink muted style={receipt.center}>아직 환전·가져간 돈 기록이 없습니다</Ink>}
             {money.map((e, i) => (
               <Amount key={e.id ?? i} label={describe(e).slice(5)} value={formatMoney(e.amount, e.currency)} about={rateNote(e)} />
@@ -156,7 +158,7 @@ const styles = StyleSheet.create({
   side: { width: 86, alignItems: 'flex-start' },
   right: { alignItems: 'flex-end' },
   home: { flex: 1, minHeight: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 15, lineHeight: 20, fontWeight: '700' },
+  title: { ...boldFace, fontSize: 15, lineHeight: 20 },
   chevronBox: { width: 22, height: 20, alignItems: 'center', justifyContent: 'center' },
   chevron: { width: 10, height: 10, borderLeftWidth: 2, borderBottomWidth: 2, transform: [{ rotate: '45deg' }] },
   action: { minHeight: 32, justifyContent: 'center' },
@@ -165,8 +167,8 @@ const styles = StyleSheet.create({
   strip: { flex: 1 },
   dayTabs: { gap: 4 },
   tab: { minHeight: 36, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
-  tabText: { fontFamily: mono, fontSize: 14, fontWeight: '700' },
-  plus: { fontFamily: mono, fontSize: 20, lineHeight: 24, fontWeight: '700' },
+  tabText: { ...boldFace, fontSize: 14 },
+  plus: { ...boldFace, fontSize: 20, lineHeight: 24 },
   detail: { gap: 4 },
   // 이름과 금액을 한 줄에 놓아 낮추되, 줄 전체를 눌러 펼친다.
   summary: {
@@ -174,5 +176,5 @@ const styles = StyleSheet.create({
   },
   figure: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'center', columnGap: 6 },
   caption: { fontFamily: mono, fontSize: 11 },
-  amount: { fontFamily: mono, fontSize: 16, fontWeight: '700' },
+  amount: { ...boldFace, fontSize: 16 },
 });

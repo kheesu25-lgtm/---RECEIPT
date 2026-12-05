@@ -43,7 +43,7 @@ export function rateNote(event: WalletEvent): string | null {
   return event.kind === 'openingCash' ? `원화 ${formatMoney(krw, 'KRW')}\n${rate}` : `적용 환율 ${rate}`;
 }
 
-/** 가져간 경비를 원화로 합친 값. 원화를 알 수 없는 기록이 하나라도 있으면 null */
+/** 가져간 돈을 원화로 합친 값. 원화를 알 수 없는 기록이 하나라도 있으면 null */
 export function broughtKrw(events: readonly WalletEvent[], currency: string): number | null {
   let total: number | null = null;
   for (const event of events) {

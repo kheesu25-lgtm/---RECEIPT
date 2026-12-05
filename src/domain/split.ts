@@ -9,10 +9,11 @@ export type Member = { id: string; name: string };
 
 type Spend = Extract<WalletEvent, { kind: 'spend' }>;
 
-export const nameOf = (members: readonly Member[], id: string) =>
-  id === ME ? '나' : (members.find((m) => m.id === id)?.name ?? '알 수 없음');
+/** me는 직접 정한 내 이름이다. 정하지 않았으면 '나'다. */
+export const nameOf = (members: readonly Member[], id: string, me = '') =>
+  id === ME ? me || '나' : (members.find((m) => m.id === id)?.name ?? '알 수 없음');
 
-/** 친구가 낸 지출. 내 지갑에서 나간 돈이 아니라서 내 합계에 넣지 않는다. */
+/** 친구가 낸 지출. 내 지갑에서 현금이 나가지 않는다. */
 export const paidByOther = (event: WalletEvent) => event.kind === 'spend' && !!event.split && event.split.payer !== ME;
 
 export const isMember = (value: unknown): value is Member => {
@@ -30,11 +31,15 @@ export const isSplit = (value: unknown): value is Split => {
 };
 
 /** 새 친구 이름을 쓸 수 없는 까닭. 쓸 수 있으면 빈 글자 */
-export function nameProblem(members: readonly Member[], name: string): string {
+export function nameProblem(members: readonly Member[], name: string, me = ''): string {
   if (!name.trim()) return '이름을 입력하세요';
-  if (name.trim() === '나' || members.some((m) => m.name === name.trim())) return '이미 있는 이름입니다';
+  if (['나', me, ...members.map((m) => m.name)].includes(name.trim())) return '이미 있는 이름입니다';
   return '';
 }
+
+/** 내 이름을 쓸 수 없는 까닭. 비우면 '나'로 돌아간다. */
+export const myNameProblem = (members: readonly Member[], name: string) =>
+  members.some((m) => m.name === name.trim()) ? '친구와 같은 이름은 쓸 수 없습니다' : '';
 
 /** 지출에 이름이 올라 있는 친구는 지우지 않는다. */
 export const isInUse = (events: readonly WalletEvent[], id: string) =>
@@ -58,6 +63,11 @@ export function sharesOf(event: Spend): Record<string, number> {
   if (!event.split) return {};
   const scale = scaleOf(event.currency);
   return Object.fromEntries(unitShares(event, event.split).map(([id, units]) => [id, units / scale]));
+}
+
+/** 그 지출에서 내가 쓴 몫. 나누지 않은 지출은 전부 내 것이다. */
+export function myShareOf(event: WalletEvent): number {
+  return event.kind === 'spend' && event.split ? (sharesOf(event)[ME] ?? 0) : event.amount;
 }
 
 export type Transfer = { from: string; to: string; amount: number };
@@ -108,11 +118,10 @@ export function settleSplits(events: readonly WalletEvent[]): Settlement[] {
 }
 
 /** 영수증 줄 아래에 적는 말 */
-export function splitNote(members: readonly Member[], event: WalletEvent): string | null {
+export function splitNote(members: readonly Member[], event: WalletEvent, me = ''): string | null {
   if (event.kind !== 'spend' || !event.split) return null;
-  const among = Object.keys(event.split.shares).map((id) => nameOf(members, id));
-  const out = paidByOther(event) ? '(내 합계 제외)' : '';
-  return `${nameOf(members, event.split.payer)} 결제${out} · ${among.join(', ')} 나눔`;
+  const among = Object.keys(event.split.shares).map((id) => nameOf(members, id, me));
+  return `${nameOf(members, event.split.payer, me)} 결제 · ${among.join(', ')} 나눔`;
 }
 
 /** 화면에서 고르는 중인 나누기. fixed가 null이면 똑같이 나눈다. */

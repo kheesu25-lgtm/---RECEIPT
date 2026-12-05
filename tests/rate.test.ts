@@ -23,7 +23,7 @@ test('가져간 돈과 환전의 원화와 환율을 줄 아래에 적는다', (
   assert.equal(rateNote({ ...cash, rate: undefined }), null);
 });
 
-test('원화를 모두 알 때만 가져간 경비를 원화로 합친다', () => {
+test('원화를 모두 알 때만 가져간 돈을 원화로 합친다', () => {
   assert.equal(broughtKrw([cash, change], 'JPY'), 366_750);
   assert.equal(broughtKrw([{ ...cash, rate: undefined }, change], 'JPY'), null);
   assert.equal(broughtKrw([], 'JPY'), null);

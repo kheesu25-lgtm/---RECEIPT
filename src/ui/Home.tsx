@@ -1,11 +1,14 @@
+import { useCallback, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { formatMoney } from '../domain/countries.ts';
 import { ROLLCUT } from '../domain/rollcut.ts';
 import type { TripCard } from '../domain/shelf.ts';
-import { Chip, mono } from './Chip.tsx';
+import { About, HelpButton } from './About.tsx';
+import { boldFace, mono } from './Chip.tsx';
 import { Ink, Rule, styles as receipt } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
+import { TripPopup } from './TripPopup.tsx';
 
 type Props = {
   current: TripCard | null;
@@ -16,45 +19,96 @@ type Props = {
   pinnedId: string | null;
   onNew: () => void;
   onOpen: (id: string) => void;
-  /** 지금 여행을 고정하거나 푼다. */
+  /** 여행을 지운다. 지우지 못했으면 false */
+  onDelete: (id: string) => Promise<boolean>;
+  /** 지금 여행으로 등록한다. */
+  onMakeCurrent: (id: string) => void;
+  /** 여행을 고정하거나 푼다. */
   onPin: (id: string | null) => void;
   /** 보던 메인 페이지로 */
   onBack: () => void;
 };
 
-type CardProps = { card: TripCard; strong?: boolean; pinned: boolean; disabled: boolean; onPress: () => void };
+type CardProps = {
+  card: TripCard;
+  strong?: boolean;
+  pinned: boolean;
+  disabled: boolean;
+  /** ▾를 눌러 고정·삭제를 펼친 상태 */
+  expanded: boolean;
+  onPress: () => void;
+  onToggle: () => void;
+  onPin: () => void;
+  onDelete: () => void;
+  /** 등록한 지금 여행에는 없다. */
+  onMakeCurrent?: () => void;
+};
 
-function Card({ card, strong, pinned, disabled, onPress }: CardProps) {
+function Card({ card, strong, pinned, disabled, expanded, onPress, onToggle, onPin, onDelete, onMakeCurrent }: CardProps) {
   const theme = useTheme();
   const title = card.title || '제목 없는 여행';
   const period = !card.first ? '날짜 기록 없음' : card.first === card.last ? card.first : `${card.first} ~ ${card.last.slice(5)}`;
-  return (
+  const option = (label: string, onSelect: () => void) => (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`여행 열기 ${title}`}
+      accessibilityLabel={`${title} ${label}`}
       disabled={disabled}
-      onPress={onPress}
-      style={[styles.card, { backgroundColor: theme.paper, borderColor: strong ? theme.accent : theme.muted }]}
+      onPress={onSelect}
+      style={[styles.option, { borderColor: theme.accent }]}
     >
-      <Ink style={styles.cardTitle}>{pinned ? '★ ' : ''}{title}</Ink>
-      <Ink muted style={styles.small}>{period}{card.dayCount > 1 ? ` · ${card.dayCount}일` : ''}</Ink>
-      <View style={[styles.total, { borderColor: theme.muted }]}>
-        <Ink muted style={styles.small}>총 지출</Ink>
-        <View style={styles.amounts}>
-          <Ink style={[styles.amount, { color: theme.accent }]}>{formatMoney(card.yen, 'JPY')}</Ink>
-          {card.won !== 0 && <Ink muted style={styles.small}>원화 {formatMoney(card.won, 'KRW')}</Ink>}
-        </View>
-      </View>
+      <Ink style={styles.optionText}>{label}</Ink>
     </Pressable>
+  );
+  return (
+    <View style={[styles.card, { backgroundColor: theme.paper, borderColor: strong ? theme.accent : theme.muted }]}>
+      <View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`여행 열기 ${title}`}
+          disabled={disabled}
+          onPress={onPress}
+          style={styles.body}
+        >
+          <Ink style={[styles.cardTitle, styles.beside]}>{pinned ? '★ ' : ''}{title}</Ink>
+          <Ink muted style={styles.small}>{period}{card.dayCount > 1 ? ` · ${card.dayCount}일` : ''}</Ink>
+          <View style={[styles.total, { borderColor: theme.muted }]}>
+            <Ink muted style={styles.small}>총 지출</Ink>
+            <View style={styles.amounts}>
+              <Ink style={[styles.amount, { color: theme.accent }]}>{formatMoney(card.yen, 'JPY')}</Ink>
+              {card.won !== 0 && <Ink muted style={styles.small}>원화 {formatMoney(card.won, 'KRW')}</Ink>}
+            </View>
+          </View>
+        </Pressable>
+        {/* 카드 누르기와 겹치지 않게 본문 밖에 둔다. */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${title} 메뉴`}
+          accessibilityState={{ expanded }}
+          onPress={onToggle}
+          style={styles.toggle}
+        >
+          <Ink style={[styles.toggleText, { color: theme.accent }]}>{expanded ? '▲' : '▼'}</Ink>
+        </Pressable>
+      </View>
+      {expanded && (
+        <View style={styles.options}>
+          {onMakeCurrent && option('지금 여행으로 등록', onMakeCurrent)}
+          {option(pinned ? '★ 고정 해제' : '☆ 이 여행 고정', onPin)}
+          {option('여행 삭제', onDelete)}
+          <Ink muted style={receipt.center}>{'고정하면 앱을 열 때 이 목록 대신\n이 여행의 영수증으로 바로 갑니다'}</Ink>
+        </View>
+      )}
+    </View>
   );
 }
 
 /** 아직 아무 기록도 없을 때의 첫 화면. 감열지 가운데에 롤컷이 있다. */
-function Welcome({ notice, onStart }: { notice: string; onStart: () => void }) {
+function Welcome({ notice, onStart, onHelp }: { notice: string; onStart: () => void; onHelp: () => void }) {
   const theme = useTheme();
   return (
     <View style={[styles.screen, styles.welcome, { backgroundColor: theme.screen }]}>
       <View style={[styles.paper, { backgroundColor: theme.paper }]}>
+        <HelpButton onPress={onHelp} style={styles.paperHelp} />
         <Ink style={[receipt.title, { color: theme.accent }]}>RECEIPT CUT</Ink>
         <Ink muted style={receipt.center}>영수증을 오려 붙이는 여행일지</Ink>
         <Rule />
@@ -70,14 +124,53 @@ function Welcome({ notice, onStart }: { notice: string; onStart: () => void }) {
 }
 
 /** 앱을 열면 먼저 보이는 화면. 새 여행을 만들거나 지난 여행의 영수증을 펼친다. */
-export function Home({ current, past, busy, notice, pinnedId, onNew, onOpen, onPin, onBack }: Props) {
+export function Home({ current, past, busy, notice, pinnedId, onNew, onOpen, onPin, onBack, onDelete, onMakeCurrent }: Props) {
   const theme = useTheme();
-  if (!busy && !current && past.length === 0) return <Welcome notice={notice} onStart={onBack} />;
+  const [help, setHelp] = useState(false);
+  const closeHelp = useCallback(() => setHelp(false), []);
+  // 메뉴를 펼친 여행과 삭제를 확인하는 여행. 지워지면 목록에서 사라지므로 창도 함께 닫힌다.
+  const [openedId, setOpenedId] = useState<string>();
+  const [doomedId, setDoomedId] = useState<string>();
+  const closePopup = useCallback(() => setDoomedId(undefined), []);
+  const doomed = [...(current ? [current] : []), ...past].find((card) => card.id === doomedId);
+  const cardOf = (card: TripCard, strong?: boolean) => (
+    <Card
+      key={card.id}
+      card={card}
+      strong={strong}
+      pinned={card.id === pinnedId}
+      disabled={busy}
+      expanded={card.id === openedId}
+      onPress={() => onOpen(card.id)}
+      onToggle={() => setOpenedId((id) => (id === card.id ? undefined : card.id))}
+      onPin={() => {
+        onPin(card.id === pinnedId ? null : card.id);
+        setOpenedId(undefined);
+      }}
+      onDelete={() => setDoomedId(card.id)}
+      onMakeCurrent={strong ? undefined : () => {
+        onMakeCurrent(card.id);
+        setOpenedId(undefined);
+      }}
+    />
+  );
+  if (!busy && !current && past.length === 0) {
+    return (
+      <View style={styles.screen}>
+        <Welcome notice={notice} onStart={onBack} onHelp={() => setHelp(true)} />
+        {help && <About onClose={closeHelp} />}
+      </View>
+    );
+  }
   return (
     <View style={[styles.screen, { backgroundColor: theme.screen }]}>
       <View style={[styles.head, { backgroundColor: theme.paper, borderColor: theme.accent }]}>
         <Ink style={[receipt.title, { color: theme.accent }]}>RECEIPT CUT</Ink>
         <Ink muted style={receipt.center}>영수증을 오려 붙이는 여행일지</Ink>
+        {/* 제목 두 줄의 세로 가운데에 둔다. */}
+        <View style={styles.headHelp} pointerEvents="box-none">
+          <HelpButton onPress={() => setHelp(true)} />
+        </View>
       </View>
       <ScrollView contentContainerStyle={styles.content}>
         {!!notice && <Ink style={[receipt.center, { color: theme.error }]}>{notice}</Ink>}
@@ -89,53 +182,55 @@ export function Home({ current, past, busy, notice, pinnedId, onNew, onOpen, onP
         >
           <Ink style={[styles.addText, { color: theme.onAccent }]}>+ 새 여행 추가</Ink>
         </Pressable>
-        {current && (
-          <>
-            <Ink style={styles.heading}>지금 여행</Ink>
-            <Card card={current} strong pinned={current.id === pinnedId} disabled={busy} onPress={() => onOpen(current.id)} />
-            <Chip
-              label={current.id === pinnedId ? '★ 고정 해제' : '☆ 이 여행 고정'}
-              selected={current.id === pinnedId}
-              onPress={() => onPin(current.id === pinnedId ? null : current.id)}
-              tall
-            />
-            <Ink muted style={receipt.center}>{'고정하면 앱을 열 때 이 목록 대신\n여행의 메인 페이지로 바로 갑니다'}</Ink>
-          </>
-        )}
-        <Ink style={styles.heading}>지난 여행</Ink>
-        {past.length === 0 && <Ink muted style={receipt.center}>아직 지난 여행이 없습니다</Ink>}
-        {past.map((card) => (
-          <Card key={card.id} card={card} pinned={card.id === pinnedId} disabled={busy} onPress={() => onOpen(card.id)} />
-        ))}
+        <Ink style={styles.heading}>지금 여행</Ink>
+        {current ? cardOf(current, true) : <Ink muted style={receipt.center}>{'아래 여행의 ▼에서\n지금 여행으로 등록하세요'}</Ink>}
+        <Ink style={styles.heading}>다른 여행</Ink>
+        {past.length === 0 && <Ink muted style={receipt.center}>아직 다른 여행이 없습니다</Ink>}
+        {past.map((card) => cardOf(card))}
       </ScrollView>
       <View style={[styles.bar, { backgroundColor: theme.paper, borderColor: theme.accent }]}>
         <Pressable accessibilityRole="button" onPress={onBack} style={[styles.back, { borderColor: theme.accent }]}>
-          <Ink style={styles.addText}>메인 페이지로 돌아가기</Ink>
+          <Ink style={styles.addText}>영수증으로 돌아가기</Ink>
         </Pressable>
       </View>
+      {help && <About onClose={closeHelp} />}
+      {doomed && <TripPopup key={doomed.id} card={doomed} onDelete={() => onDelete(doomed.id)} onClose={closePopup} />}
     </View>
   );
 }
+
+const HEAD_TOP = Platform.OS === 'web' ? 20 : 52;
+const HEAD_BOTTOM = 14;
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   welcome: { justifyContent: 'center', padding: 24 },
   paper: { width: '100%', maxWidth: 360, alignSelf: 'center', padding: 20, gap: 8 },
   rollcut: { alignSelf: 'center', fontFamily: mono, fontSize: 30, lineHeight: 40, marginVertical: 24 },
-  head: { borderBottomWidth: 2, paddingTop: Platform.OS === 'web' ? 20 : 52, paddingBottom: 14, gap: 2 },
+  head: { borderBottomWidth: 2, paddingTop: HEAD_TOP, paddingBottom: HEAD_BOTTOM, gap: 2 },
+  headHelp: { position: 'absolute', right: 16, top: HEAD_TOP, bottom: HEAD_BOTTOM, justifyContent: 'center' },
+  paperHelp: { position: 'absolute', right: 10, top: 10, zIndex: 1 },
   content: { width: '100%', maxWidth: 400, alignSelf: 'center', padding: 16, gap: 10 },
   add: { minHeight: 52, alignItems: 'center', justifyContent: 'center' },
-  addText: { fontFamily: mono, fontSize: 16, fontWeight: '700' },
-  heading: { fontFamily: mono, fontSize: 13, fontWeight: '700', marginTop: 8 },
+  addText: { ...boldFace, fontSize: 16 },
+  heading: { ...boldFace, fontSize: 13, marginTop: 8 },
   card: { borderWidth: 1, padding: 12, gap: 4 },
-  cardTitle: { fontFamily: mono, fontSize: 16, fontWeight: '700' },
+  cardTitle: { ...boldFace, fontSize: 16 },
+  body: { gap: 4 },
+  // 오른쪽 위의 ▼와 겹치지 않게 비운다.
+  beside: { marginRight: 40 },
+  toggle: { position: 'absolute', top: -8, right: -8, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  toggleText: { fontFamily: mono, fontSize: 14 },
+  options: { gap: 6, marginTop: 6 },
+  option: { minHeight: 44, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  optionText: { ...boldFace, fontSize: 14 },
   small: { fontFamily: mono, fontSize: 12 },
   total: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: 8,
     borderTopWidth: 1, borderStyle: 'dashed', paddingTop: 6, marginTop: 4,
   },
   amounts: { alignItems: 'flex-end' },
-  amount: { fontFamily: mono, fontSize: 18, fontWeight: '700' },
+  amount: { ...boldFace, fontSize: 18 },
   bar: { borderTopWidth: 2, paddingTop: 6, paddingHorizontal: 12, paddingBottom: Platform.OS === 'web' ? 6 : 18 },
   back: { minHeight: 44, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });

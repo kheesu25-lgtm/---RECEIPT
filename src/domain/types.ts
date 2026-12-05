@@ -30,7 +30,12 @@ export type WalletEvent =
 export type WalletState = {
   brought: number;
   balance: number;
+  /** 아래 지출 셋은 나눠 낸 것이면 내 몫만 더한다. */
   cashSpent: number;
   cardSpent: number;
   prepaidSpent: number;
+  /** 친구 몫까지 내 현금으로 낸 돈 가운데 친구 몫 */
+  lentCash: number;
+  /** 친구가 현금으로 대신 낸 내 몫 */
+  borrowedCash: number;
 };

@@ -2,10 +2,11 @@ import { createContext, useContext, type ReactNode } from 'react';
 import { StyleSheet, Text, View, type TextProps } from 'react-native';
 
 import { formatMoney } from '../domain/countries.ts';
+import { printable } from '../domain/glyph.ts';
 import { maskMoney } from '../domain/mask.ts';
 import { categoryNames } from '../domain/trip.ts';
 import type { WalletEvent } from '../domain/types.ts';
-import { mono } from './Chip.tsx';
+import { boldFace, mono } from './Chip.tsx';
 import { useTheme } from './theme.ts';
 
 /** 공유용 미리보기에서 금액을 가릴지 */
@@ -27,10 +28,12 @@ export function useMoneyText() {
 export function Ink({ style, muted, children, ...props }: TextProps & { muted?: boolean }) {
   const theme = useTheme();
   const shown = useMoneyText();
+  const print = (node: ReactNode): ReactNode =>
+    typeof node === 'string' ? printable(node) : Array.isArray(node) ? node.map(print) : node;
   // 아이폰은 한글을 낱말 단위로 줄 바꿈한다. 웹은 ScrollStyle.tsx가 맡는다.
   return (
-    <Text lineBreakStrategyIOS="hangul-word" {...props} style={[{ color: muted ? theme.muted : theme.ink }, style]}>
-      {shown(children)}
+    <Text lineBreakStrategyIOS="hangul-word" {...props} style={[{ color: muted ? theme.muted : theme.ink, fontFamily: mono }, style]}>
+      {print(shown(children))}
     </Text>
   );
 }
@@ -57,7 +60,7 @@ export function Amount({ label, value, about, bold }: { label: string; value: st
 
 export const Rule = () => <View style={styles.rule} />;
 
-/** 가져간 경비 가운데 현금으로 쓴 비율. 금액을 숨기면 비율도 보이지 않게 막대를 뺀다. */
+/** 가져간 돈 가운데 현금으로 쓴 비율. 금액을 숨기면 비율도 보이지 않게 막대를 뺀다. */
 export function UsageBar({ ratio }: { ratio: number }) {
   const theme = useTheme();
   const hidden = useContext(HideMoney);
@@ -91,13 +94,13 @@ export function describe(event: WalletEvent): string {
 }
 
 export const styles = StyleSheet.create({
-  title: { fontFamily: mono, fontSize: 22, fontWeight: '700', textAlign: 'center' },
+  title: { ...boldFace, fontSize: 22, textAlign: 'center' },
   center: { fontFamily: mono, fontSize: 13, lineHeight: 19, textAlign: 'center' },
   rule: { borderTopWidth: 1, borderStyle: 'dashed', borderColor: '#777', marginVertical: 8 },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
   label: { flex: 1 },
   about: { fontFamily: mono, fontSize: 12, lineHeight: 17, textAlign: 'right' },
   text: { fontFamily: mono, fontSize: 14 },
-  bold: { fontWeight: '700', fontSize: 16 },
+  bold: { ...boldFace, fontSize: 16 },
   track: { height: 8, borderWidth: 1, flexDirection: 'row' },
 });

@@ -1,8 +1,11 @@
-import { Platform, Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { useTheme } from './theme.ts';
 
-export const mono = Platform.select({ ios: 'Courier', default: 'monospace' });
+/** 앱에 넣은 D2Coding. 기기마다 같은 글씨로 보인다. 불러오기는 FontGate.tsx */
+export const mono = 'D2Coding';
+/** 굵은 글씨는 굵기를 흉내 내지 않고 굵은 글꼴 파일을 쓴다. */
+export const boldFace = { fontFamily: 'D2CodingBold', fontWeight: 'normal' } as const;
 
 type Props = {
   label: string;

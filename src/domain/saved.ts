@@ -1,6 +1,6 @@
 import { normalizeHex } from './color.ts';
 import { countries } from './countries.ts';
-import { isCut, type Cut } from './cut.ts';
+import { isCut, isRect, type Cut, type Rect } from './cut.ts';
 import { isEmoticon, isStamp, type Emoticon, type Stamp } from './emoticon.ts';
 import { isLayout, type PhotoLayout } from './layout.ts';
 import { isPlan, parseTime, type Plan } from './plan.ts';
@@ -29,8 +29,12 @@ export type SavedState = {
   tripId: string;
   /** 보관해 둔 다른 여행들 */
   shelf: ShelvedTrip[];
+  /** 지금 여행으로 등록한 여행. 열어 보는 여행(tripId)과 따로 두고, 등록할 때만 바뀐다. */
+  currentId: string | null;
   /** 고정한 여행. 앱을 열면 목록 대신 이 여행의 메인 페이지로 간다. */
   pinnedId: string | null;
+  /** 나눠 내기에 보이는 내 이름. 비어 있으면 '나' */
+  myName: string;
   /** 직접 등록한 이모티콘과 단축어 */
   myEmoticons: Emoticon[];
   favorites: string[];
@@ -49,6 +53,10 @@ export type TripRecord = {
   photoLayouts: Record<string, PhotoLayout>;
   /** 지출 id별 영수증 조각 */
   cuts: Record<string, Cut>;
+  /** 불러오거나 찍어 두고 아직 정리하지 않은 영수증 사진 id. 영수증 본문에는 놓지 않는다. */
+  inbox: string[];
+  /** 정리 전 사진에서 미리 잡아 둔 영수증 범위 */
+  inboxFrames: Record<string, Rect>;
   /** 마스킹 테이프 id별 모양과 배치 */
   tapes: Record<string, Tape>;
   plans: Plan[];
@@ -68,6 +76,7 @@ export const initialState: SavedState = {
   paperColor: null,
   inkColor: null,
   tripId: 'first',
+  currentId: 'first',
   shelf: [],
   pinnedId: null,
   events: [],
@@ -76,10 +85,13 @@ export const initialState: SavedState = {
   separateCard: false,
   photoLayouts: {},
   cuts: {},
+  inbox: [],
+  inboxFrames: {},
   tapes: {},
   plans: [],
   stamps: {},
   members: [],
+  myName: '',
   myEmoticons: [],
   favorites: [],
   recent: [],
@@ -151,6 +163,10 @@ function readRecord(data: any): TripRecord | null {
     tapes: Object.fromEntries(
       Object.entries(data.tapes ?? {}).filter((entry): entry is [string, Tape] => isTape(entry[1])),
     ),
+    inbox: texts(data.inbox),
+    inboxFrames: Object.fromEntries(
+      Object.entries(data.inboxFrames ?? {}).filter((entry): entry is [string, Rect] => isRect(entry[1])),
+    ),
     plans: Array.isArray(data.plans) ? data.plans.filter(isPlan) : [],
     members: Array.isArray(data.members) ? data.members.filter(isMember) : [],
     stamps: Object.fromEntries(
@@ -172,6 +188,7 @@ export function deserialize(text: string): SavedState | null {
       if (!past || typeof item.id !== 'string') return null;
       shelf.push({ id: item.id, ...past });
     }
+    const tripId = typeof data.tripId === 'string' && data.tripId ? data.tripId : initialState.tripId;
     return {
       countryCode: countries.some((c) => c.code === data.countryCode) ? data.countryCode : initialState.countryCode,
       mode: modes.includes(data.mode) ? data.mode : initialState.mode,
@@ -179,9 +196,12 @@ export function deserialize(text: string): SavedState | null {
       accentColor: typeof data.accentColor === 'string' ? normalizeHex(data.accentColor) : null,
       paperColor: typeof data.paperColor === 'string' ? normalizeHex(data.paperColor) : null,
       inkColor: typeof data.inkColor === 'string' ? normalizeHex(data.inkColor) : null,
-      tripId: typeof data.tripId === 'string' && data.tripId ? data.tripId : initialState.tripId,
+      tripId,
+      // 등록값이 없던 때의 기록은 그때 펼쳐 둔 여행이 지금 여행이었다.
+      currentId: data.currentId === null ? null : typeof data.currentId === 'string' && data.currentId ? data.currentId : tripId,
       shelf,
       pinnedId: typeof data.pinnedId === 'string' && data.pinnedId ? data.pinnedId : null,
+      myName: typeof data.myName === 'string' ? data.myName.trim() : '',
       myEmoticons: Array.isArray(data.myEmoticons) ? data.myEmoticons.filter(isEmoticon) : [],
       favorites: texts(data.favorites),
       recent: texts(data.recent),

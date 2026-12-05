@@ -2,7 +2,17 @@
 export type Rect = { x: number; y: number; w: number; h: number };
 
 /** 지출 한 건에 붙은 영수증 조각. 원본 사진은 바꾸지 않고 자리만 기억한다. */
-export type Cut = { photoId: string; store: Rect; total: Rect };
+export type Cut = {
+  photoId: string;
+  store: Rect;
+  total: Rect;
+  /** 사진에서 영수증이 있는 범위. 없으면 사진 전체다. */
+  frame?: Rect;
+};
+
+export const WHOLE: Rect = { x: 0, y: 0, w: 1, h: 1 };
+
+export const isWhole = (r: Rect) => r.x < 0.001 && r.y < 0.001 && r.w > 0.999 && r.h > 0.999;
 
 export const MIN_W = 0.1;
 export const MIN_H = 0.02;
@@ -42,7 +52,18 @@ export function cropBox(rect: Rect, ratio: number, width: number) {
   return { height: imageHeight * rect.h, imageWidth, imageHeight, left: -rect.x * imageWidth, top: -rect.y * imageHeight };
 }
 
-function isRect(value: unknown): value is Rect {
+/** 범위(frame) 안의 비율로 적은 자리를 사진 전체의 비율로 바꾼다. */
+export function outOfFrame(rect: Rect, frame: Rect): Rect {
+  const x = Math.min(1, frame.x + rect.x * frame.w);
+  const y = Math.min(1, frame.y + rect.y * frame.h);
+  return { x, y, w: Math.min(1 - x, rect.w * frame.w), h: Math.min(1 - y, rect.h * frame.h) };
+}
+
+/** 사진 전체의 비율로 적은 자리를 범위 안의 비율로 바꾼다. 범위를 벗어난 부분은 안으로 맞춘다. */
+export const intoFrame = (rect: Rect, frame: Rect): Rect =>
+  fitRect({ x: (rect.x - frame.x) / frame.w, y: (rect.y - frame.y) / frame.h, w: rect.w / frame.w, h: rect.h / frame.h });
+
+export function isRect(value: unknown): value is Rect {
   if (typeof value !== 'object' || value === null) return false;
   const r = value as Record<string, unknown>;
   return [r.x, r.y, r.w, r.h].every((n) => typeof n === 'number' && n >= 0 && n <= 1) &&
@@ -52,5 +73,5 @@ function isRect(value: unknown): value is Rect {
 export function isCut(value: unknown): value is Cut {
   if (typeof value !== 'object' || value === null) return false;
   const c = value as Record<string, unknown>;
-  return typeof c.photoId === 'string' && isRect(c.store) && isRect(c.total);
+  return typeof c.photoId === 'string' && isRect(c.store) && isRect(c.total) && (c.frame === undefined || isRect(c.frame));
 }

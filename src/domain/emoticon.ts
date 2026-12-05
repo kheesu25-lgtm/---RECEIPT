@@ -22,7 +22,7 @@ export const emoticonGroups: readonly { name: string; items: readonly Emoticon[]
     items: [
       one('　 ∧＿∧\n　( ・ω・)　いってきます!!\n　/　 つ旦\n　しーＪ'),
       one(' ／l、\n（ﾟ､ ｡ ７\n　l、 ~ヽ\n　じしf_,)ノ'),
-      one('┏━━━━━━┓\n┃ また来るね ┃\n┗━━━━━━┛'),
+      one('┏━━━━━━┓\n┃ またくるね ┃\n┗━━━━━━┛'),
     ],
   },
 ];

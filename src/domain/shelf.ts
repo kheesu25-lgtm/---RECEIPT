@@ -5,14 +5,14 @@ import { runWallet } from './wallet.ts';
 
 /** 지금 펼친 여행의 기록만 떼어 낸다. */
 export function recordOf(state: TripRecord): TripRecord {
-  const { events, trip, dayNames, separateCard, photoLayouts, cuts, tapes, plans, stamps, members } = state;
-  return { events, trip, dayNames, separateCard, photoLayouts, cuts, tapes, plans, stamps, members };
+  const { events, trip, dayNames, separateCard, photoLayouts, cuts, inbox, inboxFrames, tapes, plans, stamps, members } = state;
+  return { events, trip, dayNames, separateCard, photoLayouts, cuts, inbox, inboxFrames, tapes, plans, stamps, members };
 }
 
 const blank = recordOf(initialState);
 
 const photoIdsOf = (record: TripRecord) =>
-  [...Object.keys(record.photoLayouts), ...Object.values(record.cuts).map((cut) => cut.photoId)];
+  [...Object.keys(record.photoLayouts), ...Object.values(record.cuts).map((cut) => cut.photoId), ...record.inbox];
 
 /** 지금 여행의 사진. 사진은 한곳에 저장하므로, 보관한 여행이 가져간 것을 뺀다. */
 export function tripPhotoIds(state: SavedState, allIds: readonly string[]): string[] {
@@ -39,10 +39,18 @@ function putAway(state: SavedState, allIds: readonly string[]): ShelvedTrip[] {
   return [...state.shelf, { ...record, photoLayouts, id: state.tripId }];
 }
 
-/** 새 여행을 펼친다. 지금 여행이 비어 있으면 그대로 쓴다. */
+/** 지금 여행으로 등록한 여행이 남아 있는지. 비어 있어 목록에 없는 여행은 치지 않는다. */
+function hasCurrent(state: SavedState, allIds: readonly string[]): boolean {
+  if (state.currentId === state.tripId) return !isBlank(recordOf(state), tripPhotoIds(state, allIds).length);
+  return state.shelf.some((t) => t.id === state.currentId);
+}
+
+/** 새 여행을 펼친다. 펼친 여행이 비어 있으면 그대로 쓴다. 등록한 지금 여행이 없으면 새 여행을 등록한다. */
 export function startTrip(state: SavedState, allIds: readonly string[], newId: string): Partial<SavedState> {
-  if (isBlank(recordOf(state), tripPhotoIds(state, allIds).length)) return {};
-  return { ...blank, tripId: newId, shelf: putAway(state, allIds) };
+  const reuse = isBlank(recordOf(state), tripPhotoIds(state, allIds).length);
+  const target = reuse ? state.tripId : newId;
+  const registered = hasCurrent(state, allIds) || state.currentId === target ? {} : { currentId: target };
+  return reuse ? registered : { ...blank, tripId: newId, shelf: putAway(state, allIds), ...registered };
 }
 
 /** 앱을 열 때 바로 갈 고정한 여행. 고정하지 않았거나 없어졌으면 null. */
@@ -51,11 +59,38 @@ export function pinnedTrip(state: SavedState): string | null {
   return pinnedId && (pinnedId === state.tripId || state.shelf.some((t) => t.id === pinnedId)) ? pinnedId : null;
 }
 
-/** 보관한 여행을 펼치고 지금 여행은 보관한다. */
+/** 보관한 여행을 펼치고 펼쳐 둔 여행은 보관한다. 지금 여행 등록은 바뀌지 않는다. */
 export function openTrip(state: SavedState, id: string, allIds: readonly string[]): Partial<SavedState> {
   const found = state.shelf.find((t) => t.id === id);
   if (!found) return {};
   return { ...recordOf(found), tripId: id, shelf: putAway(state, allIds).filter((t) => t.id !== id) };
+}
+
+/**
+ * 여행을 지우는 변경과, 함께 지워야 할 사진.
+ * 사진을 남기면 지금 여행의 것으로 보이므로 먼저 지운 뒤에 변경을 적용한다.
+ * 펼쳐 둔 여행을 지우면 등록한 지금 여행을 펼치고, 없으면 newId의 빈 여행을 둔다.
+ */
+export function dropTrip(
+  state: SavedState, id: string, allIds: readonly string[], newId: string,
+): { change: Partial<SavedState>; photoIds: string[] } {
+  const pinnedId = state.pinnedId === id ? null : state.pinnedId;
+  const currentId = state.currentId === id ? null : state.currentId;
+  if (id === state.tripId) {
+    const next = state.shelf.find((t) => t.id === currentId);
+    const opened = next
+      ? { ...recordOf(next), tripId: next.id, shelf: state.shelf.filter((t) => t !== next) }
+      : { ...blank, tripId: newId };
+    return { change: { ...opened, pinnedId, currentId }, photoIds: tripPhotoIds(state, allIds) };
+  }
+  const found = state.shelf.find((t) => t.id === id);
+  if (!found) return { change: {}, photoIds: [] };
+  const shelf = state.shelf.filter((t) => t.id !== id);
+  const kept = new Set([state, ...shelf].flatMap(photoIdsOf));
+  return {
+    change: { shelf, pinnedId, currentId },
+    photoIds: [...new Set(photoIdsOf(found))].filter((photo) => !kept.has(photo)),
+  };
 }
 
 export type TripCard = {
@@ -86,12 +121,16 @@ function cardOf(id: string, record: TripRecord): TripCard {
   };
 }
 
-/** 앞 화면의 목록. 지난 여행은 날짜가 늦은 것부터, 날짜가 없는 것은 맨 앞에 둔다. */
+/**
+ * 앞 화면의 목록. current는 지금 여행으로 등록한 것이고, past는 나머지다.
+ * past는 날짜가 늦은 것부터, 날짜가 없는 것은 맨 앞에 둔다.
+ */
 export function listTrips(state: SavedState, allIds: readonly string[]): { current: TripCard | null; past: TripCard[] } {
   const empty = isBlank(recordOf(state), tripPhotoIds(state, allIds).length);
+  const cards = [...(empty ? [] : [cardOf(state.tripId, state)]), ...state.shelf.map((t) => cardOf(t.id, t))];
   const order = (card: TripCard) => card.first || '9999';
   return {
-    current: empty ? null : cardOf(state.tripId, state),
-    past: state.shelf.map((t) => cardOf(t.id, t)).sort((a, b) => order(b).localeCompare(order(a))),
+    current: cards.find((card) => card.id === state.currentId) ?? null,
+    past: cards.filter((card) => card.id !== state.currentId).sort((a, b) => order(b).localeCompare(order(a))),
   };
 }

@@ -5,7 +5,7 @@ import type { Mode } from '../domain/saved.ts';
 
 const SCREEN = '#d9d9d6';
 const PAPER = '#fbfbf8';
-const ACCENT = '#d9480f';
+const ACCENT = '#111111';
 
 export type Theme = {
   screen: string;

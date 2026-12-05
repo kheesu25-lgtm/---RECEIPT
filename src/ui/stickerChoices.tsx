@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { approxKrw } from '../domain/approx.ts';
 import { formatMoney } from '../domain/countries.ts';
 import type { SavedState } from '../domain/saved.ts';
-import { paidByOther } from '../domain/split.ts';
+import { myShareOf } from '../domain/split.ts';
 import { dayText, daySummary, isPrepaid, spentOf } from '../domain/trip.ts';
 import type { Photo } from './photoTypes.ts';
 import { CutSticker, DaySticker } from './ReceiptSticker.tsx';
@@ -33,16 +33,16 @@ export function stickerChoices(
     if (!cut || !original) return [];
     return [{
       source: `cut:${e.id}`,
-      name: `${e.memo || '오린 영수증'} ${yen(e.amount)}`,
+      name: `${e.memo || '오린 영수증'} ${yen(myShareOf(e))}`,
       render: () => (
-        <CutSticker photo={original} cut={cut} mode={state.mode} label={e.memo ?? ''} amount={yen(e.amount)} about={about(e.amount)} />
+        <CutSticker photo={original} cut={cut} mode={state.mode} label={e.memo ?? ''} amount={yen(myShareOf(e))} about={about(myShareOf(e))} />
       ),
     }];
   });
 
   const dates = first([...new Set(spends.map((e) => e.date))].filter((d) => days.includes(d)).map((date) => ({ date })));
   const daily = dates.map(({ date }): StickerChoice => {
-    const list = spends.filter((e) => e.date === date && !paidByOther(e));
+    const list = spends.filter((e) => e.date === date && myShareOf(e) !== 0);
     const total = spentOf(daySummary(state.events, currency, date).today);
     const title = dayText(state.dayNames, days, date);
     return {
@@ -51,7 +51,7 @@ export function stickerChoices(
       render: () => (
         <DaySticker
           title={title}
-          rows={list.slice(0, MAX_ROWS).map((e) => [e.memo || '지출', yen(e.amount)] as const)}
+          rows={list.slice(0, MAX_ROWS).map((e) => [e.memo || '지출', yen(myShareOf(e))] as const)}
           more={Math.max(0, list.length - MAX_ROWS)}
           total={yen(total)}
           about={about(total)}
