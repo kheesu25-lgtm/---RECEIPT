@@ -15,12 +15,15 @@ const dotNames: Record<DotCell, string> = { 6: '작은 점', 9: '중간 점', 13
 export function usePhotos() {
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [error, setError] = useState('');
+  const [loaded, setLoaded] = useState(false);
 
   const append = (added: Photo[]) =>
     setPhotos((list) => [...list, ...added.filter((p) => !list.some((item) => item.id === p.id))]);
 
   useEffect(() => {
-    photoStore.load().then(append, () => setError('저장된 사진을 불러오지 못했습니다'));
+    photoStore.load()
+      .then(append, () => setError('저장된 사진을 불러오지 못했습니다'))
+      .finally(() => setLoaded(true));
   }, []);
 
   /** 새로 넣은 사진을 돌려준다. */
@@ -32,7 +35,7 @@ export function usePhotos() {
       return added;
     } catch (problem) {
       const denied = problem instanceof Error && problem.message === CAMERA_DENIED;
-      setError(denied ? CAMERA_DENIED : '사진을 모두 저장하지 못했습니다. 앱을 다시 열어 확인하세요');
+      setError(denied ? CAMERA_DENIED : '사진을 모두 저장하지 못했습니다.\n앱을 다시 열어 확인하세요');
       return [];
     }
   };
@@ -49,7 +52,7 @@ export function usePhotos() {
     }
   };
 
-  return { photos, error, add, remove };
+  return { photos, loaded, error, add, remove };
 }
 
 /** 모드에 맞게 변환한 그림을 만든다. */
@@ -206,30 +209,26 @@ export function PhotoControls({ mode, cell, count, error, onAdd, onCellChange }:
   );
 }
 
-type ToolbarProps = {
+export type PlaceProps = {
   layout: PhotoLayout;
-  /** 내용 안에 넣은 사진의 지금 세로 위치 (종이 폭에 대한 비율) */
+  /** 내용 안에 넣은 것의 지금 세로 위치 (종이 폭에 대한 비율) */
   currentY: number;
   onChange: (layout: PhotoLayout) => void;
   onStep: (step: -1 | 1) => void;
-  onRemove: () => void;
-  onDone: () => void;
-  /** 이 사진을 영수증으로 오린다. */
-  onCut: () => void;};
+};
 
-/** 선택한 사진을 편집하는 화면 아래 도구 모음 */
-export function PhotoToolbar({ layout, currentY, onChange, onStep, onRemove, onDone, onCut }: ToolbarProps) {
-  const theme = useTheme();
+/** 사진과 이모티콘이 함께 쓰는 배치 단추. 마지막 줄 끝에는 children을 놓는다. */
+export function PlaceControls({ layout, currentY, onChange, onStep, sizeStep, children }: PlaceProps & { sizeStep: number; children: ReactNode }) {
   const floating = layout.placement === 'float';
   return (
-    <View style={[styles.toolbar, { backgroundColor: theme.paper, borderColor: theme.accent }]}>
+    <>
       <View style={styles.line}>
         <Chip label="내용에 넣기" selected={!floating} onPress={() => onChange({ ...layout, placement: 'inline' })} />
         <Chip label="영수증에 붙이기" selected={floating} onPress={() => !floating && onChange(stick(layout, currentY))} />
       </View>
       <View style={styles.line}>
-        <Chip label="작게" selected={false} onPress={() => onChange(resize(layout, -0.1))} />
-        <Chip label="크게" selected={false} onPress={() => onChange(resize(layout, 0.1))} />
+        <Chip label="작게" selected={false} onPress={() => onChange(resize(layout, -sizeStep))} />
+        <Chip label="크게" selected={false} onPress={() => onChange(resize(layout, sizeStep))} />
         <Chip label="↺ 기울기" selected={false} onPress={() => onChange(rotate(layout, -3))} />
         <Chip label="↻ 기울기" selected={false} onPress={() => onChange(rotate(layout, 3))} />
         <Chip label="똑바로" selected={false} onPress={() => onChange({ ...layout, rotation: 0 })} />
@@ -241,11 +240,29 @@ export function PhotoToolbar({ layout, currentY, onChange, onStep, onRemove, onD
             <Chip label="▼ 아래로" selected={false} onPress={() => onStep(1)} />
           </>
         )}
+        {children}
+      </View>
+    </>
+  );
+}
+
+type ToolbarProps = PlaceProps & {
+  onRemove: () => void;
+  onDone: () => void;
+  /** 이 사진을 영수증으로 오린다. */
+  onCut: () => void;};
+
+/** 선택한 사진을 편집하는 화면 아래 도구 모음 */
+export function PhotoToolbar({ onRemove, onDone, onCut, ...place }: ToolbarProps) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.toolbar, { backgroundColor: theme.paper, borderColor: theme.accent }]}>
+      <PlaceControls {...place} sizeStep={0.1}>
         <Chip label="영수증으로 오리기" selected={false} onPress={onCut} />
         <Chip label="사진 삭제" selected={false} onPress={onRemove} />
         <Chip label="완료" selected onPress={onDone} />
-      </View>
-      {floating && <Text style={[styles.text, { color: theme.muted }]}>사진을 끌어서 옮기세요</Text>}
+      </PlaceControls>
+      {place.layout.placement === 'float' && <Text style={[styles.text, { color: theme.muted }]}>사진을 끌어서 옮기세요</Text>}
     </View>
   );
 }

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { approxKrw } from '../domain/approx.ts';
 import { formatMoney } from '../domain/countries.ts';
 import type { SavedState } from '../domain/saved.ts';
-import { daySummary, isPrepaid, spentOf } from '../domain/trip.ts';
+import { dayText, daySummary, isPrepaid, spentOf } from '../domain/trip.ts';
 import type { Photo } from './photoTypes.ts';
 import { CutSticker, DaySticker } from './ReceiptSticker.tsx';
 
@@ -43,7 +43,7 @@ export function stickerChoices(
   const daily = dates.map(({ date }): StickerChoice => {
     const list = spends.filter((e) => e.date === date);
     const total = spentOf(daySummary(state.events, currency, date).today);
-    const title = `${days.indexOf(date) + 1}일차 · ${date}`;
+    const title = dayText(state.dayNames, days, date);
     return {
       source: `day:${date}`,
       name: `${days.indexOf(date) + 1}일차 하루 영수증`,

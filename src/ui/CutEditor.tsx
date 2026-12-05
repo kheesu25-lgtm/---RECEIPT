@@ -3,8 +3,10 @@ import { Image, PanResponder, Platform, ScrollView, StyleSheet, TextInput, View,
 
 import { parseAmount } from '../domain/countries.ts';
 import { centerAt, defaultStore, defaultTotal, grow, rectBetween, type Cut, type Rect } from '../domain/cut.ts';
+import { parseTime } from '../domain/plan.ts';
 import { isDate } from '../domain/trip.ts';
 import { Chip, mono } from './Chip.tsx';
+import { KaoInput } from './KaoInput.tsx';
 import { CutPiece } from './CutPiece.tsx';
 import { useShown } from './Photos.tsx';
 import type { Photo } from './photoTypes.ts';
@@ -13,6 +15,8 @@ import { useTheme } from './theme.ts';
 
 export type CutDraft = {
   date: string;
+  /** 정하지 않으면 빈 글자 */
+  time: string;
   /** 입력하기 전에는 빈 글자 */
   amount: string;
   label: string;
@@ -21,11 +25,11 @@ export type CutDraft = {
   total: Rect;
 };
 
-export const newDraft = (date: string): CutDraft => ({
-  date, amount: '', label: '', method: 'cash', store: defaultStore, total: defaultTotal,
+export const newDraft = (date: string, time = ''): CutDraft => ({
+  date, time, amount: '', label: '', method: 'cash', store: defaultStore, total: defaultTotal,
 });
 
-export type CutResult = { date: string; amount: number; label: string; method: 'cash' | 'card'; cut: Cut };
+export type CutResult = { date: string; time: string; amount: number; label: string; method: 'cash' | 'card'; cut: Cut };
 
 type Target = 'store' | 'total';
 const names: Record<Target, string> = { store: '상호', total: '합계' };
@@ -106,8 +110,11 @@ export function CutEditor({ photo, initial, onSave, onCancel }: Props) {
     const amount = parseAmount(draft.amount, 'JPY');
     if (amount === null || amount === 0) return setError('합계 조각을 보고 엔화 금액을 정수로 입력하세요');
     if (!isDate(draft.date.trim())) return setError('달력에 있는 날짜를 2027-01-31 형식으로 입력하세요');
+    const time = parseTime(draft.time);
+    if (time === null) return setError('시각을 09:30 형식으로 입력하거나 비워 두세요');
     onSave({
       date: draft.date.trim(),
+      time,
       amount,
       label: draft.label.trim(),
       method: draft.method,
@@ -168,7 +175,7 @@ export function CutEditor({ photo, initial, onSave, onCancel }: Props) {
       />
       <Ink style={receipt.center}>상호 조각</Ink>
       <CutPiece shown={shown} rect={draft.store} maxHeight={140} />
-      <TextInput
+      <KaoInput
         style={inputStyle}
         value={draft.label}
         onChangeText={(label) => change({ label })}
@@ -176,6 +183,14 @@ export function CutEditor({ photo, initial, onSave, onCancel }: Props) {
         placeholder="한글 상호 (예: 이치란 라멘)"
       />
       <TextInput style={inputStyle} value={draft.date} onChangeText={(date) => change({ date })} accessibilityLabel="영수증 날짜" placeholder="날짜" />
+      <TextInput
+        style={inputStyle}
+        value={draft.time}
+        onChangeText={(time) => change({ time })}
+        accessibilityLabel="영수증 시각"
+        placeholder="시각 (예: 12:30, 선택)"
+        keyboardType="numbers-and-punctuation"
+      />
       <View style={styles.line}>
         <Chip label="현금" selected={draft.method === 'cash'} onPress={() => change({ method: 'cash' })} />
         <Chip label="카드" selected={draft.method === 'card'} onPress={() => change({ method: 'card' })} />

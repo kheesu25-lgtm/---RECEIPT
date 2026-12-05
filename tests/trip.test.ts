@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
-  addDay, checkTrip, dailyAllowance, daySummary, defaultPage, periodText, removeLastDay, selectionLabel, settle, spentOf, tripDays,
+  addDay, dailyAllowance, daySummary, dayText, removeLastDay, selectionLabel, settle, shortDay, spentOf, tripDays,
 } from '../src/domain/trip.ts';
 import type { WalletEvent } from '../src/domain/types.ts';
 
@@ -44,20 +44,13 @@ test('남은 날이 있을 때만 하루 사용 가능액을 계산한다', () =
   assert.equal(dailyAllowance(-100, 2), null);
 });
 
-test('여행 시점에 맞는 페이지를 먼저 연다', () => {
-  const days = tripDays(events, trip, 'JPY');
-  assert.equal(defaultPage(days, trip, '2027-01-01'), 'pre');
-  assert.equal(defaultPage(days, trip, '2027-01-11'), 'day:2027-01-11');
-  assert.equal(defaultPage(days, trip, '2027-01-20'), 'total');
-});
-
 test('1일차에서 하루씩 더하고 마지막 일차를 뺀다', () => {
   const two = addDay(['2026-12-31']);
   assert.deepEqual(two, { startDate: '2026-12-31', endDate: '2027-01-01' });
   const days = tripDays([], two, 'JPY');
   assert.deepEqual(days, ['2026-12-31', '2027-01-01']);
-  assert.deepEqual(removeLastDay(days), { startDate: '2026-12-31', endDate: '2026-12-31' });
-  assert.deepEqual(removeLastDay(['2026-12-31']), { startDate: '2026-12-31', endDate: '2026-12-31' });
+  assert.deepEqual(removeLastDay([...days, '2027-01-02']), { startDate: '2026-12-31', endDate: '2027-01-01' });
+  assert.deepEqual(removeLastDay(days), { startDate: '', endDate: '' });
 });
 
 test('고른 일차와 사전비용만 정산한다', () => {
@@ -75,18 +68,12 @@ test('고른 항목을 이름으로 적는다', () => {
   assert.equal(selectionLabel(days, { days: [], prepaid: false }), '');
 });
 
-test('잘못된 기간은 거부한다', () => {
-  assert.equal(checkTrip(trip), null);
-  assert.ok(checkTrip({ startDate: '2027-02-30', endDate: '2027-03-01' }));
-  assert.ok(checkTrip({ startDate: '2027-01-10', endDate: '2027-01-09' }));
-  assert.ok(checkTrip({ startDate: '2027-01-01', endDate: '2027-12-31' }));
+test('일자는 직접 적은 표기가 있으면 그대로 쓰고 없으면 일차와 날짜를 쓴다', () => {
+  const days = tripDays(events, trip, 'JPY');
+  const names = { [days[1]]: '비 오는 교토\n둘째 줄' };
+  assert.equal(dayText(names, days, days[0]), '1일차 · 2027-01-10');
+  assert.equal(dayText(names, days, days[1]), names[days[1]]);
+  assert.equal(shortDay(names, days, days[0]), '1일차 01-10');
+  assert.equal(shortDay(names, days, days[1]), '비 오는 교토');
 });
 
-test('기간은 날짜 없이 자유롭게 적을 수 있고, 적은 표기가 날짜보다 먼저 보인다', () => {
-  const free = { startDate: '', endDate: '', label: '벚꽃 필 때부터\n질 때까지' };
-  assert.equal(checkTrip(free), null);
-  assert.equal(periodText(free), free.label);
-  assert.equal(periodText({ ...trip, label: '3박 4일' }), '3박 4일');
-  assert.equal(periodText(trip), '2027-01-10 ~ 2027-01-13');
-  assert.equal(periodText({ startDate: '', endDate: '' }), '');
-});

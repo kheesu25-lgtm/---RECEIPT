@@ -1,0 +1,46 @@
+import { createContext, useContext, useState } from 'react';
+import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+
+import { applyShortcut, findShortcuts, stripColorEmoji, type Emoticon } from '../domain/emoticon.ts';
+import { Chip } from './Chip.tsx';
+import { Ink, styles as receipt } from './Receipt.tsx';
+import { useTheme } from './theme.ts';
+
+/** 내가 등록한 이모티콘. 단축어를 찾을 때 쓴다. */
+export const MyEmoticons = createContext<readonly Emoticon[]>([]);
+
+type Props = TextInputProps & { value: string; onChangeText: (text: string) => void };
+
+/** 글을 적는 칸. 컬러 이모지는 빼고, 단축어를 적으면 이모티콘으로 바꾸는 단추를 보여준다. */
+export function KaoInput({ value, onChangeText, ...props }: Props) {
+  const theme = useTheme();
+  const found = findShortcuts(value, useContext(MyEmoticons));
+  const [removed, setRemoved] = useState(false);
+
+  return (
+    <View style={styles.box}>
+      <TextInput
+        {...props}
+        value={value}
+        onChangeText={(text) => {
+          const cleaned = stripColorEmoji(text);
+          setRemoved(cleaned.removed);
+          onChangeText(cleaned.text);
+        }}
+      />
+      {removed && <Ink style={[receipt.center, { color: theme.error }]}>컬러 이모지는 넣을 수 없어 뺐습니다</Ink>}
+      {found.length > 0 && (
+        <View style={styles.hints}>
+          {found.map((e) => (
+            <Chip key={e.shortcut} label={`${e.shortcut} → ${e.text.split('\n')[0].trim()}`} selected={false} onPress={() => onChangeText(applyShortcut(value, e))} />
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  box: { gap: 6 },
+  hints: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+});

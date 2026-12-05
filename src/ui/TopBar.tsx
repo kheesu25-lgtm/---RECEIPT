@@ -1,0 +1,161 @@
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+
+import { formatMoney } from '../domain/countries.ts';
+import { daySummary, spentOf } from '../domain/trip.ts';
+import type { WalletEvent } from '../domain/types.ts';
+import { runWallet } from '../domain/wallet.ts';
+import { Chip, mono } from './Chip.tsx';
+import { describe, Ink, Row, styles as receipt } from './Receipt.tsx';
+import { useTheme } from './theme.ts';
+
+type Props = {
+  days: readonly string[];
+  /** 고른 탭: 'all' 또는 'day:<날짜>'. 지금까지 정산처럼 탭 밖 화면이면 빈 글자 */
+  tab: string;
+  events: readonly WalletEvent[];
+  today: string;
+  onTab: (tab: string) => void;
+  onEdit: () => void;
+  onShare: () => void;
+  onSettle: () => void;
+  /** 여행 목록이 있는 앞 화면으로 */
+  onHome: () => void;
+};
+
+const yen = (value: number) => formatMoney(value, 'JPY');
+
+/** 여행 편집·공유, 전체와 일차 탭, 오늘 지출과 남은 현금. 요약을 누르면 지갑을 펼친다. */
+export function TopBar({ days, tab, events, today, onTab, onEdit, onShare, onSettle, onHome }: Props) {
+  const theme = useTheme();
+  const [open, setOpen] = useState(false);
+  const spentToday = spentOf(daySummary(events, 'JPY', today).today);
+  const wallet = runWallet(events).get('JPY');
+  const money = events.filter((e) => e.kind !== 'spend');
+  const button = (id: string, label: string) => (
+    <Pressable
+      key={id}
+      accessibilityRole="button"
+      accessibilityState={{ selected: id === tab }}
+      onPress={() => onTab(id)}
+      onLayout={(e) => {
+        spots.current.set(id, e.nativeEvent.layout.x);
+        setPlaced((n) => n + 1);
+      }}
+      style={[styles.tab, id === tab && { backgroundColor: theme.accent }]}
+    >
+      <Ink style={[styles.tabText, id === tab && { color: theme.onAccent }]}>{label}</Ink>
+    </Pressable>
+  );
+
+  // 고른 탭이 화면 밖에 있으면 보이는 곳으로 넘긴다. 탭의 위치는 그려진 뒤에 알 수 있다.
+  const strip = useRef<ComponentRef<typeof ScrollView>>(null);
+  const spots = useRef(new Map<string, number>());
+  const [placed, setPlaced] = useState(0);
+  useEffect(() => {
+    // 고른 일차 바로 앞 탭부터 보이게 해 글자가 반쯤 잘리지 않게 한다.
+    const at = days.findIndex((date) => `day:${date}` === tab);
+    const x = at < 0 ? undefined : spots.current.get(`day:${days[Math.max(at - 1, 0)]}`);
+    if (x !== undefined) strip.current?.scrollTo({ x, animated: false });
+  }, [tab, placed]);
+
+  return (
+    <View style={[styles.bar, { backgroundColor: theme.paper, borderColor: theme.accent }]}>
+      <View style={styles.inner}>
+        <View style={styles.line}>
+          {/* 양옆의 폭을 같게 두어 제목이 화면 가운데에 온다. */}
+          <View style={styles.side}>
+            <Chip label="여행 편집" selected={false} onPress={onEdit} tall />
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="여행 목록으로" onPress={onHome} style={styles.home}>
+            {/* 꺾쇠는 글꼴마다 높이가 달라 선으로 그려 제목의 가운데에 맞춘다. */}
+            <View style={styles.chevronBox}>
+              <View style={[styles.chevron, { borderColor: theme.accent }]} />
+            </View>
+            <Ink style={[receipt.center, styles.title, { color: theme.accent }]}>receipt cut</Ink>
+            {/* 꺾쇠만큼 오른쪽도 비워 글자가 정확히 가운데에 온다. */}
+            <View style={styles.chevronBox} />
+          </Pressable>
+          <View style={[styles.side, styles.right]}>
+            <Chip label="공유" selected={false} onPress={onShare} tall />
+          </View>
+        </View>
+        <View style={[styles.tabs, { borderColor: theme.muted }]}>
+          {/* 전체는 늘 보이게 두고 일차만 가로로 넘긴다. */}
+          {button('all', '전체')}
+          <ScrollView
+            ref={strip}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.strip}
+            contentContainerStyle={styles.dayTabs}
+          >
+            {days.map((date, i) => button(`day:${date}`, `${i + 1}일차`))}
+          </ScrollView>
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="경비 요약"
+          accessibilityState={{ expanded: open }}
+          onPress={() => setOpen((on) => !on)}
+        >
+          <View style={[styles.summary, { borderColor: theme.muted }]}>
+            <View style={styles.figure}>
+              <Ink muted style={styles.caption}>오늘 지출</Ink>
+              <Ink style={styles.amount}>{yen(spentToday)}</Ink>
+            </View>
+            <View style={styles.figure}>
+              <Ink muted style={styles.caption}>남은 현금</Ink>
+              <Ink style={[styles.amount, { color: theme.accent }]}>{yen(wallet?.balance ?? 0)}</Ink>
+            </View>
+            <Ink muted style={receipt.center}>{open ? '▴' : '▾'}</Ink>
+          </View>
+        </Pressable>
+        {open && (
+          <View style={styles.detail}>
+            <Row label="누적 총지출" value={yen(wallet ? spentOf(wallet) : 0)} />
+            <Row label="가져간 경비" value={yen(wallet?.brought ?? 0)} />
+            {money.length === 0 && <Ink muted style={receipt.center}>아직 환전·가져간 돈 기록이 없습니다</Ink>}
+            {money.map((e, i) => (
+              <Row key={e.id ?? i} label={describe(e).slice(5)} value={formatMoney(e.amount, e.currency)} />
+            ))}
+            <Chip
+              label="지금까지 정산"
+              selected={false}
+              onPress={() => {
+                setOpen(false);
+                onSettle();
+              }}
+            />
+          </View>
+        )}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  bar: { borderBottomWidth: 2, paddingTop: Platform.OS === 'web' ? 4 : 40, paddingBottom: 4, paddingHorizontal: 12 },
+  inner: { width: '100%', maxWidth: 400, alignSelf: 'center', gap: 3 },
+  line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  side: { width: 86, alignItems: 'flex-start' },
+  right: { alignItems: 'flex-end' },
+  home: { flex: 1, minHeight: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 15, lineHeight: 20, fontWeight: '700' },
+  chevronBox: { width: 22, height: 20, alignItems: 'center', justifyContent: 'center' },
+  chevron: { width: 10, height: 10, borderLeftWidth: 2, borderBottomWidth: 2, transform: [{ rotate: '45deg' }] },
+  // 탭은 점선(절취선) 위에 나란히 둔다.
+  tabs: { flexDirection: 'row', gap: 4, borderBottomWidth: 1, borderStyle: 'dashed' },
+  strip: { flex: 1 },
+  dayTabs: { gap: 4 },
+  tab: { minHeight: 36, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
+  tabText: { fontFamily: mono, fontSize: 14, fontWeight: '700' },
+  detail: { gap: 4 },
+  // 이름과 금액을 한 줄에 놓아 낮추되, 줄 전체를 눌러 펼친다.
+  summary: {
+    flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 36, borderWidth: 1, borderStyle: 'dashed', paddingHorizontal: 8,
+  },
+  figure: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'center', columnGap: 6 },
+  caption: { fontFamily: mono, fontSize: 11 },
+  amount: { fontFamily: mono, fontSize: 16, fontWeight: '700' },
+});

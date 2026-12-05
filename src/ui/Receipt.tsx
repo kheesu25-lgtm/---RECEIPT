@@ -3,6 +3,7 @@ import { StyleSheet, Text, View, type TextProps } from 'react-native';
 
 import { formatMoney } from '../domain/countries.ts';
 import { maskMoney } from '../domain/mask.ts';
+import { categoryNames } from '../domain/trip.ts';
 import type { WalletEvent } from '../domain/types.ts';
 import { mono } from './Chip.tsx';
 import { useTheme } from './theme.ts';
@@ -26,7 +27,12 @@ export function useMoneyText() {
 export function Ink({ style, muted, children, ...props }: TextProps & { muted?: boolean }) {
   const theme = useTheme();
   const shown = useMoneyText();
-  return <Text {...props} style={[{ color: muted ? theme.muted : theme.ink }, style]}>{shown(children)}</Text>;
+  // 아이폰은 한글을 낱말 단위로 줄 바꿈한다. 웹은 ScrollStyle.tsx가 맡는다.
+  return (
+    <Text lineBreakStrategyIOS="hangul-word" {...props} style={[{ color: muted ? theme.muted : theme.ink }, style]}>
+      {shown(children)}
+    </Text>
+  );
 }
 
 export function Row({ label, value, bold }: { label: string; value: string; bold?: boolean }) {
@@ -51,6 +57,18 @@ export function Amount({ label, value, about, bold }: { label: string; value: st
 
 export const Rule = () => <View style={styles.rule} />;
 
+/** 가져간 경비 가운데 현금으로 쓴 비율. 금액을 숨기면 비율도 보이지 않게 막대를 뺀다. */
+export function UsageBar({ ratio }: { ratio: number }) {
+  const theme = useTheme();
+  const hidden = useContext(HideMoney);
+  if (hidden) return null;
+  return (
+    <View style={[styles.track, { borderColor: theme.ink }]}>
+      <View style={{ width: `${Math.min(100, Math.max(0, ratio * 100))}%`, backgroundColor: theme.accent }} />
+    </View>
+  );
+}
+
 export function Heading({ children }: { children: ReactNode }) {
   const theme = useTheme();
   return <Ink style={[styles.center, { color: theme.accent }]}>{children}</Ink>;
@@ -65,7 +83,7 @@ export function describe(event: WalletEvent): string {
     case 'reexchange':
       return `${event.date} 재환전 (받은 돈 ${formatMoney(event.krw, 'KRW')})`;
     case 'spend': {
-      const category = event.category === 'flight' ? '비행기' : event.category === 'lodging' ? '숙소' : '';
+      const category = event.category ? categoryNames[event.category] : '';
       const title = [category, event.memo].filter(Boolean).join(' ') || '지출';
       return `${event.date} ${title} [${event.method === 'card' ? '카드' : '현금'}]`;
     }
@@ -74,11 +92,12 @@ export function describe(event: WalletEvent): string {
 
 export const styles = StyleSheet.create({
   title: { fontFamily: mono, fontSize: 22, fontWeight: '700', textAlign: 'center' },
-  center: { fontFamily: mono, fontSize: 13, textAlign: 'center' },
+  center: { fontFamily: mono, fontSize: 13, lineHeight: 19, textAlign: 'center' },
   rule: { borderTopWidth: 1, borderStyle: 'dashed', borderColor: '#777', marginVertical: 8 },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
   label: { flex: 1 },
-  about: { fontFamily: mono, fontSize: 12, textAlign: 'right' },
+  about: { fontFamily: mono, fontSize: 12, lineHeight: 17, textAlign: 'right' },
   text: { fontFamily: mono, fontSize: 14 },
   bold: { fontWeight: '700', fontSize: 16 },
+  track: { height: 8, borderWidth: 1, flexDirection: 'row' },
 });

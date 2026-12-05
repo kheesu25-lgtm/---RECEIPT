@@ -10,7 +10,8 @@ export async function saveImage(view: RefObject<ComponentRef<typeof View> | null
   const element = view.current as unknown as HTMLElement | null;
   if (!element) throw new Error('저장할 영수증이 없습니다');
   // SNS에 올려도 글자가 뭉개지지 않게 폭이 1200px은 되도록 그린다.
-  const scale = Math.max(window.devicePixelRatio, 1200 / element.offsetWidth);
+  // 긴 여행 영수증은 브라우저가 그릴 수 있는 캔버스 높이를 넘지 않게 줄인다.
+  const scale = Math.min(Math.max(window.devicePixelRatio, 1200 / element.offsetWidth), 16000 / element.offsetHeight);
   const canvas = await html2canvas(element, { useCORS: true, backgroundColor: null, scale });
   const link = document.createElement('a');
   link.href = canvas.toDataURL('image/png');

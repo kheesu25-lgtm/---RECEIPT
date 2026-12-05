@@ -1,18 +1,18 @@
-import type { WalletEvent, WalletState } from './types.ts';
+import type { PrepaidCategory, WalletEvent, WalletState } from './types.ts';
 import { runWallet } from './wallet.ts';
 
-/**
- * 여행 기간. 날짜는 일차를 나누는 데 쓰고, 정하지 않았으면 빈 글자다.
- * label은 영수증에 날짜 대신 적는 자유로운 기간 표기다.
- */
-export type Trip = { startDate: string; endDate: string; label?: string };
+/** 첫날과 마지막 날은 일차를 더하거나 지울 때 정해지고, 정해지지 않았으면 빈 글자다. title은 영수증 머리에 적는 여행 제목이다. */
+export type Trip = { startDate: string; endDate: string; title?: string };
 
-/** 영수증 머리에 적을 기간. 직접 적은 표기가 있으면 그대로 쓴다. */
-export function periodText({ startDate, endDate, label }: Trip): string {
-  if (label) return label;
-  return startDate ? `${startDate} ~ ${endDate}` : '';
+/** 영수증의 일차 아래에 적는 일자. 직접 적은 표기가 있으면 그대로 쓴다. */
+export function dayText(names: Readonly<Record<string, string>>, days: readonly string[], date: string): string {
+  return names[date] || `${days.indexOf(date) + 1}일차 · ${date}`;
 }
 
+/** 표와 단추에 쓰는 한 줄짜리 일자 */
+export function shortDay(names: Readonly<Record<string, string>>, days: readonly string[], date: string): string {
+  return names[date]?.split('\n')[0] || `${days.indexOf(date) + 1}일차 ${date.slice(5)}`;
+}
 export const MAX_DAYS = 60;
 
 export function isDate(text: string): boolean {
@@ -25,14 +25,7 @@ function nextDay(date: string): string {
   return new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 }
 
-/** 입력한 기간이 잘못됐으면 이유를, 괜찮으면 null을 돌려준다. */
-export function checkTrip({ startDate, endDate }: Trip): string | null {
-  if (!startDate && !endDate) return null;
-  if (!isDate(startDate) || !isDate(endDate)) return '날짜를 2027-01-31 형식으로 입력하세요';
-  if (endDate < startDate) return '돌아오는 날이 출발일보다 빠릅니다';
-  const days = (Date.parse(endDate) - Date.parse(startDate)) / 86_400_000 + 1;
-  return days > MAX_DAYS ? `여행 기간은 ${MAX_DAYS}일까지 정할 수 있습니다` : null;
-}
+export const categoryNames: Record<PrepaidCategory, string> = { flight: '비행기', lodging: '숙소', ticket: '티켓', other: '예약' };
 
 export const isPrepaid = (event: WalletEvent) => event.kind === 'spend' && event.prepaid === true;
 
@@ -63,9 +56,9 @@ export function addDay(days: readonly string[]): Trip {
   return { startDate: days[0], endDate: nextDay(days[days.length - 1]) };
 }
 
-/** 마지막 일차를 뺀 여행 기간. 1일차는 남긴다. */
+/** 마지막 일차를 뺀 여행 기간. 하루만 남으면 정해 둔 날을 풀어 다시 기록과 오늘을 따른다. */
 export function removeLastDay(days: readonly string[]): Trip {
-  return { startDate: days[0], endDate: days[Math.max(days.length - 2, 0)] };
+  return days.length > 2 ? { startDate: days[0], endDate: days[days.length - 2] } : { startDate: '', endDate: '' };
 }
 
 export const emptyWallet: WalletState = { brought: 0, balance: 0, cashSpent: 0, cardSpent: 0, prepaidSpent: 0 };
@@ -119,11 +112,3 @@ export function dailyAllowance(balance: number, daysLeft: number): number | null
 }
 
 export const pageIds = (days: readonly string[]) => ['pre', ...days.map((d) => `day:${d}`), 'now', 'total'];
-
-/** 앱을 열었을 때 보여줄 페이지: 여행 중이면 오늘, 끝났으면 총 경비. */
-export function defaultPage(days: readonly string[], trip: Trip, today: string): string {
-  if (days.includes(today)) return `day:${today}`;
-  const last = days.at(-1);
-  if (!last || today < last) return 'pre';
-  return trip.endDate && today > trip.endDate ? 'total' : 'now';
-}

@@ -41,7 +41,7 @@ export function StickerScreen({ choices, hideMoney, onHideMoney, onClose }: Prop
     <View style={[styles.screen, { backgroundColor: theme.screen }]}>
       <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
         <Ink style={receipt.center}>스티커용으로 저장</Ink>
-        {!chosen && <Ink muted style={receipt.center}>지출을 기록하거나 영수증을 오리면 스티커로 만들 수 있어요</Ink>}
+        {!chosen && <Ink muted style={receipt.center}>{'지출을 기록하거나 영수증을 오리면\n스티커로 만들 수 있어요'}</Ink>}
         <View style={styles.chips}>
           {choices.map((c) => (
             <Chip key={c.source} label={c.name} selected={c === chosen} onPress={() => setSource(c.source)} />
@@ -56,8 +56,8 @@ export function StickerScreen({ choices, hideMoney, onHideMoney, onClose }: Prop
       </ScrollView>
 
       <View style={[styles.bar, { backgroundColor: theme.paper, borderColor: theme.accent }]}>
-        <Ink muted style={receipt.center}>종이 바깥은 투명한 PNG입니다. 사진에 붙이기는 원하는 앱에서 하세요</Ink>
-        {hideMoney && <Ink muted style={receipt.center}>상호 조각에 함께 오려진 금액은 가려지지 않으니 확인하세요</Ink>}
+        <Ink muted style={receipt.center}>{'종이 바깥은 투명한 PNG입니다.\n사진에 붙이기는 원하는 앱에서 하세요'}</Ink>
+        {hideMoney && <Ink muted style={receipt.center}>{'상호 조각에 함께 오려진 금액은\n가려지지 않으니 확인하세요'}</Ink>}
         {!!saveError && <Ink style={[receipt.center, { color: theme.error }]}>{saveError}</Ink>}
         <View style={styles.chips}>
           <Chip label="금액 숨기기" selected={hideMoney} onPress={onHideMoney} />

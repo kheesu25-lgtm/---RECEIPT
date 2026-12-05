@@ -17,6 +17,8 @@ test('문장 속 원화·엔화·사용률도 가린다', () => {
   assert.equal(maskMoney('약 ₩9,800'), '약 ₩•••');
   assert.equal(maskMoney('라멘 1,190엔, 표 3만 원'), '라멘 •••엔, 표 •••원');
   assert.equal(maskMoney('42%'), '•••%');
+  assert.equal(maskMoney(formatMoney(-1190, 'JPY')), '¥•••');
+  assert.equal(maskMoney('¥1,200 3건'), '¥••• 3건');
 });
 
 test('날짜·시각·일차는 남긴다', () => {
