@@ -4,6 +4,7 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 
 import { filterPng } from '../domain/pngFilter.ts';
+import { exifTime } from '../domain/photoTime.ts';
 import { CAMERA_DENIED, MAX_WIDTH, newPhotoId, type Photo, type PhotoStore } from './photoTypes.ts';
 
 function photoFolder(): Directory {
@@ -31,13 +32,15 @@ export const photoStore: PhotoStore = {
     }
     const picked = source === 'camera'
       ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'] })
-      : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: source === 'photos' });
+      // 사진에 적힌 찍은 시각을 읽는다.
+      : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: source === 'photos', exif: true });
     if (picked.canceled) return [];
     const folder = photoFolder();
     const added: Photo[] = [];
     for (const [index, asset] of picked.assets.entries()) {
       const extension = /\.([a-z0-9]+)$/i.exec(asset.uri)?.[1] ?? 'jpg';
-      const target = new File(folder, `${newPhotoId(index)}.${extension}`);
+      const takenAt = source === 'camera' ? Date.now() : exifTime(asset.exif?.DateTimeOriginal);
+      const target = new File(folder, `.${extension}`);
       await new File(asset.uri).copy(target);
       added.push(toPhoto(target));
     }

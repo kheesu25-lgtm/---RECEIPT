@@ -56,7 +56,8 @@ export const photoStore: PhotoStore = {
   async add(source) {
     const added: Photo[] = [];
     for (const [index, file] of (await chooseFiles(source)).entries()) {
-      const stored = { id: newPhotoId(index), blob: file };
+      // 웹은 파일에 적힌 찍은 시각을 읽지 않는다. 지금 찍은 것만 알 수 있다.
+      const stored = { id: newPhotoId(index, source === 'camera' ? Date.now() : null), blob: file };
       await run('readwrite', (store) => store.put(stored));
       added.push(toPhoto(stored));
     }

@@ -1,6 +1,7 @@
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { WHOLE, type Rect } from '../domain/cut.ts';
+import { photoStamp } from '../domain/photoTime.ts';
 import { boldFace } from './Chip.tsx';
 import { CutPiece } from './CutPiece.tsx';
 import { useShown } from './Photos.tsx';
@@ -36,6 +37,12 @@ function Frame({ photo, frame }: { photo: Photo; frame?: Rect }) {
   );
 }
 
+/** 사진을 찍은 날짜와 시각. 알 수 없으면 저장한 때 */
+function Stamp({ photo, centered }: { photo: Photo; centered?: boolean }) {
+  const stamp = photoStamp(photo.id);
+  return stamp ? <Ink muted style={[styles.date, centered && styles.centered]}>{stamp}</Ink> : null;
+}
+
 function Thumb({ item, onOpen }: { item: GalleryItem; onOpen: () => void }) {
   const theme = useTheme();
   return (
@@ -46,7 +53,8 @@ function Thumb({ item, onOpen }: { item: GalleryItem; onOpen: () => void }) {
       style={[styles.card, { backgroundColor: theme.paper, borderColor: theme.accent }]}
     >
       <Frame photo={item.photo} frame={item.frame} />
-      <Ink muted style={styles.date}>{item.date}</Ink>
+      <Ink muted style={styles.date}>{`지출일 ${item.date}`}</Ink>
+      <Stamp photo={item.photo} />
       <Ink style={styles.title} numberOfLines={1}>{item.title}</Ink>
       <Ink style={[styles.amount, { color: theme.accent }]}>{item.amount}</Ink>
     </Pressable>
@@ -91,6 +99,7 @@ export function ReceiptGallery({ pending, items, onOpenPending, onOpen, onImport
           >
             <Frame photo={photo} frame={frame} />
             <Ink style={[styles.title, styles.centered]}>{`정리할 것 ${i + 1}`}</Ink>
+            <Stamp photo={photo} centered />
           </Pressable>
         ))}
         {items.length > 0 && heading('정리한 영수증')}
