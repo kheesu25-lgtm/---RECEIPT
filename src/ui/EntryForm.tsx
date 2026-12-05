@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { countries, parseAmount, type Country } from '../domain/countries.ts';
+import { countries, formatMoney, parseAmount, type Country } from '../domain/countries.ts';
 import { parseTime, type Plan } from '../domain/plan.ts';
+import { formatRate, parseRate, rateUnit, wonOf } from '../domain/rate.ts';
+import { buildSplit, draftOf, type Member, type SplitDraft } from '../domain/split.ts';
 import { isDate } from '../domain/trip.ts';
 import type { PrepaidCategory, WalletEvent } from '../domain/types.ts';
 import { Chip, mono } from './Chip.tsx';
 import { KaoInput } from './KaoInput.tsx';
+import { SplitPicker } from './SplitPicker.tsx';
 import { useTheme } from './theme.ts';
 
 export type Kind = 'spend' | 'prepaid' | 'openingCash' | 'exchange' | 'plan';
@@ -23,13 +26,15 @@ type Props = {
   onAdd: (event: WalletEvent) => void;
   onAddPlan: (plan: Omit<Plan, 'id'>) => void;
   initialKind?: Kind;
-  /** 일정에서 기록할 때의 일정. 지출만 적고 이 일정에 연결한다. */
-  at?: Plan;
+  /** 있으면 지출을 적으면서 나눠 낼 수 있다. */
+  members: readonly Member[];
 };
 
 /** 영수증이 없어도 지출·사전 예약(항공·숙소·티켓 등)·가져간 돈·환전·일정을 직접 적는다. */
-export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind = 'spend', at }: Props) {
-  const [time, setTime] = useState(at?.time ?? '');
+export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind = 'spend', members }: Props) {
+  // null이면 나누지 않는 지출이다.
+  const [sharing, setSharing] = useState<SplitDraft | null>(null);
+  const [time, setTime] = useState('');
   const [kind, setKind] = useState<Kind>(initialKind);
   const [method, setMethod] = useState<'cash' | 'card'>(initialKind === 'prepaid' ? 'card' : 'cash');
   const [category, setCategory] = useState<PrepaidCategory>('flight');
@@ -39,6 +44,7 @@ export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind 
   useEffect(() => setDate(defaultDate), [defaultDate]);
   const [amount, setAmount] = useState('');
   const [krw, setKrw] = useState('');
+  const [rate, setRate] = useState('');
   const [memo, setMemo] = useState('');
   const [error, setError] = useState('');
 
@@ -51,6 +57,19 @@ export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind 
   // 사전 예약은 원화로 미리 결제하는 경우가 많아 결제 통화를 고를 수 있다.
   const currency = activeKind === 'prepaid' && paidInKrw ? 'KRW' : country.currency;
   const digits = countries.find((c) => c.currency === currency)?.digits;
+
+  // 가져간 돈과 환전은 환율을 적으면 원화가 계산된다.
+  const rated = !domestic && (activeKind === 'openingCash' || activeKind === 'exchange');
+  const unit = formatMoney(rateUnit(country.currency), country.currency);
+  const wonPreview = () => {
+    const value = parseAmount(amount, country.currency);
+    if (!rated || value === null || value < 0) return '';
+    const paid = activeKind === 'exchange' && krw.trim() ? parseAmount(krw, 'KRW') : null;
+    if (paid !== null && paid > 0) return `적용 환율 ${formatRate((paid * rateUnit(country.currency)) / value, country.currency)}`;
+    const typed = parseRate(rate);
+    return typed === null || (activeKind === 'exchange' && krw.trim()) ? '' : `원화 ${formatMoney(wonOf(value, typed, country.currency), 'KRW')}`;
+  };
+  const preview = wonPreview();
 
   const submitPlan = () => {
     const clock = parseTime(time);
@@ -81,31 +100,51 @@ export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind 
     }
     const entry = { date: date.trim(), currency, amount: value, ...(clock ? { time: clock } : {}) };
 
+    const spending = activeKind === 'spend' || activeKind === 'prepaid';
+    const built = spending && sharing ? buildSplit(sharing, value, currency) : {};
+    if ('error' in built) {
+      setError(built.error);
+      return;
+    }
+    const shared = 'split' in built && built.split ? { split: built.split } : {};
+
+    const typed = rated && rate.trim() ? parseRate(rate) : null;
+    const badRate = '환율을 숫자로 입력하세요 (소수 넷째 자리까지)';
+
     if (activeKind === 'prepaid') {
-      onAdd({ ...entry, kind: 'spend', method, prepaid: true, category, memo: memo.trim() || undefined });
+      onAdd({ ...entry, kind: 'spend', method, prepaid: true, category, memo: memo.trim() || undefined, ...shared });
     } else if (activeKind === 'exchange') {
-      const paid = parseAmount(krw, 'KRW');
-      if (paid === null || paid < 0) {
-        setError('낸 원화를 정수로 입력하세요');
-        return;
+      // 낸 원화를 적었으면 수수료까지 든 그 값을 쓰고, 비웠으면 환율로 계산한다.
+      if (krw.trim()) {
+        const paid = parseAmount(krw, 'KRW');
+        if (paid === null || paid < 0) return setError('낸 원화를 정수로 입력하세요');
+        onAdd({ ...entry, kind: 'exchange', krw: paid });
+      } else {
+        if (!rate.trim()) return setError('환율이나 낸 원화를 입력하세요');
+        if (typed === null) return setError(badRate);
+        const paid = wonOf(value, typed, currency);
+        if (paid <= 0) return setError('계산한 원화가 0원입니다. 금액과 환율을 확인하세요');
+        onAdd({ ...entry, kind: 'exchange', krw: paid, rate: typed });
       }
-      onAdd({ ...entry, kind: 'exchange', krw: paid });
     } else if (activeKind === 'openingCash') {
-      onAdd({ ...entry, kind: 'openingCash' });
+      if (rated && rate.trim() && typed === null) return setError(badRate);
+      onAdd({ ...entry, kind: 'openingCash', ...(typed ? { rate: typed } : {}) });
     } else {
-      onAdd({ ...entry, kind: 'spend', method, memo: memo.trim() || undefined, ...(at ? { planId: at.id } : {}) });
+      onAdd({ ...entry, kind: 'spend', method, memo: memo.trim() || undefined, ...shared });
     }
 
     setTime('');
     setAmount('');
     setKrw('');
+    setRate('');
     setMemo('');
+    setSharing(null);
     setError('');
   };
 
   return (
     <View style={styles.form}>
-      {!at && initialKind !== 'plan' && (
+      {initialKind !== 'plan' && (
         <View style={styles.chips}>
           <Chip label="지출" selected={activeKind === 'spend'} onPress={() => setKind('spend')} />
           <Chip
@@ -161,16 +200,27 @@ export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind 
           keyboardType="numbers-and-punctuation"
         />
       )}
+      {rated && (
+        <TextInput
+          style={inputStyle}
+          value={rate}
+          onChangeText={setRate}
+          accessibilityLabel="환율"
+          placeholder={`환율 (${unit}당 원${activeKind === 'openingCash' ? ', 선택' : ''})`}
+          keyboardType="decimal-pad"
+        />
+      )}
       {activeKind === 'exchange' && (
         <TextInput
           style={inputStyle}
           value={krw}
           onChangeText={setKrw}
           accessibilityLabel="낸 원화"
-          placeholder="낸 원화 (수수료 포함)"
+          placeholder="낸 원화 (비우면 환율로 계산)"
           keyboardType="number-pad"
         />
       )}
+      {!!preview && <Text style={[styles.error, { color: theme.accent }]}>{preview}</Text>}
       {(activeKind === 'spend' || activeKind === 'prepaid') && (
         <>
           <KaoInput style={inputStyle} value={memo} onChangeText={setMemo} accessibilityLabel="내용" placeholder={activeKind === 'prepaid' ? '예약 내용 (예: 유니버설 스튜디오 티켓)' : '상호·내용 (선택)'} />
@@ -178,6 +228,16 @@ export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind 
             <Chip label="현금" selected={method === 'cash'} onPress={() => setMethod('cash')} />
             <Chip label="카드" selected={method === 'card'} onPress={() => setMethod('card')} />
           </View>
+        </>
+      )}
+      {(activeKind === 'spend' || activeKind === 'prepaid') && members.length > 0 && (
+        <>
+          <View style={styles.chips}>
+            <Chip label="친구와 나눠 내기" selected={!!sharing} onPress={() => setSharing((on) => (on ? null : draftOf(members)))} />
+          </View>
+          {sharing && (
+            <SplitPicker members={members} currency={currency} amount={parseAmount(amount, currency)} draft={sharing} onChange={setSharing} />
+          )}
         </>
       )}
       {!!error && <Text style={[styles.error, { color: theme.error }]}>{error}</Text>}

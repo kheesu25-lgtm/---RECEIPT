@@ -36,10 +36,13 @@ export function rotate(layout: PhotoLayout, delta: number): PhotoLayout {
   return { ...layout, rotation: clamp(layout.rotation + delta, -MAX_ROTATION, MAX_ROTATION) };
 }
 
+/** 구역 위에 있는 영수증 머리를 지나 종이 끝에 걸쳐 붙일 수 있는 가장 높은 위치. above는 머리 높이의 비율이다. */
+export const topLimit = (above: number) => Math.min(-0.2, -above - 0.05);
+
 /** 사진의 가로 중심은 종이 안에 남겨서, 반쯤 삐져나가도 다시 잡을 수 있게 한다. */
-export function moveTo(layout: PhotoLayout, x: number, y: number, maxY: number): PhotoLayout {
+export function moveTo(layout: PhotoLayout, x: number, y: number, maxY: number, minY = topLimit(0)): PhotoLayout {
   const half = layout.width / 2;
-  return { ...layout, x: round(clamp(x, -half, 1 - half)), y: round(clamp(y, -0.2, Math.max(0, maxY))) };
+  return { ...layout, x: round(clamp(x, -half, 1 - half)), y: round(clamp(y, minY, Math.max(0, maxY))) };
 }
 
 /** 영수증 위에 붙인다. 오른쪽으로 살짝 삐져나가고 비스듬한 모양에서 시작한다. */

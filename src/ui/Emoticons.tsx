@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { emoticonGroups, fontSizeFor, stripColorEmoji, type Emoticon, type Stamp } from '../domain/emoticon.ts';
 import { Chip, mono } from './Chip.tsx';
@@ -11,8 +11,12 @@ import { useTheme } from './theme.ts';
 export function StampText({ stamp, baseWidth }: { stamp: Stamp; baseWidth: number }) {
   // 선택 테두리만큼 좁게 잡아 줄이 넘어가지 않게 한다.
   const size = fontSizeFor(stamp.text, Math.max(0, stamp.layout.width * baseWidth - 6));
-  return <Ink style={[styles.stamp, { fontSize: size, lineHeight: Math.round(size * 1.3) }]}>{stamp.text}</Ink>;
+  // 기기 글꼴이 더 넓어도 줄이 아래로 넘어가지 않게 한다. 휴대폰은 글자를 줄여 맞춘다.
+  const fit = Platform.OS === 'web' ? {} : { numberOfLines: stamp.text.split('\n').length, adjustsFontSizeToFit: true };
+  return <Ink {...fit} style={[styles.stamp, unwrapped, { fontSize: size, lineHeight: Math.round(size * 1.3) }]}>{stamp.text}</Ink>;
 }
+
+const unwrapped = Platform.OS === 'web' ? ({ whiteSpace: 'pre' } as object) : null;
 
 type PickerProps = {
   mine: readonly Emoticon[];

@@ -1,3 +1,4 @@
+import { paidByOther } from './split.ts';
 import type { WalletEvent, WalletState } from './types.ts';
 
 // 소수를 그대로 더하면 오차가 쌓이므로 1/1000 단위 정수로 계산한다. 통화의 소수 자릿수는 최대 3자리다.
@@ -45,6 +46,8 @@ export function runWallet(events: readonly WalletEvent[]): Map<string, WalletSta
         wallet.balance -= amount;
         break;
       case 'spend':
+        // 친구가 낸 돈은 내 지갑에서 나가지 않는다.
+        if (paidByOther(event)) break;
         if (event.prepaid) {
           wallet.prepaidSpent += amount;
         } else if (event.method === 'card') {

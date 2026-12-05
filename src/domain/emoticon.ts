@@ -63,9 +63,15 @@ export const MAX_RECENT = 8;
 export const addRecent = (recent: readonly string[], text: string) =>
   [text, ...recent.filter((t) => t !== text)].slice(0, MAX_RECENT);
 
-/** 글자가 차지하는 폭. 한글·가나·전각 문자는 영문보다 넓다. */
+/** 영문처럼 좁게 그려지는 글자: 영문·숫자, ¥와 •, 반각 가나 */
+const NARROW = /[ -~¥•｡-ﾟ]/;
+
+/**
+ * 글자가 차지하는 폭. 고정폭 글꼴에서도 한글·가나뿐 아니라 그리스 문자, 선, 기호(ω ┄ ✂)까지 넓게 그려진다.
+ * 좁게 잡으면 한 줄 이모티콘이 아래로 넘어가므로, 좁다고 아는 글자 말고는 모두 넓게 본다.
+ */
 function widthOf(line: string): number {
-  return [...line].reduce((sum, ch) => sum + (ch.codePointAt(0)! >= 0x2e80 ? 1.7 : 1), 0);
+  return [...line].reduce((sum, ch) => sum + (ch === '‎' ? 0 : NARROW.test(ch) ? 1 : 1.7), 0);
 }
 
 /** 붙인 폭에 가장 긴 줄이 들어가는 글자 크기 */

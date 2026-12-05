@@ -55,9 +55,9 @@ export function Splash({ onDone }: { onDone: () => void }) {
 const styles = StyleSheet.create({
   screen: { ...StyleSheet.absoluteFill, justifyContent: 'center', padding: 32, zIndex: 100 },
   printer: { width: '100%', maxWidth: 320, alignSelf: 'center' },
-  slot: { height: 8, borderRadius: 4, zIndex: 1 },
-  // 출력구 위로 올라가 있는 종이는 보이지 않는다.
-  outlet: { overflow: 'hidden', marginHorizontal: 10, marginTop: -4 },
+  slot: { height: 14, borderRadius: 7 },
+  // 종이는 막대 가운데에서 나와 아래쪽 절반을 덮는다. 그보다 위로 올라가 있는 부분은 보이지 않는다.
+  outlet: { overflow: 'hidden', marginHorizontal: 14, marginTop: -7, zIndex: 1 },
   paper: { paddingHorizontal: 20, paddingTop: 28, paddingBottom: 18, gap: 8 },
   rollcut: { alignSelf: 'center', fontFamily: mono, fontSize: 30, lineHeight: 40, marginVertical: 24 },
 });

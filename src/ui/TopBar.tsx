@@ -2,11 +2,12 @@ import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { formatMoney } from '../domain/countries.ts';
+import { broughtKrw, rateNote } from '../domain/rate.ts';
 import { daySummary, spentOf } from '../domain/trip.ts';
 import type { WalletEvent } from '../domain/types.ts';
 import { runWallet } from '../domain/wallet.ts';
 import { Chip, mono } from './Chip.tsx';
-import { describe, Ink, Row, styles as receipt } from './Receipt.tsx';
+import { Amount, describe, Ink, Row, styles as receipt } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
 
 type Props = {
@@ -19,6 +20,8 @@ type Props = {
   onEdit: () => void;
   onShare: () => void;
   onSettle: () => void;
+  /** 일차 탭 끝의 +. 더 늘릴 수 없으면 없다. */
+  onAddDay?: () => void;
   /** 여행 목록이 있는 앞 화면으로 */
   onHome: () => void;
 };
@@ -26,12 +29,19 @@ type Props = {
 const yen = (value: number) => formatMoney(value, 'JPY');
 
 /** 여행 편집·공유, 전체와 일차 탭, 오늘 지출과 남은 현금. 요약을 누르면 지갑을 펼친다. */
-export function TopBar({ days, tab, events, today, onTab, onEdit, onShare, onSettle, onHome }: Props) {
+export function TopBar({ days, tab, events, today, onTab, onEdit, onShare, onSettle, onAddDay, onHome }: Props) {
   const theme = useTheme();
   const [open, setOpen] = useState(false);
   const spentToday = spentOf(daySummary(events, 'JPY', today).today);
   const wallet = runWallet(events).get('JPY');
   const money = events.filter((e) => e.kind !== 'spend');
+  const broughtWon = broughtKrw(events, 'JPY');
+  // 위 막대의 선을 줄이려고 테두리 없이 글자만 둔다.
+  const action = (label: string, onPress: () => void) => (
+    <Pressable accessibilityRole="button" onPress={onPress} hitSlop={6} style={styles.action}>
+      <Ink style={styles.actionText}>{label}</Ink>
+    </Pressable>
+  );
   const button = (id: string, label: string) => (
     <Pressable
       key={id}
@@ -65,7 +75,7 @@ export function TopBar({ days, tab, events, today, onTab, onEdit, onShare, onSet
         <View style={styles.line}>
           {/* 양옆의 폭을 같게 두어 제목이 화면 가운데에 온다. */}
           <View style={styles.side}>
-            <Chip label="여행 편집" selected={false} onPress={onEdit} tall />
+            {action('여행 편집', onEdit)}
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel="여행 목록으로" onPress={onHome} style={styles.home}>
             {/* 꺾쇠는 글꼴마다 높이가 달라 선으로 그려 제목의 가운데에 맞춘다. */}
@@ -77,10 +87,10 @@ export function TopBar({ days, tab, events, today, onTab, onEdit, onShare, onSet
             <View style={styles.chevronBox} />
           </Pressable>
           <View style={[styles.side, styles.right]}>
-            <Chip label="공유" selected={false} onPress={onShare} tall />
+            {action('공유', onShare)}
           </View>
         </View>
-        <View style={[styles.tabs, { borderColor: theme.muted }]}>
+        <View style={styles.tabs}>
           {/* 전체는 늘 보이게 두고 일차만 가로로 넘긴다. */}
           {button('all', '전체')}
           <ScrollView
@@ -91,6 +101,11 @@ export function TopBar({ days, tab, events, today, onTab, onEdit, onShare, onSet
             contentContainerStyle={styles.dayTabs}
           >
             {days.map((date, i) => button(`day:${date}`, `${i + 1}일차`))}
+            {onAddDay && (
+              <Pressable accessibilityRole="button" accessibilityLabel="일차 추가" onPress={onAddDay} style={styles.tab}>
+                <Ink style={[styles.plus, { color: theme.accent }]}>+</Ink>
+              </Pressable>
+            )}
           </ScrollView>
         </View>
         <Pressable
@@ -99,7 +114,7 @@ export function TopBar({ days, tab, events, today, onTab, onEdit, onShare, onSet
           accessibilityState={{ expanded: open }}
           onPress={() => setOpen((on) => !on)}
         >
-          <View style={[styles.summary, { borderColor: theme.muted }]}>
+          <View style={styles.summary}>
             <View style={styles.figure}>
               <Ink muted style={styles.caption}>오늘 지출</Ink>
               <Ink style={styles.amount}>{yen(spentToday)}</Ink>
@@ -114,10 +129,10 @@ export function TopBar({ days, tab, events, today, onTab, onEdit, onShare, onSet
         {open && (
           <View style={styles.detail}>
             <Row label="누적 총지출" value={yen(wallet ? spentOf(wallet) : 0)} />
-            <Row label="가져간 경비" value={yen(wallet?.brought ?? 0)} />
+            <Amount label="가져간 경비" value={yen(wallet?.brought ?? 0)} about={broughtWon === null ? null : `원화 ${formatMoney(broughtWon, 'KRW')}`} />
             {money.length === 0 && <Ink muted style={receipt.center}>아직 환전·가져간 돈 기록이 없습니다</Ink>}
             {money.map((e, i) => (
-              <Row key={e.id ?? i} label={describe(e).slice(5)} value={formatMoney(e.amount, e.currency)} />
+              <Amount key={e.id ?? i} label={describe(e).slice(5)} value={formatMoney(e.amount, e.currency)} about={rateNote(e)} />
             ))}
             <Chip
               label="지금까지 정산"
@@ -144,16 +159,18 @@ const styles = StyleSheet.create({
   title: { fontSize: 15, lineHeight: 20, fontWeight: '700' },
   chevronBox: { width: 22, height: 20, alignItems: 'center', justifyContent: 'center' },
   chevron: { width: 10, height: 10, borderLeftWidth: 2, borderBottomWidth: 2, transform: [{ rotate: '45deg' }] },
-  // 탭은 점선(절취선) 위에 나란히 둔다.
-  tabs: { flexDirection: 'row', gap: 4, borderBottomWidth: 1, borderStyle: 'dashed' },
+  action: { minHeight: 32, justifyContent: 'center' },
+  actionText: { fontFamily: mono, fontSize: 13 },
+  tabs: { flexDirection: 'row', gap: 4 },
   strip: { flex: 1 },
   dayTabs: { gap: 4 },
   tab: { minHeight: 36, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
   tabText: { fontFamily: mono, fontSize: 14, fontWeight: '700' },
+  plus: { fontFamily: mono, fontSize: 20, lineHeight: 24, fontWeight: '700' },
   detail: { gap: 4 },
   // 이름과 금액을 한 줄에 놓아 낮추되, 줄 전체를 눌러 펼친다.
   summary: {
-    flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 36, borderWidth: 1, borderStyle: 'dashed', paddingHorizontal: 8,
+    flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 36, paddingHorizontal: 8,
   },
   figure: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'center', columnGap: 6 },
   caption: { fontFamily: mono, fontSize: 11 },

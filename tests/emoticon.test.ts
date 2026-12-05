@@ -23,6 +23,11 @@ test('컬러 이모지는 빼고 특수문자 이모티콘은 남긴다', () => 
   }
 });
 
+test('기호가 많은 한 줄 이모티콘도 붙인 폭 안에 들어가게 크기를 정한다', () => {
+  // Windows 고정폭 글꼴에서 잰 폭은 글자 크기의 9배다.
+  assert.ok(fontSizeFor('(@・ω・)っ✂ ┄┄', 200) * 9 <= 200);
+});
+
 test('최근에 쓴 것을 앞에 두고 개수를 넘기지 않는다', () => {
   assert.deepEqual(addRecent(['a', 'b'], 'b'), ['b', 'a']);
   assert.equal(addRecent(Array.from({ length: 20 }, (_, i) => `${i}`), 'new').length, MAX_RECENT);

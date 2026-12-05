@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Image, PanResponder, Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 
-import { moveTo, resize, rotate, stick, type PhotoLayout } from '../domain/layout.ts';
+import { moveTo, resize, rotate, stick, topLimit, type PhotoLayout } from '../domain/layout.ts';
 import { dotCells, type DotCell, type Mode } from '../domain/saved.ts';
 import { Chip, mono } from './Chip.tsx';
 // 확장자를 빼야 웹에서 photoStore.web.ts가 선택된다.
@@ -95,7 +95,8 @@ type PlacedProps = {
   level?: number;
   layout: PhotoLayout;
   selected: boolean;
-  paper: { width: number; height: number };
+  /** 구역의 크기와 그 위에 있는 영수증 머리의 높이(above) */
+  paper: { width: number; height: number; above?: number };
   onSelect: () => void;
   onChange: (layout: PhotoLayout) => void;
   /** 종이 안에서의 세로 위치와 높이. 붙이기를 시작할 위치와 이미지 여백을 정할 때 쓴다. */
@@ -143,7 +144,7 @@ export function Placed(props: PlacedProps) {
         setOffset({ x: 0, y: 0 });
         const x = from.x + (carried.x + g.dx) / size.width;
         const y = from.y + (carried.y + g.dy) / size.width;
-        change(moveTo(from, x, y, size.height / size.width));
+        change(moveTo(from, x, y, size.height / size.width, topLimit((size.above ?? 0) / size.width)));
       },
       onPanResponderTerminate: () => setOffset({ x: 0, y: 0 }),
     });

@@ -8,6 +8,8 @@ import {
 import { sortPlans, type Plan } from '../domain/plan.ts';
 import { dayItems, exportItems, type Item } from '../domain/roll.ts';
 import type { WalletEvent } from '../domain/types.ts';
+import { broughtKrw, rateNote } from '../domain/rate.ts';
+import { paidByOther } from '../domain/split.ts';
 import { runWallet } from '../domain/wallet.ts';
 import { Amount, describe, Heading, Ink, Row, Rule, styles, UsageBar } from './Receipt.tsx';
 
@@ -38,13 +40,12 @@ export function pagePlans({ page, plans, days }: PageData): Plan[] {
   return page.startsWith('day:') ? sortPlans(plans.filter((p) => p.date === page.slice(4))) : [];
 }
 
-const isCard = (e: WalletEvent) => e.kind === 'spend' && e.method === 'card';
+const isCard = (e: WalletEvent) => e.kind === 'spend' && e.method === 'card' && !paidByOther(e);
 
 /** 하루 영수증에 시각 순서로 나오는 줄과, 따로 보는 카드 결제 */
 export function dayRows({ page, events, plans, separateCard, withPending }: PageData) {
   if (!page.startsWith('day:')) return { items: [] as Item[], cards: [] as WalletEvent[] };
   const all = exportItems(dayItems(events, plans, page.slice(4), CURRENCY), withPending);
-  // 일정에 연결한 카드 결제는 그 활동 아래에 둔다.
   const apart = (item: Item) => separateCard && item.kind === 'event' && isCard(item.event);
   return {
     items: all.filter((item) => !apart(item)),
@@ -63,7 +64,7 @@ export function pageLists(data: PageData): { first: WalletEvent[]; second: Walle
     };
   }
   const { items, cards } = dayRows(data);
-  return { first: items.flatMap((item) => (item.kind === 'plan' ? item.linked : [item.event])), second: cards };
+  return { first: items.flatMap((item) => (item.kind === 'event' ? [item.event] : [])), second: cards };
 }
 
 type BodyProps = PageData & {
@@ -85,6 +86,11 @@ export function PageBody(props: BodyProps) {
   const money = (label: string, value: number, bold?: boolean) => (
     <Amount label={label} value={yen(value)} about={about(value)} bold={bold} />
   );
+  /** 그날까지 가져간 경비. 원화나 환율을 모두 적었으면 원화 합계를 함께 보인다. */
+  const brought = (value: number, until?: string) => {
+    const krw = broughtKrw(until ? events.filter((e) => e.date <= until) : events, CURRENCY);
+    return <Amount label="가져간 경비" value={yen(value)} about={krw === null ? null : `원화 ${won(krw)}`} />;
+  };
   const prepaid = [...runWallet(events.filter(isPrepaid))].filter(([, w]) => w.prepaidSpent !== 0);
   const prepaidRows = (bold?: boolean) =>
     prepaid.map(([currency, w]) => (
@@ -151,7 +157,7 @@ export function PageBody(props: BodyProps) {
         <Rule />
         {money('하루 소계', spentOf(day), true)}
         <Row label="누적 지출" value={yen(spentOf(upTo))} />
-        <Row label="가져간 경비" value={yen(upTo.brought)} />
+        {brought(upTo.brought, date)}
         {money('남은 돈 (현금)', upTo.balance, true)}
         {upTo.brought > 0 && (
           <>
@@ -176,7 +182,7 @@ export function PageBody(props: BodyProps) {
         <Row label={yenLabel} value={yen(spent + prepaidYen)} bold />
         {prepaidWon !== 0 && <Row label="원화 사전비용" value={won(prepaidWon)} bold />}
         {converted !== null && <Row label="원화로 모두 약" value={won(converted + prepaidWon)} bold />}
-        {converted === null && <Ink muted style={styles.about}>{'환전을 기록하면\n원화 합계를 보여줍니다'}</Ink>}
+        {converted === null && <Ink muted style={styles.about}>{'환전이나 환율을 기록하면\n원화 합계를 보여줍니다'}</Ink>}
       </>
     );
   };
@@ -211,7 +217,7 @@ export function PageBody(props: BodyProps) {
             <Rule />
             <Heading>사전비용</Heading>
             {result.prepaid.length === 0 && <Ink style={styles.center}>아직 사전비용이 없습니다</Ink>}
-            {events.filter(isPrepaid).map((e, i) => (
+            {events.filter((e) => isPrepaid(e) && !paidByOther(e)).map((e, i) => (
               <Row key={e.id ?? i} label={describe(e)} value={formatMoney(e.amount, e.currency)} />
             ))}
           </>
@@ -225,7 +231,7 @@ export function PageBody(props: BodyProps) {
         )}
         <Rule />
         <Heading>지금 지갑</Heading>
-        <Row label="가져간 경비" value={yen(upTo.brought)} />
+        {brought(upTo.brought, asOf)}
         {money('남은 돈 (현금)', upTo.balance, true)}
         {allowance !== null && <Row label={`남은 ${daysLeft}일, 하루에`} value={yen(allowance)} />}
         {photosAt('totals')}
@@ -252,7 +258,7 @@ export function PageBody(props: BodyProps) {
       <Row label="그중 현금" value={yen(wallet?.cashSpent ?? 0)} />
       <Row label="그중 카드" value={yen(wallet?.cardSpent ?? 0)} />
       {prepaidRows()}
-      <Row label="가져간 경비" value={yen(wallet?.brought ?? 0)} />
+      {brought(wallet?.brought ?? 0)}
       <Row label="남은 돈 (현금)" value={yen(wallet?.balance ?? 0)} />
       {photosAt('records')}
       {exchanges.length > 0 && (
@@ -260,10 +266,11 @@ export function PageBody(props: BodyProps) {
           <Rule />
           <Heading>환전 기록</Heading>
           {exchanges.map((e, i) => (
-            <Row
+            <Amount
               key={e.id ?? i}
               label={`${e.date.slice(5)} ${e.kind === 'exchange' ? '환전' : '재환전'} ${won(e.krw)}`}
               value={yen(e.amount)}
+              about={rateNote(e)}
             />
           ))}
         </>

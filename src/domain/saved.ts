@@ -4,6 +4,7 @@ import { isCut, type Cut } from './cut.ts';
 import { isEmoticon, isStamp, type Emoticon, type Stamp } from './emoticon.ts';
 import { isLayout, type PhotoLayout } from './layout.ts';
 import { isPlan, parseTime, type Plan } from './plan.ts';
+import { isMember, isSplit, type Member } from './split.ts';
 import { isTape, type Tape } from './tape.ts';
 import { isDate, type Trip } from './trip.ts';
 import type { WalletEvent } from './types.ts';
@@ -53,6 +54,8 @@ export type TripRecord = {
   plans: Plan[];
   /** 영수증에 붙인 텍스트 이모티콘 */
   stamps: Record<string, Stamp>;
+  /** 이름만 등록한 동행 */
+  members: Member[];
 };
 
 export type ShelvedTrip = TripRecord & { id: string };
@@ -76,6 +79,7 @@ export const initialState: SavedState = {
   tapes: {},
   plans: [],
   stamps: {},
+  members: [],
   myEmoticons: [],
   favorites: [],
   recent: [],
@@ -109,18 +113,21 @@ function isEvent(value: unknown): value is WalletEvent {
   }
 }
 
-/** 시각이나 일정 연결만 이상하면 그 값만 버리고 기록은 살린다. */
+/** 시각이나 나누기만 이상하면 그 값만 버리고 기록은 살린다. */
 function tidy(event: WalletEvent): WalletEvent {
   const next: Record<string, unknown> = { ...event };
   if ('time' in next && !(typeof next.time === 'string' && next.time && parseTime(next.time) === next.time)) delete next.time;
-  if ('planId' in next && typeof next.planId !== 'string') delete next.planId;
+  // 일정과 지출을 연결하던 값은 이제 쓰지 않는다. 지출은 따로 한 줄로 보인다.
+  delete next.planId;
+  if ('split' in next && !isSplit(next.split)) delete next.split;
+  if ('rate' in next && !(typeof next.rate === 'number' && Number.isFinite(next.rate) && next.rate > 0)) delete next.rate;
   return next as WalletEvent;
 }
 
 /** 여행 한 번의 기록을 읽는다. 지출 기록을 믿을 수 없으면 null. */
 function readRecord(data: any): TripRecord | null {
   if (!Array.isArray(data?.events) || !data.events.every(isEvent)) return null;
-  runWallet(data.events); // 금액이 계산 규칙에 맞지 않으면 예외가 난다.
+  runWallet(data.events.map(tidy)); // 금액이 계산 규칙에 맞지 않으면 예외가 난다.
   // 예전의 '기간 표기'는 여행 제목으로 옮긴다.
   const title = data.trip?.title ?? data.trip?.label;
   return {
@@ -145,6 +152,7 @@ function readRecord(data: any): TripRecord | null {
       Object.entries(data.tapes ?? {}).filter((entry): entry is [string, Tape] => isTape(entry[1])),
     ),
     plans: Array.isArray(data.plans) ? data.plans.filter(isPlan) : [],
+    members: Array.isArray(data.members) ? data.members.filter(isMember) : [],
     stamps: Object.fromEntries(
       Object.entries(data.stamps ?? {}).filter((entry): entry is [string, Stamp] => isStamp(entry[1])),
     ),
