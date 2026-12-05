@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
-  addDay, dailyAllowance, daySummary, dayText, removeLastDay, selectionLabel, settle, shortDay, spentOf, tripDays,
+  addDay, dailyAllowance, daySummary, dayText, removeLastDay, selectionLabel, settle, shortDay, spentOf, tripDays, tripPeriod,
 } from '../src/domain/trip.ts';
 import type { WalletEvent } from '../src/domain/types.ts';
 
@@ -14,6 +14,14 @@ const events: WalletEvent[] = [
   { kind: 'spend', date: '2027-01-12', currency: 'JPY', amount: 10_000, method: 'cash' },
 ];
 const trip = { startDate: '2027-01-10', endDate: '2027-01-13' };
+
+test('출발일을 포함해 여행 일차를 한 번에 만들고 잘못된 기간을 거부한다', () => {
+  const period = tripPeriod('2026-12-30', 4);
+  assert.deepEqual(period, { startDate: '2026-12-30', endDate: '2027-01-02' });
+  assert.deepEqual(tripDays([], period!, 'JPY'), ['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02']);
+  assert.equal(tripPeriod('2027-02-29', 4), null);
+  assert.equal(tripPeriod('2026-12-30', 61), null);
+});
 
 test('기간의 모든 날이 일차가 되고, 사전 비용과 출발 전 환전은 일차가 아니다', () => {
   assert.deepEqual(tripDays(events, trip, 'JPY'), ['2027-01-10', '2027-01-11', '2027-01-12', '2027-01-13']);

@@ -188,7 +188,7 @@ type ControlsProps = {
   cell: DotCell;
   count: number;
   error: string;
-  onAdd: () => void;
+  onAdd?: () => void;
   onCellChange: (cell: DotCell) => void;
 };
 
@@ -196,7 +196,7 @@ export function PhotoControls({ mode, cell, count, error, onAdd, onCellChange }:
   const theme = useTheme();
   return (
     <View style={styles.box}>
-      <Chip label="사진 추가" selected={false} onPress={onAdd} />
+      {onAdd && <Chip label="사진 추가" selected={false} onPress={onAdd} />}
       {count > 0 && <Text style={[styles.text, { color: theme.muted }]}>사진을 누르면 크기·기울기·위치를 바꿉니다</Text>}
       {mode === 'halftone' && (
         <View style={styles.line}>

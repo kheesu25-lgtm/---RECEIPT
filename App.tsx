@@ -54,6 +54,7 @@ import { EventRow, PlanRow, timelineRows, type TimelineActions } from './src/ui/
 import { TopBar } from './src/ui/TopBar.tsx';
 import { TornEdge } from './src/ui/TornEdge.tsx';
 import { TextForm } from './src/ui/TextForm.tsx';
+import { TripDatesForm } from './src/ui/TripDatesForm.tsx';
 import { useSavedState } from './src/ui/useSavedState.ts';
 
 // 1차는 일본 여행만 지원한다. 다른 나라의 통화 규칙은 countries.ts에 남겨 두었다.
@@ -65,7 +66,7 @@ const ROLL_TOP = 20;
 const SIDE = 24;
 
 type Menu =
-  | { type: 'edit' | 'add' | 'share' | 'decor' | 'title' | 'emoticon' }
+  | { type: 'edit' | 'add' | 'share' | 'decor' | 'decorSettings' | 'title' | 'emoticon' | 'tripDates' }
   | { type: 'entry'; kind: Kind; date: string }
   | { type: 'dayName'; date: string };
 
@@ -669,7 +670,10 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
           pinnedId={state.pinnedId}
           onPin={(id) => update(() => ({ pinnedId: id }))}
           onBack={back}
-          onNew={() => enter(startTrip(state, allIds, `trip-${newId()}`))}
+          onNew={() => {
+            enter(startTrip(state, allIds, `trip-${newId()}`));
+            setMenu({ type: 'tripDates' });
+          }}
           onOpen={(id) => enter(openTrip(state, id, allIds))}
           onDelete={deleteTrip}
           onMakeCurrent={(id) => update(() => ({ currentId: id }))}
@@ -1079,6 +1083,7 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
               }}
             />
             <Chip label={trip.title ? '여행 제목 바꾸기' : '여행 제목 적기'} selected={false} onPress={() => setMenu({ type: 'title' })} />
+            <Chip label="출발일·여행 일수" selected={false} onPress={() => setMenu({ type: 'tripDates' })} />
             {!!focusDate && (
               <Chip
                 label={`${dayLabel(days, focusDate)} 일자 적기`}
@@ -1204,6 +1209,28 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
             <Chip label="최종 경비" selected={false} onPress={() => openPreview('total')} />
           </Sheet>
         )}
+        {menu?.type === 'tripDates' && (
+          <Sheet title="출발일·여행 일수" onClose={() => setMenu(undefined)}>
+            <TripDatesForm start={trip.startDate || days[0]} count={days.length} onSave={(period) => {
+              const datedPages = [
+                ...Object.values(state.photoLayouts),
+                ...Object.values(state.tapes).map((tape) => tape.layout),
+                ...Object.values(state.stamps).map((stamp) => stamp.layout),
+              ].flatMap(({ page }) => page?.startsWith('day:') ? [page.slice(4)] : []);
+              const occupied = [
+                ...events.filter((event) => event.kind === 'spend' && !isPrepaid(event)).map((event) => event.date),
+                ...state.plans.filter((plan) => days.includes(plan.date)).map((plan) => plan.date),
+                ...Object.keys(state.dayNames),
+                ...datedPages,
+              ];
+              if (occupied.some((date) => date < period.startDate || date > period.endDate)) {
+                return '기록이나 꾸밈이 있는 날짜를 포함해 주세요.';
+              }
+              update((current) => ({ trip: { ...current.trip, ...period } }));
+              openTab(`day:${now >= period.startDate && now <= period.endDate ? now : period.startDate}`);
+            }} />
+          </Sheet>
+        )}
         {menu?.type === 'decor' && (
           <Sheet title={`꾸미기 · ${sectionLabel(focus, days)}`} onClose={() => setMenu(undefined)}>
             <Chip label="텍스트 이모티콘 붙이기" selected onPress={() => setMenu({ type: 'emoticon' })} />
@@ -1230,22 +1257,27 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
                   setMenu(undefined);
                 }}
               />
-              <Chip
-                label="카드 결제 따로 보기"
-                selected={state.separateCard}
-                onPress={() => update((current) => ({ separateCard: !current.separateCard }))}
-              />
             </View>
+            <Chip label="사진 추가" selected={false} onPress={() => {
+              setMenu(undefined);
+              if (focus === 'pre') setPreChoice(true);
+              addToPage(focus);
+            }} />
+            <Chip label="테마·표시 설정" selected={false} onPress={() => setMenu({ type: 'decorSettings' })} />
+          </Sheet>
+        )}
+        {menu?.type === 'decorSettings' && (
+          <Sheet title="테마·표시 설정" onClose={() => setMenu({ type: 'decor' })}>
+            <Chip
+              label="카드 결제 따로 보기"
+              selected={state.separateCard}
+              onPress={() => update((current) => ({ separateCard: !current.separateCard }))}
+            />
             <PhotoControls
               mode={mode}
               cell={dotCell}
               count={photosOn(focus).length}
               error={photoError}
-              onAdd={() => {
-                setMenu(undefined);
-                if (focus === 'pre') setPreChoice(true);
-                addToPage(focus);
-              }}
               onCellChange={(cell) => update(() => ({ dotCell: cell }))}
             />
             <Rule />

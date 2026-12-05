@@ -33,7 +33,9 @@ const yen = (value: number) => formatMoney(value, 'JPY');
 export function TopBar({ days, tab, events, today, onTab, onEdit, onShare, onSettle, onAddDay, onHome }: Props) {
   const theme = useTheme();
   const [open, setOpen] = useState(false);
-  const spentToday = spentOf(daySummary(events, 'JPY', today).today);
+  const dayIndex = days.findIndex((date) => `day:${date}` === tab);
+  const summaryDate = days[dayIndex] ?? today;
+  const spent = spentOf(daySummary(events, 'JPY', summaryDate).today);
   const wallet = runWallet(events).get('JPY');
   const money = events.filter((e) => e.kind !== 'spend');
   const broughtWon = broughtKrw(events, 'JPY');
@@ -117,8 +119,8 @@ export function TopBar({ days, tab, events, today, onTab, onEdit, onShare, onSet
         >
           <View style={styles.summary}>
             <View style={styles.figure}>
-              <Ink muted style={styles.caption}>오늘 지출</Ink>
-              <Ink style={styles.amount}>{yen(spentToday)}</Ink>
+              <Ink muted style={styles.caption}>{dayIndex < 0 ? '오늘 지출' : `${dayIndex + 1}일차 지출`}</Ink>
+              <Ink style={styles.amount}>{yen(spent)}</Ink>
             </View>
             <View style={styles.figure}>
               <Ink muted style={styles.caption}>남은 현금</Ink>

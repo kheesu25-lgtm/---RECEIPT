@@ -158,7 +158,7 @@ export function Home({ current, past, busy, notice, pinnedId, onNew, onOpen, onP
   if (!busy && !current && past.length === 0) {
     return (
       <View style={styles.screen}>
-        <Welcome notice={notice} onStart={onBack} onHelp={() => setHelp(true)} />
+        <Welcome notice={notice} onStart={onNew} onHelp={() => setHelp(true)} />
         {help && <About onClose={closeHelp} />}
       </View>
     );

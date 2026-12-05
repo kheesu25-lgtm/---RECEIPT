@@ -25,6 +25,13 @@ function nextDay(date: string): string {
   return new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 }
 
+/** 출발일을 포함한 여행 일수로 날짜 범위를 만든다. */
+export function tripPeriod(startDate: string, count: number): Pick<Trip, 'startDate' | 'endDate'> | null {
+  if (!isDate(startDate) || !Number.isInteger(count) || count < 1 || count > MAX_DAYS) return null;
+  const end = new Date(Date.parse(startDate) + (count - 1) * 86_400_000).toISOString().slice(0, 10);
+  return isDate(end) ? { startDate, endDate: end } : null;
+}
+
 export const categoryNames: Record<PrepaidCategory, string> = { flight: '비행기', lodging: '숙소', ticket: '티켓', other: '예약' };
 
 export const isPrepaid = (event: WalletEvent) => event.kind === 'spend' && event.prepaid === true;
