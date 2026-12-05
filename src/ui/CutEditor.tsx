@@ -15,7 +15,6 @@ import type { Photo } from './photoTypes.ts';
 import { Ink, styles as receipt } from './Receipt.tsx';
 import { topPad } from './safeTop.ts';
 import { useTheme } from './theme.ts';
-import { useStoreReading } from './useStoreReading.ts';
 
 export type CutDraft = {
   date: string;
@@ -65,7 +64,6 @@ export function CutEditor({ photo, initial, onSave, onKeep, onCancel }: Props) {
   const [error, setError] = useState('');
   const [area, setArea] = useState({ width: 0, height: 0 });
   const change = (part: Partial<CutDraft>) => setDraft((current) => ({ ...current, ...part }));
-  const ocr = useStoreReading(photo.uri, (part) => setDraft((current) => ({ ...current, ...part(current) })));
 
   // 범위를 잡을 때는 사진 전체를, 줄을 오릴 때는 영수증 범위만 남은 자리에 맞춰 보여준다.
   const view = step === 'frame' ? WHOLE : base;
@@ -234,15 +232,7 @@ export function CutEditor({ photo, initial, onSave, onKeep, onCancel }: Props) {
         {nudges}
         <View style={styles.line}>
           <Chip label="취소" selected={false} onPress={onCancel} />
-          <Chip
-            label="다음: 금액 확인"
-            selected
-            onPress={() => {
-              setError('');
-              setStep('check');
-              ocr.start(draft, base);
-            }}
-          />
+          <Chip label="다음: 금액 확인" selected onPress={() => setStep('check')} />
         </View>
       </View>
     );
@@ -250,16 +240,6 @@ export function CutEditor({ photo, initial, onSave, onKeep, onCancel }: Props) {
 
   return (
     <ScrollView style={{ backgroundColor: theme.paper }} contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
-      {ocr.asking(draft, base) && (
-        <View style={[styles.consent, { borderColor: theme.accent }]}>
-          <Ink style={receipt.center}>
-            {'상호를 자동으로 입력할까요?\n상호 네모 부분의 사진이 독일 업체\nOCR.space로 전송됩니다.\n처리 후 삭제한다고 안내하는 서비스입니다.\n동의하면 다음부터 자동으로 읽습니다.'}
-          </Ink>
-          <Chip label="동의하고 상호 읽기" selected onPress={() => ocr.agree(draft, base)} />
-        </View>
-      )}
-      {ocr.reading && <Ink style={receipt.center}>상호를 읽는 중…</Ink>}
-      {!ocr.reading && !!ocr.notice && <Ink muted style={receipt.center}>{ocr.notice}</Ink>}
       <Ink style={receipt.center}>합계 조각</Ink>
       <CutPiece shown={shown} rect={total} maxHeight={140} />
       <TextInput
@@ -312,7 +292,6 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
   form: { paddingTop: topPad(44), paddingBottom: 40, paddingHorizontal: 24, gap: 10, width: '100%', maxWidth: 440, alignSelf: 'center' },
   input: { borderWidth: 1, padding: 10, fontFamily: mono, fontSize: 16 },
-  consent: { borderWidth: 1, padding: 10, gap: 8, alignItems: 'center' },
   // 오릴 글자를 가리지 않게 네모 위에 둔다.
   tag: { position: 'absolute', left: -2, bottom: '100%', fontFamily: mono, fontSize: 11, paddingHorizontal: 3 },
   // 범위가 사진 전체일 때도 이름표가 보이게 네모 안에 둔다.

@@ -17,10 +17,6 @@ npm test         # 현금 잔액 계산 테스트
 npm run typecheck
 ```
 
-### 상호 자동 입력 키 (선택)
-
-[OCR.space](https://ocr.space/ocrapi)에서 무료 키를 받아, 프로젝트 폴더의 `.env.local`(없으면 `.env.example`을 복사)에 `EXPO_PUBLIC_OCR_SPACE_KEY=받은키`를 적고 앱 서버를 다시 시작합니다. 키가 없으면 상호를 직접 입력합니다.
-
 ## 구조
 
 | 경로 | 내용 |
