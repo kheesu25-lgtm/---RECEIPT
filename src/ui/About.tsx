@@ -17,7 +17,7 @@ const guide: readonly (readonly [string, string])[] = [
   ['꾸미기', '마스킹 테이프, 형광펜, 사진과 투명 스티커, 텍스트 이모티콘으로 꾸밉니다. 자주 쓰는 이모티콘은 단축어로 등록합니다.'],
   ['영수증 테마', '꾸미기에서 컬러·흑백·하프톤을 고릅니다. 컬러는 포인트·글씨·종이 색을 바꿀 수 있고, 카드 결제를 따로 볼 수도 있습니다.'],
   ['친구와 나눠 내기', '여행 편집 → 친구 추가. 지출에는 내 몫만 더하고, 주고받을 돈을 정산해 줍니다.'],
-  ['공유', '하루, 전체 여행, 최종 경비를 긴 영수증 PNG로 저장합니다. 배경이 투명한 스티커로도 저장하고, 금액은 숨길 수 있습니다.'],
+  ['공유', '하루, 전체 여행, 최종 경비를 긴 영수증 PNG로 저장합니다. 스티커로 붙여넣기에서 갤러리 사진 위에 영수증을 올릴 수 있습니다. 금액은 숨길 수 있습니다.'],
 ];
 
 /** 앱 설명을 여는 동그란 ? 단추 */
@@ -52,8 +52,8 @@ export function About({ onClose }: { onClose: () => void }) {
       <ScrollView contentContainerStyle={styles.content}>
         <View style={[styles.paper, { backgroundColor: theme.paper }]}>
           <Ink style={[receipt.title, { color: theme.accent }]}>RECEIPT CUT</Ink>
-          <Ink style={receipt.center}>{'영수증을 오려 붙여 만드는\n일본 여행일지입니다.'}</Ink>
-          <Ink muted style={receipt.center}>{'현금을 얼마나 썼는지 바로 보고,\n여행을 긴 영수증 한 장으로 남깁니다.'}</Ink>
+          <Ink style={receipt.center}>영수증을 오려 붙여 만드는 일본 여행일지입니다.</Ink>
+          <Ink muted style={receipt.center}>현금을 얼마나 썼는지 바로 보고, 여행을 긴 영수증 한 장으로 남깁니다.</Ink>
           <Rule />
           {guide.map(([title, body], i) => (
             <View key={title} style={styles.item}>
@@ -62,7 +62,7 @@ export function About({ onClose }: { onClose: () => void }) {
             </View>
           ))}
           <Rule />
-          <Ink muted style={receipt.center}>{'지금은 일본 여행(엔화)용입니다.\n기록과 사진은 이 기기에만 저장되고\n밖으로 보내지 않습니다.\n백업 기능은 아직 없습니다.'}</Ink>
+          <Ink muted style={receipt.center}>{'지금은 일본 여행(엔화)용입니다. 기록과 사진은 이 기기에만 저장되고 밖으로 보내지 않습니다. 백업 기능은 아직 없습니다.'}</Ink>
           <Ink muted style={receipt.center}>{'글꼴 D2Coding © NAVER Corporation\nBIZ UDGothic © The BIZ UDGothic Project Authors\nSIL Open Font License 1.1'}</Ink>
           <Ink style={receipt.center}>{ROLLCUT_FACE}</Ink>
         </View>

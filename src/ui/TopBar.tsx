@@ -158,9 +158,9 @@ const styles = StyleSheet.create({
   bar: { borderBottomWidth: 2, paddingTop: topPad(4), paddingBottom: 4, paddingHorizontal: 12 },
   inner: { width: '100%', maxWidth: 400, alignSelf: 'center', gap: 3 },
   line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  side: { width: 86, alignItems: 'flex-start' },
+  side: { flex: 1, minWidth: 0, alignItems: 'flex-start' },
   right: { alignItems: 'flex-end' },
-  home: { flex: 1, minHeight: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  home: { flexShrink: 1, minHeight: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   title: { ...boldFace, fontSize: 15, lineHeight: 20 },
   chevronBox: { width: 22, height: 20, alignItems: 'center', justifyContent: 'center' },
   chevron: { width: 10, height: 10, borderLeftWidth: 2, borderBottomWidth: 2, transform: [{ rotate: '45deg' }] },
@@ -177,7 +177,7 @@ const styles = StyleSheet.create({
   summary: {
     flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 36, paddingHorizontal: 8,
   },
-  figure: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'center', columnGap: 6 },
-  caption: { fontFamily: mono, fontSize: 11 },
-  amount: { ...boldFace, fontSize: 16 },
+  figure: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'center', columnGap: 6 },
+  caption: { fontFamily: mono, fontSize: 11, textAlign: 'center' },
+  amount: { ...boldFace, maxWidth: '100%', fontSize: 16, textAlign: 'center' },
 });

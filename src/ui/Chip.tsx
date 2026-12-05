@@ -12,28 +12,30 @@ type Props = {
   label: string;
   selected: boolean;
   onPress: () => void;
+  accessibilityLabel?: string;
   /** 위아래 막대처럼 누르기 쉬운 높이가 필요한 곳 */
   tall?: boolean;
 };
 
-export function Chip({ label, selected, onPress, tall }: Props) {
+export function Chip({ label, selected, onPress, tall, accessibilityLabel }: Props) {
   const theme = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ selected }}
       onPress={onPress}
       // 보이는 크기보다 조금 넓게 눌리게 한다.
       hitSlop={tall ? 6 : undefined}
       style={[styles.chip, tall && styles.tall, { borderColor: theme.accent }, selected && { backgroundColor: theme.accent }]}
     >
-      <Text style={[styles.text, { color: selected ? theme.onAccent : theme.ink }]}>{print(label)}</Text>
+      <Text lineBreakStrategyIOS="hangul-word" style={[styles.text, { color: selected ? theme.onAccent : theme.ink }]}>{print(label)}</Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  chip: { borderWidth: 1, paddingVertical: 6, paddingHorizontal: 10, alignItems: 'center' },
+  chip: { maxWidth: '100%', flexShrink: 1, borderWidth: 1, paddingVertical: 6, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center' },
   tall: { minHeight: 32, justifyContent: 'center', paddingHorizontal: 12 },
-  text: { fontFamily: mono, fontSize: 13 },
+  text: { maxWidth: '100%', fontFamily: mono, fontSize: 13, lineHeight: 19, textAlign: 'center' },
 });

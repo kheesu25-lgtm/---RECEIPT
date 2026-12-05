@@ -2,6 +2,7 @@ import type { DotCell, Mode } from '../domain/saved.ts';
 
 export type Photo = { id: string; uri: string };
 export type Shown = { uri: string; ratio: number };
+export type BackgroundPhoto = Shown & { release?: () => void };
 
 /** photos는 갤러리에서 여러 장, receipt는 갤러리에서 한 장, camera는 지금 찍기 */
 export type PhotoSource = 'photos' | 'receipt' | 'camera';

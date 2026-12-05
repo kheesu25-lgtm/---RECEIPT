@@ -53,10 +53,11 @@ function Line({ time, name, tag, value, onPress, label, onRemove, removeLabel, r
         onPress={onPress}
         style={styles.name}
       >
-        <Ink style={receipt.text}>{name}</Ink>
-        {!!tag && <Ink muted style={styles.tag}>{tag}</Ink>}
+        <Ink style={receipt.text}>
+          {name}{!!tag && <Ink muted style={styles.tag}>{' '}{tag}</Ink>}
+        </Ink>
       </Pressable>
-      {!!value && <Ink style={receipt.text}>{value}</Ink>}
+      {!!value && <Ink style={[receipt.text, receipt.value]}>{value}</Ink>}
       {/* 미리보기에서도 자리는 남겨 편집 화면과 줄바꿈이 같게 한다. */}
       <Pressable
         accessibilityRole={onRemove ? 'button' : undefined}
@@ -157,7 +158,7 @@ const styles = StyleSheet.create({
   // × 자리는 종이 여백으로 빼서 금액의 오른쪽 끝을 합계 줄과 맞춘다.
   line: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', marginRight: -18 },
   time: { width: 44 },
-  name: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6 },
+  name: { flex: 1, minWidth: 0 },
   tag: { fontSize: 11, fontFamily: receipt.text.fontFamily },
   shared: { marginLeft: 8 },
   remove: { width: 10 },

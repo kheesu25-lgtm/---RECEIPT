@@ -96,7 +96,7 @@ function Card({ card, strong, pinned, disabled, expanded, onPress, onToggle, onP
           {onMakeCurrent && option('지금 여행으로 등록', onMakeCurrent)}
           {option(pinned ? '★ 고정 해제' : '☆ 이 여행 고정', onPin)}
           {option('여행 삭제', onDelete)}
-          <Ink muted style={receipt.center}>{'고정하면 앱을 열 때 이 목록 대신\n이 여행의 영수증으로 바로 갑니다'}</Ink>
+          <Ink muted style={receipt.center}>고정하면 앱을 열 때 이 여행의 영수증으로 바로 갑니다.</Ink>
         </View>
       )}
     </View>
@@ -184,7 +184,7 @@ export function Home({ current, past, busy, notice, pinnedId, onNew, onOpen, onP
           <Ink style={[styles.addText, { color: theme.onAccent }]}>+ 새 여행 추가</Ink>
         </Pressable>
         <Ink style={styles.heading}>지금 여행</Ink>
-        {current ? cardOf(current, true) : <Ink muted style={receipt.center}>{'아래 여행의 ▼에서\n지금 여행으로 등록하세요'}</Ink>}
+        {current ? cardOf(current, true) : <Ink muted style={receipt.center}>아래 여행의 ▼에서 지금 여행으로 등록하세요.</Ink>}
         <Ink style={styles.heading}>다른 여행</Ink>
         {past.length === 0 && <Ink muted style={receipt.center}>아직 다른 여행이 없습니다</Ink>}
         {past.map((card) => cardOf(card))}

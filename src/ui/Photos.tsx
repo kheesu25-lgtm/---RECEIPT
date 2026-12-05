@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Image, PanResponder, Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 
 import { moveTo, resize, rotate, stick, topLimit, type PhotoLayout } from '../domain/layout.ts';
@@ -55,24 +55,30 @@ export function usePhotos() {
   return { photos, loaded, error, add, remove };
 }
 
+/** 내보내기 전에 미리보기의 사진 변환이 끝날 때까지 기다린다. */
+export const PreviewPhotoWork = createContext<(() => () => void) | null>(null);
+
 /** 모드에 맞게 변환한 그림을 만든다. */
 export function useShown(photo: Photo, mode: Mode, cell: DotCell) {
   const [shown, setShown] = useState<Shown>();
   const [error, setError] = useState('');
+  const beginPreviewWork = useContext(PreviewPhotoWork);
   // 하프톤이 아니면 점 크기가 바뀌어도 다시 만들 필요가 없다.
   const usedCell: DotCell = mode === 'halftone' ? cell : 9;
 
   useEffect(() => {
     let active = true;
+    const finish = beginPreviewWork?.();
     setError('');
     photoStore.convert(photo, mode, usedCell).then(
       (next) => active && setShown(next),
       () => active && setError('이미지를 변환할 수 없습니다'),
-    );
+    ).finally(finish);
     return () => {
       active = false;
+      finish?.();
     };
-  }, [photo, mode, usedCell]);
+  }, [photo, mode, usedCell, beginPreviewWork]);
 
   return { shown, error };
 }

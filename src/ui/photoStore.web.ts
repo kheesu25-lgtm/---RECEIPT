@@ -1,6 +1,6 @@
 // 웹: 사진 원본은 용량이 커서 IndexedDB에 저장하고, 캔버스로 변환한다.
 import { toGrayscale, toHalftone } from '../domain/imageFilter.ts';
-import { MAX_WIDTH, newPhotoId, type Photo, type PhotoSource, type PhotoStore } from './photoTypes.ts';
+import { MAX_WIDTH, newPhotoId, type BackgroundPhoto, type Photo, type PhotoSource, type PhotoStore } from './photoTypes.ts';
 
 const DB = 'travel-receipt';
 const STORE = 'photos';
@@ -46,6 +46,23 @@ function chooseFiles(source: PhotoSource): Promise<File[]> {
     document.body.appendChild(input);
     input.click();
   });
+}
+
+export async function pickBackground(): Promise<BackgroundPhoto | undefined> {
+  const [file] = await chooseFiles('receipt');
+  if (!file) return;
+  const uri = URL.createObjectURL(file);
+  const release = () => URL.revokeObjectURL(uri);
+  try {
+    const image = new window.Image();
+    image.src = uri;
+    await image.decode();
+    if (!(image.naturalWidth > 0 && image.naturalHeight > 0)) throw new Error('사진 크기를 읽을 수 없습니다');
+    return { uri, ratio: image.naturalWidth / image.naturalHeight, release };
+  } catch (error) {
+    release();
+    throw error;
+  }
 }
 
 export const photoStore: PhotoStore = {

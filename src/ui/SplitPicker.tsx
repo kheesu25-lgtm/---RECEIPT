@@ -71,7 +71,7 @@ export function SplitPicker({ members, me, currency, amount, draft, onChange }: 
         />
       )}
       <Ink muted style={receipt.center}>
-        {draft.payer === ME ? '지출에는 내 몫만 더합니다' : '지출에는 내 몫만 더하고\n내 현금은 줄지 않습니다'}
+        {draft.payer === ME ? '지출에는 내 몫만 더합니다' : '지출에는 내 몫만 더하고 내 현금은 줄지 않습니다'}
       </Ink>
     </View>
   );

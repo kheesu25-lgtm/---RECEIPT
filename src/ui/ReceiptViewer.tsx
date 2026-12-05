@@ -1,6 +1,6 @@
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { WHOLE, type Rect } from '../domain/cut.ts';
+import { WHOLE, type ReceiptFrame } from '../domain/cut.ts';
 import { boldFace } from './Chip.tsx';
 import { CutPiece } from './CutPiece.tsx';
 import { useShown } from './Photos.tsx';
@@ -12,7 +12,7 @@ import { useTheme } from './theme.ts';
 type Props = {
   photo: Photo;
   /** 영수증 범위. 없으면 사진 전체를 보여준다. */
-  frame?: Rect;
+  frame?: ReceiptFrame;
   title: string;
   /** 닫기 앞에 놓는 단추 */
   actions: readonly { label: string; onPress: () => void }[];
@@ -59,6 +59,6 @@ const styles = StyleSheet.create({
   title: { ...boldFace, fontSize: 16, textAlign: 'center' },
   content: { padding: 12 },
   bar: { flexDirection: 'row', gap: 8, borderTopWidth: 2, paddingTop: 6, paddingHorizontal: 12, paddingBottom: Platform.OS === 'web' ? 6 : 18 },
-  button: { flex: 1, minHeight: 44, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  buttonText: { ...boldFace, fontSize: 14, textAlign: 'center' },
+  button: { flex: 1, minWidth: 0, minHeight: 44, padding: 4, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  buttonText: { ...boldFace, fontSize: 14, lineHeight: 19, textAlign: 'center' },
 });

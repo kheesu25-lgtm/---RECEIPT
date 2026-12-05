@@ -5,7 +5,19 @@ import * as ImagePicker from 'expo-image-picker';
 
 import { filterPng } from '../domain/pngFilter.ts';
 import { exifTime } from '../domain/photoTime.ts';
-import { CAMERA_DENIED, MAX_WIDTH, newPhotoId, type Photo, type PhotoStore } from './photoTypes.ts';
+import { CAMERA_DENIED, MAX_WIDTH, newPhotoId, type BackgroundPhoto, type Photo, type PhotoStore } from './photoTypes.ts';
+
+/** 합성용 배경은 현재 편집 화면에서만 사용한다. */
+export async function pickBackground(): Promise<BackgroundPhoto | undefined> {
+  const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'] });
+  if (result.canceled) return;
+  const [asset] = result.assets;
+  const { width, height } = asset.width && asset.height
+    ? asset
+    : await ImageManipulator.manipulate(asset.uri).renderAsync();
+  if (!(width > 0 && height > 0)) throw new Error('사진 크기를 읽을 수 없습니다');
+  return { uri: asset.uri, ratio: width / height };
+}
 
 function photoFolder(): Directory {
   const folder = new Directory(Paths.document, 'photos');
@@ -40,7 +52,7 @@ export const photoStore: PhotoStore = {
     for (const [index, asset] of picked.assets.entries()) {
       const extension = /\.([a-z0-9]+)$/i.exec(asset.uri)?.[1] ?? 'jpg';
       const takenAt = source === 'camera' ? Date.now() : exifTime(asset.exif?.DateTimeOriginal);
-      const target = new File(folder, `.${extension}`);
+      const target = new File(folder, `${newPhotoId(index, takenAt)}.${extension}`);
       await new File(asset.uri).copy(target);
       added.push(toPhoto(target));
     }

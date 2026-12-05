@@ -1,5 +1,6 @@
 /** 영수증 사진에서 오려 낸 자리. 모두 사진 크기에 대한 비율(0~1)이다. */
-export type Rect = { x: number; y: number; w: number; h: number };
+export type Rect = { x: number; y: number; w: number; h: number; tilt?: number };
+export type ReceiptFrame = Rect & { angle?: number };
 
 /** 지출 한 건에 붙은 영수증 조각. 원본 사진은 바꾸지 않고 자리만 기억한다. */
 export type Cut = {
@@ -7,12 +8,14 @@ export type Cut = {
   store: Rect;
   total: Rect;
   /** 사진에서 영수증이 있는 범위. 없으면 사진 전체다. */
-  frame?: Rect;
+  frame?: ReceiptFrame;
+  /** 상호·합계 좌표가 영수증 범위에 상대적인 경우. */
+  local?: true;
 };
 
 export const WHOLE: Rect = { x: 0, y: 0, w: 1, h: 1 };
 
-export const isWhole = (r: Rect) => r.x < 0.001 && r.y < 0.001 && r.w > 0.999 && r.h > 0.999;
+export const isWhole = (r: Rect) => !r.tilt && r.x < 0.001 && r.y < 0.001 && r.w > 0.999 && r.h > 0.999;
 
 export const MIN_W = 0.1;
 export const MIN_H = 0.02;
@@ -23,10 +26,10 @@ export const defaultTotal: Rect = { x: 0.05, y: 0.6, w: 0.9, h: 0.08 };
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 /** 크기와 위치를 사진 안으로 맞춘다. */
-export function fitRect({ x, y, w, h }: Rect): Rect {
+export function fitRect({ x, y, w, h, tilt }: Rect): Rect {
   const width = clamp(w, MIN_W, 1);
   const height = clamp(h, MIN_H, 1);
-  return { x: clamp(x, 0, 1 - width), y: clamp(y, 0, 1 - height), w: width, h: height };
+  return { x: clamp(x, 0, 1 - width), y: clamp(y, 0, 1 - height), w: width, h: height, ...(tilt ? { tilt } : {}) };
 }
 
 /** 끌기 시작한 점과 끝난 점으로 자리를 만든다. */
@@ -52,6 +55,63 @@ export function cropBox(rect: Rect, ratio: number, width: number) {
   return { height: imageHeight * rect.h, imageWidth, imageHeight, left: -rect.x * imageWidth, top: -rect.y * imageHeight };
 }
 
+/** 원본을 회전한 뒤, 그 외접 사각형을 기준으로 자를 자리를 계산한다. */
+export function rotatedCropBox(rect: Rect, ratio: number, width: number, angle = 0) {
+  const radians = angle * Math.PI / 180;
+  const sin = Math.abs(Math.sin(radians));
+  const cos = Math.abs(Math.cos(radians));
+  const rotatedWidth = ratio * cos + sin;
+  const rotatedHeight = ratio * sin + cos;
+  const box = cropBox(rect, rotatedWidth / rotatedHeight, width);
+  const imageHeight = box.imageWidth / rotatedWidth;
+  const imageWidth = imageHeight * ratio;
+  const [x, y] = rotatePoint(
+    box.left + (box.imageWidth - width) / 2,
+    box.top + (box.imageHeight - box.height) / 2,
+    -(rect.tilt ?? 0),
+  );
+  return {
+    height: box.height,
+    imageWidth,
+    imageHeight,
+    left: x + (width - imageWidth) / 2,
+    top: y + (box.height - imageHeight) / 2,
+    rotation: angle - (rect.tilt ?? 0),
+  };
+}
+
+function rotatePoint(x: number, y: number, degrees: number): [number, number] {
+  const radians = degrees * Math.PI / 180;
+  const sin = Math.sin(radians);
+  const cos = Math.cos(radians);
+  return [x * cos - y * sin, x * sin + y * cos];
+}
+
+export function framedRect(rect: Rect, frame: Rect, ratio: number): Rect {
+  const w = rect.w * frame.w;
+  const h = rect.h * frame.h;
+  const [x, y] = rotatePoint(
+    (rect.x + rect.w / 2 - 0.5) * frame.w * ratio,
+    (rect.y + rect.h / 2 - 0.5) * frame.h,
+    frame.tilt ?? 0,
+  );
+  return { x: frame.x + (frame.w - w) / 2 + x / ratio, y: frame.y + (frame.h - h) / 2 + y, w, h, tilt: (rect.tilt ?? 0) + (frame.tilt ?? 0) };
+}
+
+export function rectInFrame(rect: Rect, frame: Rect, ratio: number): Rect {
+  const w = rect.w / frame.w;
+  const h = rect.h / frame.h;
+  const [x, y] = rotatePoint(
+    (rect.x + rect.w / 2 - frame.x - frame.w / 2) * ratio,
+    rect.y + rect.h / 2 - frame.y - frame.h / 2,
+    -(frame.tilt ?? 0),
+  );
+  return fitRect({ x: (1 - w) / 2 + x / (frame.w * ratio), y: (1 - h) / 2 + y / frame.h, w, h, tilt: (rect.tilt ?? 0) - (frame.tilt ?? 0) });
+}
+
+export function rotatedRatio(ratio: number, angle: number): number {
+  return 1 / rotatedCropBox(WHOLE, ratio, 1, angle).height;
+}
 /** 범위(frame) 안의 비율로 적은 자리를 사진 전체의 비율로 바꾼다. */
 export function outOfFrame(rect: Rect, frame: Rect): Rect {
   const x = Math.min(1, frame.x + rect.x * frame.w);
@@ -67,11 +127,18 @@ export function isRect(value: unknown): value is Rect {
   if (typeof value !== 'object' || value === null) return false;
   const r = value as Record<string, unknown>;
   return [r.x, r.y, r.w, r.h].every((n) => typeof n === 'number' && n >= 0 && n <= 1) &&
-    (r.w as number) > 0 && (r.h as number) > 0;
+    (r.w as number) > 0 && (r.h as number) > 0 &&
+    (r.tilt === undefined || (typeof r.tilt === 'number' && Number.isFinite(r.tilt) && Math.abs(r.tilt) <= 180));
 }
 
 export function isCut(value: unknown): value is Cut {
   if (typeof value !== 'object' || value === null) return false;
   const c = value as Record<string, unknown>;
-  return typeof c.photoId === 'string' && isRect(c.store) && isRect(c.total) && (c.frame === undefined || isRect(c.frame));
+  return typeof c.photoId === 'string' && isRect(c.store) && isRect(c.total) && (c.frame === undefined || isReceiptFrame(c.frame));
+}
+
+export function isReceiptFrame(value: unknown): value is ReceiptFrame {
+  if (!isRect(value)) return false;
+  const { angle } = value as ReceiptFrame;
+  return angle === undefined || (Number.isFinite(angle) && Math.abs(angle) <= 180);
 }

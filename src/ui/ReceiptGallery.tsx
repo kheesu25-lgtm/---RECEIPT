@@ -1,6 +1,6 @@
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { WHOLE, type Rect } from '../domain/cut.ts';
+import { WHOLE, type ReceiptFrame } from '../domain/cut.ts';
 import { photoStamp } from '../domain/photoTime.ts';
 import { boldFace } from './Chip.tsx';
 import { CutPiece } from './CutPiece.tsx';
@@ -10,11 +10,11 @@ import { Ink, styles as receipt } from './Receipt.tsx';
 import { topPad } from './safeTop.ts';
 import { useTheme } from './theme.ts';
 
-export type GalleryItem = { id: string; photo: Photo; frame?: Rect; title: string; date: string; amount: string };
+export type GalleryItem = { id: string; photo: Photo; frame?: ReceiptFrame; title: string; date: string; amount: string };
 
 type Props = {
   /** 불러오거나 찍어 두고 아직 정리하지 않은 사진 */
-  pending: readonly { photo: Photo; frame?: Rect }[];
+  pending: readonly { photo: Photo; frame?: ReceiptFrame }[];
   items: readonly GalleryItem[];
   onOpenPending: (id: string) => void;
   onOpen: (id: string) => void;
@@ -25,7 +25,7 @@ type Props = {
   onClose: () => void;
 };
 
-function Frame({ photo, frame }: { photo: Photo; frame?: Rect }) {
+function Frame({ photo, frame }: { photo: Photo; frame?: ReceiptFrame }) {
   const { shown, error } = useShown(photo, 'color', 9);
   return (
     <View style={styles.frame}>
@@ -86,7 +86,7 @@ export function ReceiptGallery({ pending, items, onOpenPending, onOpen, onImport
         {!!error && <Ink style={[receipt.center, styles.wide, { color: theme.error }]}>{error}</Ink>}
         {pending.length === 0 && items.length === 0 && (
           <Ink style={[receipt.center, styles.wide, styles.empty]}>
-            {'아직 영수증이 없습니다.\n낮에는 찍어 두거나 불러오고,\n저녁에 눌러서 정리하세요'}
+            아직 영수증이 없습니다. 낮에는 찍어 두거나 불러오고, 저녁에 눌러서 정리하세요.
           </Ink>
         )}
         {pending.length > 0 && heading('정리할 영수증 · 눌러서 편집')}

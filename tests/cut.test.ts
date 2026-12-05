@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { centerAt, cropBox, defaultStore, defaultTotal, grow, isCut, MIN_H, MIN_W, rectBetween } from '../src/domain/cut.ts';
+import { centerAt, cropBox, defaultStore, defaultTotal, framedRect, grow, isCut, MIN_H, MIN_W, rectBetween, rectInFrame, rotatedCropBox, WHOLE } from '../src/domain/cut.ts';
 import { deserialize, initialState, serialize } from '../src/domain/saved.ts';
 import { isDate } from '../src/domain/trip.ts';
 
@@ -10,6 +10,27 @@ const near = (actual: object, expected: Record<string, number>) => {
     assert.ok(Math.abs((actual as Record<string, number>)[key] - value) < 1e-9, `${key}: ${JSON.stringify(actual)}`);
   }
 };
+
+test('회전한 사진의 가운데와 오린 자리의 좌표가 일치한다', () => {
+  near(rotatedCropBox(WHOLE, 2, 100, 90), { height: 200, imageWidth: 200, imageHeight: 100, left: -50, top: 50 });
+  near(rotatedCropBox(defaultStore, 2, 100), cropBox(defaultStore, 2, 100));
+});
+
+test('원본과 별도로 저장한 회전 각도를 다시 불러온다', () => {
+  const frame = { ...WHOLE, angle: -6 };
+  const saved = deserialize(serialize({ ...initialState, inbox: ['photo'], inboxFrames: { photo: frame } }));
+  assert.deepEqual(saved?.inboxFrames.photo, frame);
+  assert.ok(isCut({ photoId: 'photo', store: defaultStore, total: defaultTotal, frame }));
+});
+
+test('기울인 범위 안의 조각 위치를 원본으로 옮겼다가 되돌릴 수 있다', () => {
+  const frame = { x: 0.12, y: 0.24, w: 0.76, h: 0.5, tilt: 12 };
+  const piece = { ...defaultStore, tilt: -4 };
+  const original = framedRect(piece, frame, 0.75);
+  assert.equal(original.tilt, 8);
+  assert.equal(rotatedCropBox(original, 0.75, 100).rotation, -8);
+  near(rectInFrame(original, frame, 0.75), piece);
+});
 
 test('어느 방향으로 끌어도 같은 자리가 되고 사진 밖으로 나가지 않는다', () => {
   near(rectBetween(0.8, 0.5, 0.2, 0.4), { x: 0.2, y: 0.4, w: 0.6, h: 0.1 });

@@ -172,7 +172,7 @@ export function PageBody(props: BodyProps) {
           </>
         )}
         {allowance !== null && <Row label={`남은 ${daysLeft}일, 하루에`} value={yen(allowance)} />}
-        {upTo.balance < 0 && <Heading>{'현금이 부족합니다.\n환전 기록을 확인하세요'}</Heading>}
+        {upTo.balance < 0 && <Heading>현금이 부족합니다. 환전 기록을 확인하세요.</Heading>}
         {photosAt('totals')}
       </>
     );
@@ -189,7 +189,7 @@ export function PageBody(props: BodyProps) {
         <Row label={yenLabel} value={yen(spent + prepaidYen)} bold />
         {prepaidWon !== 0 && <Row label="원화 사전비용" value={won(prepaidWon)} bold />}
         {converted !== null && <Row label={converted.exact ? '원화로 모두' : '원화로 모두 약'} value={won(converted.won + prepaidWon)} bold />}
-        {converted === null && <Ink muted style={styles.about}>{'환전이나 환율을 기록하면\n원화 합계를 보여줍니다'}</Ink>}
+        {converted === null && <Ink muted style={styles.about}>환전이나 환율을 기록하면 원화 합계를 보여줍니다.</Ink>}
       </>
     );
   };
@@ -255,7 +255,7 @@ export function PageBody(props: BodyProps) {
     <>
       {!ended && (
         <>
-          <Ink muted style={styles.center}>{'여행이 끝나기 전이라\n금액이 바뀔 수 있습니다'}</Ink>
+          <Ink muted style={styles.center}>여행이 끝나기 전이라 금액이 바뀔 수 있습니다.</Ink>
           <Rule />
         </>
       )}

@@ -42,7 +42,7 @@ export function Row({ label, value, bold }: { label: string; value: string; bold
   return (
     <View style={styles.row}>
       <Ink style={[styles.text, styles.label, bold && styles.bold]}>{label}</Ink>
-      <Ink style={[styles.text, bold && styles.bold, bold && { color: theme.accent }]}>{value}</Ink>
+      <Ink style={[styles.text, styles.value, bold && styles.bold, bold && { color: theme.accent }]}>{value}</Ink>
     </View>
   );
 }
@@ -96,8 +96,9 @@ export const styles = StyleSheet.create({
   title: { ...boldFace, fontSize: 22, textAlign: 'center' },
   center: { fontFamily: mono, fontSize: 13, lineHeight: 19, textAlign: 'center' },
   rule: { borderTopWidth: 1, borderStyle: 'dashed', borderColor: '#777', marginVertical: 8 },
-  row: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
-  label: { flex: 1 },
+  row: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
+  label: { flex: 1, minWidth: 0 },
+  value: { flexShrink: 1, maxWidth: '60%', textAlign: 'right' },
   about: { fontFamily: mono, fontSize: 12, lineHeight: 17, textAlign: 'right' },
   text: { fontFamily: mono, fontSize: 14 },
   bold: { ...boldFace, fontSize: 16 },

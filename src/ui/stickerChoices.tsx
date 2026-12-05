@@ -5,15 +5,16 @@ import { formatMoney } from '../domain/countries.ts';
 import type { SavedState } from '../domain/saved.ts';
 import { myShareOf } from '../domain/split.ts';
 import { dayText, daySummary, isPrepaid, spentOf } from '../domain/trip.ts';
+import { runWallet } from '../domain/wallet.ts';
 import type { Photo } from './photoTypes.ts';
 import { CutSticker, DaySticker } from './ReceiptSticker.tsx';
 
 const MAX_ROWS = 6;
 
-/** 스티커로 저장할 수 있는 영수증 하나 */
+/** 사진에 스티커로 붙일 수 있는 영수증 하나 */
 export type StickerChoice = { source: string; name: string; render: () => ReactNode };
 
-/** 하루 영수증과 오린 영수증 조각의 목록. 지금 보는 날짜의 것을 앞에 둔다. */
+/** 전체 여행 요약, 하루 영수증과 오린 영수증 조각의 목록. */
 export function stickerChoices(
   state: SavedState, photos: readonly Photo[], days: readonly string[], currency: string, focusDate: string,
 ): StickerChoice[] {
@@ -56,5 +57,30 @@ export function stickerChoices(
     };
   });
 
-  return [...daily, ...cuts];
+  const totals = runWallet(state.events);
+  const wallet = totals.get(currency);
+  const prepaidYen = wallet?.prepaidSpent ?? 0;
+  const rows: [string, string][] = days.slice(0, MAX_ROWS).map((date, index) => [
+    `${index + 1}일차`,
+    yen(spentOf(daySummary(state.events, currency, date).today)),
+  ]);
+  if (prepaidYen) rows.push(['사전비용', yen(prepaidYen)]);
+  const prepaidWon = totals.get('KRW')?.prepaidSpent ?? 0;
+  const whole: StickerChoice = {
+    source: 'whole',
+    name: '전체 여행 영수증',
+    render: () => (
+      <DaySticker
+        title={state.trip.title || '전체 여행'}
+        rows={rows}
+        more={Math.max(0, days.length - MAX_ROWS)}
+        moreUnit="일"
+        total={yen((wallet ? spentOf(wallet) : 0) + prepaidYen)}
+        totalLabel="총지출"
+        about={prepaidWon ? `사전비용 ${formatMoney(prepaidWon, 'KRW')}` : null}
+      />
+    ),
+  };
+
+  return [...daily, whole, ...cuts];
 }

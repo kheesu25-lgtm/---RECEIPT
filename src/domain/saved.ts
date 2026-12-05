@@ -1,6 +1,6 @@
 import { normalizeHex } from './color.ts';
 import { countries } from './countries.ts';
-import { isCut, isRect, type Cut, type Rect } from './cut.ts';
+import { isCut, isReceiptFrame, type Cut, type ReceiptFrame } from './cut.ts';
 import { isEmoticon, isStamp, type Emoticon, type Stamp } from './emoticon.ts';
 import { isLayout, type PhotoLayout } from './layout.ts';
 import { isPlan, parseTime, type Plan } from './plan.ts';
@@ -56,7 +56,7 @@ export type TripRecord = {
   /** 불러오거나 찍어 두고 아직 정리하지 않은 영수증 사진 id. 영수증 본문에는 놓지 않는다. */
   inbox: string[];
   /** 정리 전 사진에서 미리 잡아 둔 영수증 범위 */
-  inboxFrames: Record<string, Rect>;
+  inboxFrames: Record<string, ReceiptFrame>;
   /** 마스킹 테이프 id별 모양과 배치 */
   tapes: Record<string, Tape>;
   plans: Plan[];
@@ -166,7 +166,7 @@ function readRecord(data: any): TripRecord | null {
     ),
     inbox: texts(data.inbox),
     inboxFrames: Object.fromEntries(
-      Object.entries(data.inboxFrames ?? {}).filter((entry): entry is [string, Rect] => isRect(entry[1])),
+      Object.entries(data.inboxFrames ?? {}).filter((entry): entry is [string, ReceiptFrame] => isReceiptFrame(entry[1])),
     ),
     plans: Array.isArray(data.plans) ? data.plans.filter(isPlan) : [],
     members: Array.isArray(data.members) ? data.members.filter(isMember) : [],

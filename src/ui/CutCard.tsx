@@ -31,10 +31,10 @@ export function CutCard({ photo, cut, mode, cell, label, amount, about, readOnly
 
   const hidden = useContext(HideMoney);
 
-  const line = (rect: Rect, tilt: string, note: React.ReactNode, covered?: boolean) => (
+  const line = (rect: Rect, note: React.ReactNode, covered?: boolean) => (
     <View style={styles.line}>
-      <View style={[styles.piece, { transform: [{ rotate: tilt }], borderColor: theme.muted }]}>
-        <CutPiece shown={shown} rect={rect} maxHeight={90} covered={covered} />
+      <View style={[styles.piece, { borderColor: theme.muted }]}>
+        <CutPiece shown={shown} rect={rect} frame={cut.local ? cut.frame : undefined} angle={cut.frame?.angle} maxHeight={90} covered={covered} />
       </View>
       <View style={styles.note}>{note}</View>
     </View>
@@ -49,10 +49,9 @@ export function CutCard({ photo, cut, mode, cell, label, amount, about, readOnly
       style={styles.card}
     >
       {!!error && <Ink style={receipt.center}>{error}</Ink>}
-      {line(cut.store, '-1.5deg', <Ink style={receipt.text}>{label || '(・ω・)'}</Ink>)}
+      {line(cut.store, <Ink style={receipt.text}>{label || '(・ω・)'}</Ink>)}
       {line(
         cut.total,
-        '1deg',
         <>
           <Ink style={[receipt.text, receipt.bold, { color: theme.accent }]}>{amount}</Ink>
           {!!about && <Ink muted style={[receipt.about, styles.about]}>{about}</Ink>}
@@ -67,6 +66,6 @@ const styles = StyleSheet.create({
   card: { gap: 8, paddingVertical: 6 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   piece: { flex: 3, borderWidth: 1, borderStyle: 'dashed', padding: 2, backgroundColor: '#fff' },
-  note: { flex: 2 },
+  note: { flex: 2, minWidth: 0 },
   about: { textAlign: 'left' },
 });

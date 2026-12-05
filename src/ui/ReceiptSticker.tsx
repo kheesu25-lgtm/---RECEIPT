@@ -32,19 +32,27 @@ export function CutSticker({ photo, cut, mode, label, amount, about }: CutProps)
 
   return (
     <View style={[styles.paper, { backgroundColor: theme.paper, padding: width * 0.05, gap: width * 0.03 }]} onLayout={(e) => onLayout(e.nativeEvent.layout.width)}>
-      <CutPiece shown={shown} rect={cut.store} />
+      <CutPiece shown={shown} rect={cut.store} frame={cut.local ? cut.frame : undefined} angle={cut.frame?.angle} />
       {!!label && <Text style={[text(0.07), ink]}>{print(money(label))}</Text>}
-      <CutPiece shown={shown} rect={cut.total} covered={hidden} />
+      <CutPiece shown={shown} rect={cut.total} frame={cut.local ? cut.frame : undefined} angle={cut.frame?.angle} covered={hidden} />
       <Text style={[text(0.11), styles.right, { color: theme.accent }]}>{money(amount)}</Text>
       {!!about && <Text style={[text(0.055), styles.right, { color: theme.muted }]}>{money(about)}</Text>}
     </View>
   );
 }
 
-type DayProps = { title: string; rows: readonly (readonly [string, string])[]; more: number; total: string; about: string | null };
+type DayProps = {
+  title: string;
+  rows: readonly (readonly [string, string])[];
+  more: number;
+  moreUnit?: '건' | '일';
+  total: string;
+  totalLabel?: string;
+  about: string | null;
+};
 
 /** 사진 위에 올리는 하루 영수증: 그날 쓴 항목과 합계 */
-export function DaySticker({ title, rows, more, total, about }: DayProps) {
+export function DaySticker({ title, rows, more, moreUnit = '건', total, totalLabel = '합계', about }: DayProps) {
   const theme = useTheme();
   const { width, text, onLayout } = useScale();
   const ink = { color: theme.ink };
@@ -52,7 +60,7 @@ export function DaySticker({ title, rows, more, total, about }: DayProps) {
   const money = useMoneyText();
   const row = (label: string, value: string, size: number, color: string, key?: number) => (
     <View key={key} style={[styles.row, { gap: width * 0.03 }]}>
-      <Text style={[text(size), styles.label, { color }]} numberOfLines={1}>{print(money(label))}</Text>
+      <Text lineBreakStrategyIOS="hangul-word" style={[text(size), styles.label, { color }]} numberOfLines={2}>{print(money(label))}</Text>
       <Text style={[text(size), { color }]}>{money(value)}</Text>
     </View>
   );
@@ -63,9 +71,9 @@ export function DaySticker({ title, rows, more, total, about }: DayProps) {
       <Text style={[text(0.055), styles.center, { color: theme.muted }]}>{title}</Text>
       <View style={rule} />
       {rows.map(([label, value], i) => row(label, value, 0.06, theme.ink, i))}
-      {more > 0 && <Text style={[text(0.055), styles.center, { color: theme.muted }]}>외 {more}건</Text>}
+      {more > 0 && <Text style={[text(0.055), styles.center, { color: theme.muted }]}>외 {more}{moreUnit}</Text>}
       <View style={rule} />
-      {row('합계', total, 0.085, theme.accent)}
+      {row(totalLabel, total, 0.085, theme.accent)}
       {!!about && <Text style={[text(0.055), styles.right, { color: theme.muted }]}>{money(about)}</Text>}
     </View>
   );

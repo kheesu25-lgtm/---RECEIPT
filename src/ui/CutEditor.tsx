@@ -3,7 +3,8 @@ import { Image, PanResponder, Platform, Pressable, ScrollView, StyleSheet, TextI
 
 import { parseAmount } from '../domain/countries.ts';
 import {
-  centerAt, cropBox, defaultStore, defaultTotal, intoFrame, isWhole, outOfFrame, rectBetween, WHOLE, type Cut, type Rect,
+  centerAt, defaultStore, defaultTotal, framedRect, isWhole, rectBetween, rectInFrame, rotatedCropBox, rotatedRatio, WHOLE,
+  type Cut, type ReceiptFrame, type Rect,
 } from '../domain/cut.ts';
 import { parseTime } from '../domain/plan.ts';
 import { isDate } from '../domain/trip.ts';
@@ -25,7 +26,7 @@ export type CutDraft = {
   label: string;
   method: 'cash' | 'card';
   /** 사진에서 영수증이 있는 범위 */
-  frame: Rect;
+  frame: ReceiptFrame;
   /** 상호와 합계 자리. 범위 안의 비율이다. */
   store: Rect;
   total: Rect;
@@ -45,7 +46,7 @@ type Props = {
   initial: CutDraft;
   onSave: (result: CutResult) => void;
   /** 지금 정리하지 않고 사진과 잡은 범위만 갤러리에 둔다. 이미 저장한 지출을 다시 오릴 때는 없다. */
-  onKeep?: (frame: Rect) => void;
+  onKeep?: (frame: ReceiptFrame) => void;
   onCancel: () => void;
 };
 
@@ -57,6 +58,7 @@ export function CutEditor({ photo, initial, onSave, onKeep, onCancel }: Props) {
   const [step, setStep] = useState<'frame' | 'cut' | 'check'>('frame');
   const [target, setTarget] = useState<Target>('store');
   const [draft, setDraft] = useState(initial);
+  const angle = initial.frame.angle ?? 0;
   // 상호·합계 자리를 어느 범위 안의 비율로 적었는지
   const [base, setBase] = useState(initial.frame);
   // 자리를 한 번이라도 잡았으면 범위를 바꿔도 같은 곳에 남긴다.
@@ -67,10 +69,10 @@ export function CutEditor({ photo, initial, onSave, onKeep, onCancel }: Props) {
 
   // 범위를 잡을 때는 사진 전체를, 줄을 오릴 때는 영수증 범위만 남은 자리에 맞춰 보여준다.
   const view = step === 'frame' ? WHOLE : base;
-  const ratio = shown ? (shown.ratio * view.w) / view.h : 1;
+  const ratio = shown ? 1 / rotatedCropBox(view, shown.ratio, 1, angle).height : 1;
   const width = shown ? Math.min(area.width, area.height * ratio) : 0;
   const size = { width, height: shown ? width / ratio : 0 };
-  const crop = shown && width > 0 ? cropBox(view, shown.ratio, width) : null;
+  const crop = shown && width > 0 ? rotatedCropBox(view, shown.ratio, width, angle) : null;
 
   const editing: Target | 'frame' = step === 'frame' ? 'frame' : target;
   const latest = useRef({ size, editing, rect: draft[editing] });
@@ -91,7 +93,7 @@ export function CutEditor({ photo, initial, onSave, onKeep, onCancel }: Props) {
         start = { x: locationX / latest.current.size.width, y: locationY / latest.current.size.height };
       },
       onPanResponderMove: (_, g) => {
-        if (moved(g)) set(rectBetween(start.x, start.y, end(g).x, end(g).y));
+        if (moved(g)) set({ ...rectBetween(start.x, start.y, end(g).x, end(g).y), tilt: latest.current.rect.tilt });
       },
       // 끌지 않고 누르기만 하면 지금 크기 그대로 그 자리로 옮긴다.
       onPanResponderRelease: (_, g) => {
@@ -114,6 +116,7 @@ export function CutEditor({ photo, initial, onSave, onKeep, onCancel }: Props) {
           top: r.y * size.height,
           width: r.w * size.width,
           height: r.h * size.height,
+          transform: [{ rotate: `${r.tilt ?? 0}deg` }],
           borderWidth: active ? 3 : 1,
           borderStyle: active ? 'solid' : 'dashed',
           borderColor: theme.accent,
@@ -125,18 +128,18 @@ export function CutEditor({ photo, initial, onSave, onKeep, onCancel }: Props) {
   };
 
   const adjust = (rect: Rect) => change({ [editing]: rect });
+  const withAngle = (rect: Rect): ReceiptFrame => angle ? { ...rect, angle } : rect;
 
   const confirmFrame = () => {
-    if (placed) {
-      const move = (rect: Rect) => intoFrame(outOfFrame(rect, base), draft.frame);
+    if (placed && shown && base !== draft.frame) {
+      const aspect = rotatedRatio(shown.ratio, angle);
+      const move = (rect: Rect) => rectInFrame(framedRect(rect, base, aspect), draft.frame, aspect);
       change({ store: move(draft.store), total: move(draft.total) });
     }
     setBase(draft.frame);
     setPlaced(true);
     setStep('cut');
   };
-  const store = outOfFrame(draft.store, base);
-  const total = outOfFrame(draft.total, base);
   const inputStyle = [styles.input, { color: theme.ink, borderColor: theme.muted }];
 
   const save = () => {
@@ -144,14 +147,14 @@ export function CutEditor({ photo, initial, onSave, onKeep, onCancel }: Props) {
     if (amount === null || amount === 0) return setError('합계 조각을 보고 엔화 금액을 정수로 입력하세요');
     if (!isDate(draft.date.trim())) return setError('달력에 있는 날짜를 2027-01-31 형식으로 입력하세요');
     const time = parseTime(draft.time);
-    if (time === null) return setError('시각을 09:30 형식으로 입력하거나 비워 두세요');
+    if (time === null) return setError('시각을 1230처럼 숫자 4자리로 입력하거나 비워 두세요');
     onSave({
       date: draft.date.trim(),
       time,
       amount,
       label: draft.label.trim(),
       method: draft.method,
-      cut: { photoId: photo.id, store, total, ...(isWhole(base) ? {} : { frame: base }) },
+      cut: { photoId: photo.id, store: draft.store, total: draft.total, local: true, ...(isWhole(base) && !angle ? {} : { frame: withAngle(base) }) },
     });
   };
 
@@ -165,7 +168,10 @@ export function CutEditor({ photo, initial, onSave, onKeep, onCancel }: Props) {
           <View style={[size, styles.window]}>
             <Image
               source={{ uri: shown.uri }}
-              style={{ position: 'absolute', left: crop.left, top: crop.top, width: crop.imageWidth, height: crop.imageHeight }}
+              style={{
+                position: 'absolute', left: crop.left, top: crop.top, width: crop.imageWidth, height: crop.imageHeight,
+                transform: [{ rotate: `${crop.rotation}deg` }],
+              }}
             />
           </View>
           <View {...responder.panHandlers} accessibilityLabel={label} style={[StyleSheet.absoluteFill, noScroll]}>
@@ -179,15 +185,26 @@ export function CutEditor({ photo, initial, onSave, onKeep, onCancel }: Props) {
   // 크기는 손가락으로 끌어 그리고, 단추는 자리만 조금씩 옮긴다.
   const rect = draft[editing];
   const move = (dx: number, dy: number) => adjust(centerAt(rect, rect.x + rect.w / 2 + dx, rect.y + rect.h / 2 + dy));
-  const arrows = [['◀', '왼쪽으로', -0.01, 0], ['▲', '위로', 0, -0.01], ['▼', '아래로', 0, 0.01], ['▶', '오른쪽으로', 0.01, 0]] as const;
+  const turn = (delta: number) => {
+    const tilt = ((rect.tilt ?? 0) + delta + 540) % 360 - 180;
+    adjust({ ...rect, tilt });
+  };
+  const arrows = [
+    ['◀', '박스를 왼쪽으로', () => move(-0.01, 0)],
+    ['▲', '박스를 위로', () => move(0, -0.01)],
+    ['▼', '박스를 아래로', () => move(0, 0.01)],
+    ['▶', '박스를 오른쪽으로', () => move(0.01, 0)],
+    ['↺', '박스를 왼쪽으로 회전', () => turn(-2)],
+    ['↻', '박스를 오른쪽으로 회전', () => turn(2)],
+  ] as const;
   const nudges = (
     <View style={styles.line}>
-      {arrows.map(([mark, name, dx, dy]) => (
+      {arrows.map(([mark, name, act]) => (
         <Pressable
           key={mark}
           accessibilityRole="button"
           accessibilityLabel={name}
-          onPress={() => move(dx, dy)}
+          onPress={act}
           style={[styles.arrow, { borderColor: theme.accent }]}
         >
           <Ink style={styles.arrowText}>{mark}</Ink>
@@ -199,7 +216,7 @@ export function CutEditor({ photo, initial, onSave, onKeep, onCancel }: Props) {
   if (step === 'frame') {
     return (
       <View style={[styles.screen, { backgroundColor: theme.paper }]}>
-        <Ink style={receipt.center}>{'영수증 크기만큼 끌어서 네모를 그리세요\n그대로 두면 사진 전체를 씁니다'}</Ink>
+        <Ink style={receipt.center}>영수증 범위를 그린 뒤 박스의 위치와 기울기를 맞추세요. 그대로 두면 사진 전체를 씁니다.</Ink>
         {board('영수증 범위', ['frame'])}
         {nudges}
         <View style={styles.line}>
@@ -209,7 +226,7 @@ export function CutEditor({ photo, initial, onSave, onKeep, onCancel }: Props) {
         </View>
         {onKeep && (
           <View style={styles.line}>
-            <Chip label="저장만 하기 (나중에 편집)" selected={false} tall onPress={() => onKeep(draft.frame)} />
+            <Chip label="저장만 하기 (나중에 편집)" selected={false} tall onPress={() => onKeep(withAngle(draft.frame))} />
           </View>
         )}
       </View>
@@ -227,7 +244,7 @@ export function CutEditor({ photo, initial, onSave, onKeep, onCancel }: Props) {
         </View>
         {board('오릴 자리', ['store', 'total'])}
         <View style={styles.preview}>
-          <CutPiece shown={shown} rect={target === 'store' ? store : total} maxHeight={80} />
+          <CutPiece shown={shown} rect={draft[target]} frame={base} angle={angle} maxHeight={80} />
         </View>
         {nudges}
         <View style={styles.line}>
@@ -241,7 +258,7 @@ export function CutEditor({ photo, initial, onSave, onKeep, onCancel }: Props) {
   return (
     <ScrollView style={{ backgroundColor: theme.paper }} contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
       <Ink style={receipt.center}>합계 조각</Ink>
-      <CutPiece shown={shown} rect={total} maxHeight={140} />
+      <CutPiece shown={shown} rect={draft.total} frame={base} angle={angle} maxHeight={140} />
       <TextInput
         style={inputStyle}
         value={draft.amount}
@@ -251,7 +268,7 @@ export function CutEditor({ photo, initial, onSave, onKeep, onCancel }: Props) {
         keyboardType="numbers-and-punctuation"
       />
       <Ink style={receipt.center}>상호 조각</Ink>
-      <CutPiece shown={shown} rect={store} maxHeight={140} />
+      <CutPiece shown={shown} rect={draft.store} frame={base} angle={angle} maxHeight={140} />
       <KaoInput
         style={inputStyle}
         value={draft.label}
@@ -265,9 +282,10 @@ export function CutEditor({ photo, initial, onSave, onKeep, onCancel }: Props) {
         value={draft.time}
         onChangeText={(time) => change({ time })}
         accessibilityLabel="영수증 시각"
-        placeholder="시각 (예: 12:30, 선택)"
+        placeholder="시각 (숫자 4자리, 예: 1230)"
         keyboardType="numbers-and-punctuation"
       />
+      <Ink muted style={receipt.center}>다시 오리기로 영수증을 확인하고 와도 입력한 내용은 그대로 남아요.</Ink>
       <View style={styles.line}>
         <Chip label="현금" selected={draft.method === 'cash'} onPress={() => change({ method: 'cash' })} />
         <Chip label="카드" selected={draft.method === 'card'} onPress={() => change({ method: 'card' })} />
@@ -287,7 +305,7 @@ const styles = StyleSheet.create({
   area: { flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   preview: { height: 84, justifyContent: 'center' },
   window: { overflow: 'hidden' },
-  arrow: { width: 56, height: 44, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  arrow: { width: 44, height: 44, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   arrowText: { fontSize: 16 },
   line: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
   form: { paddingTop: topPad(44), paddingBottom: 40, paddingHorizontal: 24, gap: 10, width: '100%', maxWidth: 440, alignSelf: 'center' },

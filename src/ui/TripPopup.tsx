@@ -52,7 +52,7 @@ export function TripPopup({ card, onDelete, onClose }: Props) {
       <Pressable accessibilityLabel="창 닫기" disabled={deleting} onPress={onClose} style={[StyleSheet.absoluteFill, styles.dim]} />
       <View accessibilityViewIsModal style={[styles.paper, { backgroundColor: theme.paper, borderColor: theme.accent }]}>
         <Ink style={[styles.title, { color: theme.accent }]}>여행을 삭제할까요?</Ink>
-        <Ink style={receipt.center}>{`'${title}'의\n기록·일정·사진이 모두 지워집니다.`}</Ink>
+        <Ink style={receipt.center}>{`'${title}'의 기록·일정·사진이 모두 지워집니다.`}</Ink>
         <Ink style={[receipt.center, { color: theme.error }]}>삭제하면 되돌릴 수 없습니다.</Ink>
         {failed && <Ink style={[receipt.center, { color: theme.error }]}>삭제하지 못했습니다. 다시 눌러 주세요</Ink>}
         {button(deleting ? '삭제 중…' : '삭제하기', remove, theme.error)}
