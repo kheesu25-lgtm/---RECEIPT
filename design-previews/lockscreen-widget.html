@@ -9,7 +9,7 @@ body{margin:0;background:#222;display:grid;place-items:center;min-height:100vh;f
 .inline{font-size:14px;margin-bottom:10px;font-weight:600}
 .row{display:flex;gap:10px;justify-content:center;align-items:stretch}
 .w{background:rgba(255,255,255,.18);border-radius:18px;padding:8px 12px;text-align:left;display:flex;flex-direction:column;justify-content:center}
-.rect{width:150px;height:62px}
+.rect{width:172px;height:76px;gap:1px}
 .circ{width:62px;height:62px;border-radius:50%;align-items:center;text-align:center;padding:0}
 .t{font-size:11px;font-weight:700}
 .n{font:700 18px ui-monospace,Menlo,monospace;white-space:nowrap}
@@ -22,7 +22,7 @@ body{margin:0;background:#222;display:grid;place-items:center;min-height:100vh;f
   <div class="time">9:41</div>
   <div class="inline">남은 현금 ¥38,400</div>
   <div class="row">
-    <div class="w rect"><span class="t">남은 현금</span><span class="n">¥38,400</span><span class="s">지출 현금 ¥21,600</span></div>
+    <div class="w rect"><span class="n" style="font-size:14px">남은 현금 ¥38,400</span><span class="s">총 경비 ¥60,000</span><span class="s">지출 현금 ¥21,600</span><span class="s"><b>▶ 눌러서 영수증 찍기</b></span></div>
     <div class="w circ c"><span class="t">남은 현금</span><span class="n">¥38,400</span></div>
   </div>
   <div class="cap">위: 한 줄 · 아래 왼쪽: 직사각형 · 오른쪽: 원형<br>누르면 영수증 촬영이 열려요 (숫자는 예시)</div>
