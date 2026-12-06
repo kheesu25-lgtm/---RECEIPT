@@ -18,7 +18,6 @@ export type Mode = (typeof modes)[number];
 export type DotCell = (typeof dotCells)[number];
 
 export type SavedState = {
-  countryCode: string;
   mode: Mode;
   dotCell: DotCell;
   /** 컬러 모드에서 직접 지정한 색. null이면 기본 색을 쓴다. */
@@ -70,12 +69,24 @@ export type TripRecord = {
   stamps: Record<string, Stamp>;
   /** 이름만 등록한 동행 */
   members: Member[];
+  /** 사전 설정의 준비물 체크리스트. 적은 순서대로 둔다. */
+  packing: PackItem[];
+};
+
+/** 준비물 한 줄 */
+export type PackItem = { id: string; text: string; done: boolean };
+export const MAX_PACKING = 100;
+export const MAX_PACK_TEXT = 60;
+
+const isPackItem = (value: unknown): value is PackItem => {
+  if (typeof value !== 'object' || value === null) return false;
+  const i = value as Record<string, unknown>;
+  return typeof i.id === 'string' && !!i.id && typeof i.text === 'string' && !!i.text.trim() && i.text.length <= MAX_PACK_TEXT && typeof i.done === 'boolean';
 };
 
 export type ShelvedTrip = TripRecord & { id: string };
 
 export const initialState: SavedState = {
-  countryCode: 'JP',
   mode: 'color',
   dotCell: 9,
   accentColor: null,
@@ -100,6 +111,7 @@ export const initialState: SavedState = {
   plans: [],
   stamps: {},
   members: [],
+  packing: [],
   myName: '',
   myEmoticons: [],
   favorites: [],
@@ -141,6 +153,7 @@ function tidy(event: WalletEvent): WalletEvent {
   // 일정과 지출을 연결하던 값은 이제 쓰지 않는다. 지출은 따로 한 줄로 보인다.
   delete next.planId;
   if ('split' in next && !isSplit(next.split)) delete next.split;
+  if ('settled' in next && (typeof next.settled !== 'boolean' || !('split' in next))) delete next.settled;
   if ('billed' in next && !(typeof next.billed === 'number' && Number.isInteger(next.billed) && next.billed > 0)) delete next.billed;
   if ('rate' in next && !(typeof next.rate === 'number' && Number.isFinite(next.rate) && next.rate > 0)) delete next.rate;
   if (event.kind === 'spend' && event.gacha !== undefined) {
@@ -204,6 +217,7 @@ function readRecord(data: any): TripRecord | null {
     ),
     plans: Array.isArray(data.plans) ? data.plans.filter(isPlan) : [],
     members: Array.isArray(data.members) ? data.members.filter(isMember) : [],
+    packing: Array.isArray(data.packing) ? data.packing.filter(isPackItem).slice(0, MAX_PACKING) : [],
     stamps: Object.fromEntries(
       Object.entries(data.stamps ?? {}).filter((entry): entry is [string, Stamp] => isStamp(entry[1])),
     ),
@@ -225,7 +239,6 @@ export function deserialize(text: string): SavedState | null {
     }
     const tripId = typeof data.tripId === 'string' && data.tripId ? data.tripId : initialState.tripId;
     return {
-      countryCode: countries.some((c) => c.code === data.countryCode) ? data.countryCode : initialState.countryCode,
       mode: modes.includes(data.mode) ? data.mode : initialState.mode,
       dotCell: dotCells.includes(data.dotCell) ? data.dotCell : initialState.dotCell,
       accentColor: typeof data.accentColor === 'string' ? normalizeHex(data.accentColor) : null,

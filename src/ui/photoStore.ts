@@ -8,7 +8,7 @@ import * as Location from 'expo-location';
 import { filterPng } from '../domain/pngFilter.ts';
 import { exifTime } from '../domain/photoTime.ts';
 import { visitPointFromExif, type VisitPoint } from '../domain/visits.ts';
-import { CAMERA_DENIED, MAX_WIDTH, newPhotoId, type BackgroundPhoto, type Photo, type PhotoStore } from './photoTypes.ts';
+import { CAMERA_DENIED, MAX_WIDTH, newPhotoId, takenAtOf, type BackgroundPhoto, type Photo, type PhotoStore } from './photoTypes.ts';
 
 /** 합성용 배경은 현재 편집 화면에서만 사용한다. */
 export async function pickBackground(): Promise<BackgroundPhoto | undefined> {
@@ -58,6 +58,19 @@ async function saveToPhotos(uri: string): Promise<void> {
     // 사진 앱 저장은 덤이라 실패해도 촬영은 그대로 진행한다.
   }
 }
+/** 만든 그림(data URI)을 사진 앱에 저장한다. 권한을 거절하면 false. */
+export async function saveDataToGallery(dataUri: string): Promise<boolean> {
+  if (!(await MediaLibrary.requestPermissionsAsync(true, ['photo'])).granted) return false;
+  const base64 = dataUri.slice(dataUri.indexOf(',') + 1);
+  const file = new File(Paths.cache, `receipt-merged-${Date.now()}.png`);
+  await file.write(Uint8Array.from(atob(base64), (char) => char.charCodeAt(0)));
+  try {
+    await MediaLibrary.Asset.create(file.uri);
+  } finally {
+    if (file.exists) file.delete();
+  }
+  return true;
+}
 export const photoStore: PhotoStore = {
   async load() {
     return photoFolder()
@@ -90,6 +103,14 @@ export const photoStore: PhotoStore = {
       added.push({ ...toPhoto(target), ...(point ? { point } : {}) });
     }
     return added;
+  },
+
+  async addImage(dataUri, like) {
+    const base64 = dataUri.slice(dataUri.indexOf(',') + 1);
+    const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+    const target = new File(photoFolder(), `${newPhotoId(0, takenAtOf(like.id))}.png`);
+    await target.write(bytes);
+    return toPhoto(target);
   },
 
   async remove(photo) {

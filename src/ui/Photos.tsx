@@ -40,6 +40,21 @@ export function usePhotos() {
     }
   };
 
+  /** 만든 그림을 사진으로 저장한다. 실패하면 undefined. */
+  const addImage = async (dataUri: string, like: Photo): Promise<Photo | undefined> => {
+    setError('');
+    try {
+      const added = await photoStore.addImage(dataUri, like);
+      append([added]);
+      return added;
+    } catch (cause) {
+      console.warn('합친 사진을 저장하지 못했습니다.', cause);
+      const why = cause instanceof Error && cause.message ? ` (${cause.message.slice(0, 120)})` : '';
+      setError(`합친 사진을 저장하지 못했습니다${why}`);
+      return undefined;
+    }
+  };
+
   const remove = async (photo: Photo) => {
     setError('');
     try {
@@ -52,7 +67,7 @@ export function usePhotos() {
     }
   };
 
-  return { photos, loaded, error, add, remove };
+  return { photos, loaded, error, add, addImage, remove };
 }
 
 /** 내보내기 전에 미리보기의 사진 변환이 끝날 때까지 기다린다. */

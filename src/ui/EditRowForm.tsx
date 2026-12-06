@@ -1,0 +1,114 @@
+import { useState } from 'react';
+import { StyleSheet, TextInput, View } from 'react-native';
+
+import { parseAmount } from '../domain/countries.ts';
+import { parseRate, rateUnit } from '../domain/rate.ts';
+import { parseTime } from '../domain/plan.ts';
+import { Chip, mono } from './Chip.tsx';
+import { KaoInput } from './KaoInput.tsx';
+import { Ink, styles as receipt } from './Receipt.tsx';
+import { useTheme } from './theme.ts';
+
+export type RowEdit = { name?: string; amount?: number; /** 바꾼 환율(외화 단위당 원). 그대로 두면 없다. */ rate?: number; time: string };
+
+type Props = {
+  /** 있으면 이름(상호·일정 내용)을 고칠 수 있다. */
+  name?: { value: string; label: string; required: boolean };
+  /** 있으면 금액을 고칠 수 있다. */
+  amount?: { value: number; currency: string };
+  /** 있으면 환율을 고칠 수 있다. value는 지금 적용된 환율 글자. */
+  rate?: { value: string; currency: string };
+  /** 지금 정해 둔 시각 'HH:MM'. 없으면 빈 글자 */
+  time: string;
+  onSave: (edit: RowEdit) => void;
+};
+
+/** 줄의 이름·금액·시각을 고친다. 시각은 비우고 저장하면 지운다. */
+export function EditRowForm({ name, amount, rate, time, onSave }: Props) {
+  const theme = useTheme();
+  const [nameText, setNameText] = useState(name?.value ?? '');
+  const [amountText, setAmountText] = useState(amount ? String(amount.value) : '');
+  const [rateText, setRateText] = useState(rate?.value ?? '');
+  const [timeText, setTimeText] = useState(time);
+  const [error, setError] = useState('');
+  const input = [styles.input, { color: theme.ink, borderColor: theme.muted }];
+  const change = (set: (text: string) => void) => (text: string) => { set(text); setError(''); };
+
+  const save = () => {
+    const clock = parseTime(timeText);
+    if (clock === null) return setError('시각은 09:30처럼 적어 주세요.');
+    const edit: RowEdit = { time: clock };
+    if (name) {
+      const next = nameText.trim();
+      if (name.required && !next) return setError(`${name.label}을 적어 주세요.`);
+      edit.name = next;
+    }
+    if (amount) {
+      const value = parseAmount(amountText, amount.currency);
+      if (value === null) return setError('금액을 올바르게 적어 주세요.');
+      edit.amount = value;
+    }
+    if (rate && rateText.trim() !== rate.value) {
+      const typed = parseRate(rateText);
+      if (typed === null) return setError('환율을 숫자로 입력하세요 (소수 넷째 자리까지)');
+      edit.rate = typed;
+    }
+    onSave(edit);
+  };
+
+  return (
+    <View style={styles.box}>
+      <TextInput
+        style={input}
+        value={timeText}
+        onChangeText={change(setTimeText)}
+        accessibilityLabel="시각"
+        placeholder="시각 (예: 09:30, 비우면 지워요)"
+        placeholderTextColor={theme.muted}
+        keyboardType="numbers-and-punctuation"
+        returnKeyType="done"
+        onSubmitEditing={save}
+        autoFocus
+      />
+      {name && (
+        <KaoInput
+          style={input}
+          value={nameText}
+          onChangeText={change(setNameText)}
+          accessibilityLabel={name.label}
+          placeholder={name.label}
+          placeholderTextColor={theme.muted}
+        />
+      )}
+      {amount && (
+        <TextInput
+          style={input}
+          value={amountText}
+          onChangeText={change(setAmountText)}
+          accessibilityLabel="금액"
+          placeholder={`금액 (${amount.currency})`}
+          placeholderTextColor={theme.muted}
+          keyboardType="numbers-and-punctuation"
+        />
+      )}
+      {rate && (
+        <TextInput
+          style={input}
+          value={rateText}
+          onChangeText={change(setRateText)}
+          accessibilityLabel="환율"
+          placeholder={`환율 (${rateUnit(rate.currency)}${rate.currency} = ₩)`}
+          placeholderTextColor={theme.muted}
+          keyboardType="numbers-and-punctuation"
+        />
+      )}
+      {!!error && <Ink style={[receipt.center, { color: theme.error }]}>{error}</Ink>}
+      <Chip label="저장" selected onPress={save} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  box: { gap: 8 },
+  input: { minHeight: 44, borderWidth: 1, paddingHorizontal: 10, fontFamily: mono, fontSize: 14 },
+});

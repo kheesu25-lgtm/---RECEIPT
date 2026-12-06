@@ -13,7 +13,16 @@ export type Cut = {
   local?: true;
   /** 긴 영수증에서 합계가 다른 장에 있을 때 그 장의 사진 id. 이때 total은 그 사진 전체에 대한 비율이다. */
   totalPhotoId?: string;
+  /** 합계 말고 남기고 싶은 품목 줄. 상호·합계와 같은 좌표(영수증 범위 기준)이고 위에서 아래 순서로 보여 준다. */
+  items?: CutItem[];
 };
+
+/** 품목 한 줄. name은 한글 표기이고 없으면 조각만 보인다. */
+export type CutItem = { rect: Rect; name?: string };
+export const MAX_ITEM_NAME = 40;
+
+/** 한 영수증에서 오릴 수 있는 품목 줄 수 */
+export const MAX_ITEMS = 5;
 
 export const WHOLE: Rect = { x: 0, y: 0, w: 1, h: 1 };
 
@@ -23,7 +32,14 @@ export const MIN_W = 0.1;
 export const MIN_H = 0.02;
 
 export const defaultStore: Rect = { x: 0.05, y: 0.04, w: 0.9, h: 0.12 };
+/** 새 품목 줄 자리. 이미 있는 줄이 있으면 그 아래에서 시작한다. */
+export const nextItem = (items: readonly CutItem[]): Rect => {
+  const last = items.at(-1)?.rect;
+  return fitRect({ x: 0.05, y: last ? last.y + last.h + 0.01 : 0.3, w: 0.9, h: 0.05 });
+};
 export const defaultTotal: Rect = { x: 0.05, y: 0.6, w: 0.9, h: 0.08 };
+/** 긴 영수증에서 이어진 장 위의 합계 자리. 합계는 보통 영수증 맨 아래에 있다. */
+export const defaultPageTotal: Rect = { x: 0.05, y: 0.8, w: 0.9, h: 0.08 };
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
@@ -114,12 +130,7 @@ export function rectInFrame(rect: Rect, frame: Rect, ratio: number): Rect {
 export function rotatedRatio(ratio: number, angle: number): number {
   return 1 / rotatedCropBox(WHOLE, ratio, 1, angle).height;
 }
-/** 범위(frame) 안의 비율로 적은 자리를 사진 전체의 비율로 바꾼다. */
-export function outOfFrame(rect: Rect, frame: Rect): Rect {
-  const x = Math.min(1, frame.x + rect.x * frame.w);
-  const y = Math.min(1, frame.y + rect.y * frame.h);
-  return { x, y, w: Math.min(1 - x, rect.w * frame.w), h: Math.min(1 - y, rect.h * frame.h) };
-}
+
 
 /** 사진 전체의 비율로 적은 자리를 범위 안의 비율로 바꾼다. 범위를 벗어난 부분은 안으로 맞춘다. */
 export const intoFrame = (rect: Rect, frame: Rect): Rect =>
@@ -133,11 +144,18 @@ export function isRect(value: unknown): value is Rect {
     (r.tilt === undefined || (typeof r.tilt === 'number' && Number.isFinite(r.tilt) && Math.abs(r.tilt) <= 180));
 }
 
+export function isCutItem(value: unknown): value is CutItem {
+  if (typeof value !== 'object' || value === null) return false;
+  const i = value as Record<string, unknown>;
+  return isRect(i.rect) && (i.name === undefined || (typeof i.name === 'string' && i.name.length <= MAX_ITEM_NAME));
+}
+
 export function isCut(value: unknown): value is Cut {
   if (typeof value !== 'object' || value === null) return false;
   const c = value as Record<string, unknown>;
   return typeof c.photoId === 'string' && isRect(c.store) && isRect(c.total) && (c.frame === undefined || isReceiptFrame(c.frame)) &&
-    (c.totalPhotoId === undefined || typeof c.totalPhotoId === 'string');
+    (c.totalPhotoId === undefined || typeof c.totalPhotoId === 'string') &&
+    (c.items === undefined || (Array.isArray(c.items) && c.items.length <= MAX_ITEMS && c.items.every(isCutItem)));
 }
 
 export function isReceiptFrame(value: unknown): value is ReceiptFrame {

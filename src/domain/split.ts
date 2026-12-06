@@ -92,9 +92,10 @@ export function settleSplits(events: readonly WalletEvent[]): Settlement[] {
     const add = (id: string, units: number) => book.balance.set(id, (book.balance.get(id) ?? 0) + units);
     const units = Math.round(event.amount * scaleOf(event.currency));
     book.total += units;
-    add(event.split.payer, units);
+    // 정산을 마친 지출은 더 주고받을 돈이 없다.
+    if (!event.settled) add(event.split.payer, units);
     for (const [id, share] of unitShares(event, event.split)) {
-      add(id, -share);
+      if (!event.settled) add(id, -share);
       if (id === ME) book.mine += share;
     }
   }
@@ -115,6 +116,17 @@ export function settleSplits(events: readonly WalletEvent[]): Settlement[] {
     }
     return { currency, total: book.total / scale, mine: book.mine / scale, transfers };
   });
+}
+
+/** 그 지출에서 주고받을 돈. 내가 냈으면 받을 돈(친구 몫), 친구가 냈으면 줄 돈(내 몫). 주고받을 것이 없으면 null */
+export function settleInfo(event: WalletEvent): { direction: 'receive' | 'pay'; amount: number } | null {
+  if (event.kind !== 'spend' || !event.split) return null;
+  const mine = Math.abs(myShareOf(event));
+  if (event.split.payer === ME) {
+    const others = Math.abs(event.amount) - mine;
+    return others > 0 ? { direction: 'receive', amount: Math.round(others * 1000) / 1000 } : null;
+  }
+  return mine > 0 ? { direction: 'pay', amount: mine } : null;
 }
 
 /** 영수증 줄 아래에 적는 말 */

@@ -64,10 +64,6 @@ export function tripDays(
   return days;
 }
 
-/** 마지막 일차 다음 날을 하루 더한 여행 기간. */
-export function addDay(days: readonly string[]): Trip {
-  return { startDate: days[0], endDate: nextDay(days[days.length - 1]) };
-}
 
 /** 마지막 일차를 뺀 여행 기간. 하루만 남으면 정해 둔 날을 풀어 다시 기록과 오늘을 따른다. */
 export function removeLastDay(days: readonly string[]): Trip {

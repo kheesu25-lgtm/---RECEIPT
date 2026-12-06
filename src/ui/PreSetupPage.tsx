@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { Country } from '../domain/countries.ts';
 import { formatMoney } from '../domain/countries.ts';
 import type { Plan } from '../domain/plan.ts';
+import type { PackItem } from '../domain/saved.ts';
 import type { Member } from '../domain/split.ts';
 import { isPrepaid, type Trip } from '../domain/trip.ts';
 import type { WalletEvent } from '../domain/types.ts';
@@ -11,12 +12,12 @@ import { runWallet } from '../domain/wallet.ts';
 import { EntryForm, type Kind } from './EntryForm.tsx';
 import { EdgeBack } from './EdgeBack.tsx';
 import { boldFace, mono } from './Chip.tsx';
+import { PackingList } from './PackingList.tsx';
 import { PreSetup } from './PreSetup.tsx';
 import { Ink, styles as receipt } from './Receipt.tsx';
 import { topPad } from './safeTop.ts';
 import { Sheet } from './Sheet.tsx';
-import { TextForm } from './TextForm.tsx';
-import { useTheme } from './theme.ts';
+import { TextForm } from './TextForm.tsx';import { useTheme } from './theme.ts';
 import { TripDatesForm } from './TripDatesForm.tsx';
 
 type Form = { type: 'entry'; kind: Kind; date: string } | { type: 'dates' } | { type: 'region' };
@@ -34,6 +35,10 @@ type Props = {
   plans: readonly Plan[];
   members: readonly Member[];
   myName: string;
+  packing: readonly PackItem[];
+  onAddPacking: (text: string) => void;
+  onTogglePacking: (id: string) => void;
+  onRemovePacking: (id: string) => void;
   onBack: () => void;
   onSaveRegion: (region: string) => void;
   onAddEvent: (event: WalletEvent) => void;
@@ -46,7 +51,7 @@ type Props = {
 
 /** 여행 전 단계의 새 화면. 여행지·일정·사전 비용·가져간 돈만 모아 놓았다. */
 export function PreSetupPage({
-  country, destination, region, days, tripStart, today, events, plans, members, myName, onBack, onSaveRegion,
+  country, destination, region, days, tripStart, today, events, plans, members, myName, packing, onAddPacking, onTogglePacking, onRemovePacking, onBack, onSaveRegion,
   onAddEvent, onAddPlan, onRemovePlan, onRemoveEvent, onSaveDates,
 }: Props) {
   const theme = useTheme();
@@ -98,6 +103,7 @@ export function PreSetupPage({
             onOpeningCash={() => setForm({ type: 'entry', kind: 'openingCash', date: start })}
             onExchange={() => setForm({ type: 'entry', kind: 'exchange', date: beforeStart })}
           />
+          <PackingList items={packing} onAdd={onAddPacking} onToggle={onTogglePacking} onRemove={onRemovePacking} />
         </View>
       </ScrollView>
       {form?.type === 'region' && (

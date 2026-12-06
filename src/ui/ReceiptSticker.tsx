@@ -35,6 +35,12 @@ export function CutSticker({ photo, totalPhoto, cut, mode, label, amount, about 
     <View style={[styles.paper, { backgroundColor: theme.paper, padding: width * 0.05, gap: width * 0.03 }]} onLayout={(e) => onLayout(e.nativeEvent.layout.width)}>
       <CutPiece shown={shown} rect={cut.store} frame={cut.local ? cut.frame : undefined} angle={cut.frame?.angle} />
       {!!label && <Text style={[text(0.07), ink]}>{print(money(label))}</Text>}
+      {(cut.items ?? []).map((it, i) => (
+        <View key={i} style={{ gap: width * 0.01 }}>
+          <CutPiece shown={shown} rect={it.rect} frame={cut.local ? cut.frame : undefined} angle={cut.frame?.angle} />
+          {!!it.name && <Text style={[text(0.055), ink]}>{print(money(it.name))}</Text>}
+        </View>
+      ))}
       {totalPhoto
         ? <CutPiece shown={totalShown} rect={cut.total} covered={hidden} />
         : <CutPiece shown={shown} rect={cut.total} frame={cut.local ? cut.frame : undefined} angle={cut.frame?.angle} covered={hidden} />}

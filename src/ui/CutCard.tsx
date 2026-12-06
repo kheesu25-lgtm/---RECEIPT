@@ -2,6 +2,7 @@ import { useContext } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { Cut, Rect } from '../domain/cut.ts';
+import { ROLLCUT_FACE } from '../domain/rollcut.ts';
 import type { DotCell, Mode } from '../domain/saved.ts';
 import { CutPiece } from './CutPiece.tsx';
 import { useShown } from './Photos.tsx';
@@ -36,25 +37,26 @@ export function CutCard({ photo, totalPhoto, cut, mode, cell, label, amount, abo
 
   const line = (rect: Rect, note: React.ReactNode, covered?: boolean, other?: boolean) => (
     <View style={styles.line}>
-      <View style={[styles.piece, { borderColor: theme.muted }]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${label || '영수증'} 전체 사진 보기`}
+        disabled={readOnly}
+        onPress={onOpen}
+        style={[styles.piece, { borderColor: theme.muted }]}
+      >
         {other
           ? <CutPiece shown={totalShown} rect={rect} maxHeight={90} covered={covered} />
           : <CutPiece shown={shown} rect={rect} frame={cut.local ? cut.frame : undefined} angle={cut.frame?.angle} maxHeight={90} covered={covered} />}
-      </View>
+      </Pressable>
       <View style={styles.note}>{note}</View>
     </View>
   );
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${label || '영수증'} 전체 사진 보기`}
-      disabled={readOnly}
-      onPress={onOpen}
-      style={styles.card}
-    >
+    <View style={styles.card}>
       {!!error && <Ink style={receipt.center}>{error}</Ink>}
-      {line(cut.store, <Ink style={receipt.text}>{label || '(・ω・)'}</Ink>)}
+      {line(cut.store, <Ink style={receipt.text}>{label || ROLLCUT_FACE}</Ink>)}
+      {(cut.items ?? []).map((it, i) => <View key={i}>{line(it.rect, <Ink style={receipt.text}>{it.name || '품목'}</Ink>)}</View>)}
       {line(
         cut.total,
         <>
@@ -64,12 +66,12 @@ export function CutCard({ photo, totalPhoto, cut, mode, cell, label, amount, abo
         hidden,
         !!totalPhoto,
       )}
-    </Pressable>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { gap: 8, paddingVertical: 6 },
+  card: { gap: 4, paddingBottom: 4 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   piece: { flex: 3, borderWidth: 1, borderStyle: 'dashed', padding: 2, backgroundColor: '#fff' },
   note: { flex: 2, minWidth: 0 },

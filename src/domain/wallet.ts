@@ -56,11 +56,15 @@ export function runWallet(events: readonly WalletEvent[]): Map<string, WalletSta
           wallet.cardSpent += mine;
         } else {
           wallet.cashSpent += mine;
+          // 정산을 마쳤으면 받은 친구 몫만큼 다시 늘리고(내가 냈을 때), 친구에게 준 내 몫만큼 줄인다(친구가 냈을 때).
+          const settled = !!event.split && event.settled === true;
           if (paidByOther(event)) {
-            wallet.borrowedCash += mine;
+            if (settled) wallet.balance -= mine;
+            else wallet.borrowedCash += mine;
           } else {
             wallet.balance -= amount;
-            wallet.lentCash += amount - mine;
+            if (settled) wallet.balance += amount - mine;
+            else wallet.lentCash += amount - mine;
           }
         }
         break;

@@ -18,9 +18,11 @@ type Props = {
   /** 닫기 앞에 놓는 단추 */
   actions: readonly { label: string; onPress: () => void }[];
   archive?: {
-    photos: readonly { photo: Photo; attached: boolean; /** 긴 영수증의 이어진 장 */ page?: boolean }[];
+    photos: readonly { photo: Photo; attached: boolean; /** 긴 영수증의 이어진 장 */ page?: boolean; original?: boolean }[];
     error: string;
-    onAdd: () => Promise<void>;
+    onAdd: (source?: 'camera' | 'photos') => Promise<void>;
+    /** 이어진 장이 있을 때만. 한 장으로 합치는 화면을 연다. */
+    onMerge?: () => void;
     onRemove: (photo: Photo) => Promise<boolean>;
     onToggleMain?: (photo: Photo, attached: boolean) => void;
   };
@@ -101,11 +103,11 @@ export function ReceiptViewer({ photo, frame, title, actions, archive, onClose }
       <Ink style={styles.buttonText}>{label}</Ink>
     </Pressable>
   );
-  const add = async () => {
+  const add = async (source?: 'camera' | 'photos') => {
     if (!archive || picking) return;
     setPicking(true);
     try {
-      await archive.onAdd();
+      await archive.onAdd(source);
     } finally {
       setPicking(false);
     }
@@ -125,7 +127,7 @@ export function ReceiptViewer({ photo, frame, title, actions, archive, onClose }
         aria-hidden={!back || flipping} style={[styles.face, faceStyle(true)]}>
         <ScrollView key="back" contentContainerStyle={[styles.content, styles.back]}>
           <Ink accessibilityRole="header" style={styles.title}>관련 사진</Ink>
-          {!!archive.onToggleMain && archive.photos.length > 0 && <Ink muted style={receipt.center}>사진을 탭하면 메인 영수증에 붙일 수 있어요.</Ink>}
+          {!!archive.onToggleMain && archive.photos.some((entry) => !entry.original) && <Ink muted style={receipt.center}>관련 사진을 탭하면 메인 영수증에 붙일 수 있어요.</Ink>}
           {!!archive.error && <Ink style={[receipt.center, { color: theme.error }]}>{archive.error}</Ink>}
           {archive.photos.map(({ photo: item }, index) => (
             <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`관련 사진 ${index + 1} 보기`}
@@ -136,7 +138,9 @@ export function ReceiptViewer({ photo, frame, title, actions, archive, onClose }
               {pages.some((page) => page.id === item.id) && <Ink muted style={receipt.center}>{`이어진 장 ${pages.findIndex((page) => page.id === item.id) + 2}/${pages.length + 1}`}</Ink>}
             </Pressable>
           ))}
-          <Chip label={picking ? '사진 보관 중…' : '+ 사진 붙이기'} selected onPress={add} tall />
+          <Chip label={picking ? '사진 보관 중…' : '+ 사진 붙이기'} selected onPress={() => { void add('photos'); }} tall />
+          <Chip label="+ 이어서 찍기 (긴 영수증)" selected={false} onPress={() => { void add('camera'); }} tall />
+          {!!archive.onMerge && <Chip label="영수증 합치기" selected={false} onPress={() => { if (!picking) archive.onMerge?.(); }} tall />}
         </ScrollView>
       </Animated.View>}
       <Animated.View pointerEvents={!back && !flipping ? 'auto' : 'none'}
@@ -165,7 +169,7 @@ export function ReceiptViewer({ photo, frame, title, actions, archive, onClose }
               <Image source={{ uri: selected.photo.uri }} resizeMode="contain" style={styles.archiveImage} />
               {confirmDelete ? <Ink style={receipt.center}>{selected.attached
                 ? '이 사진을 삭제할까요? 뒷면과 메인 영수증에서 모두 사라져요.'
-                : '뒷면에 보관한 이 사진을 삭제할까요?'}</Ink> : archive?.onToggleMain && <Ink style={receipt.center}>{selected.attached
+                : '뒷면에 보관한 이 사진을 삭제할까요?'}</Ink> : !selected.original && archive?.onToggleMain && <Ink style={receipt.center}>{selected.attached
                 ? '메인 영수증에서 뺄까요? 뒷면에는 그대로 남아요.'
                 : '이 사진을 메인 영수증에 붙일까요?'}</Ink>}
               {confirmDelete ? <View style={styles.promptActions}>
@@ -174,7 +178,7 @@ export function ReceiptViewer({ photo, frame, title, actions, archive, onClose }
               </View> : <>
               <View style={styles.promptActions}>
                 {button('닫기', closePhoto)}
-                {archive?.onToggleMain && button(selected.attached ? '메인에서 빼기' : '메인에 추가', () => {
+                {!selected.original && archive?.onToggleMain && button(selected.attached ? '메인에서 빼기' : '메인에 추가', () => {
                   archive.onToggleMain?.(selected.photo, selected.attached);
                   closePhoto();
                 })}

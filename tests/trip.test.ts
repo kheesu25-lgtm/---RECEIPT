@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
-  addDay, dailyAllowance, daySummary, dayText, formatDateInput, removeLastDay, selectionLabel, settle, shortDay, spentOf, tripDays, tripPeriod,
+  dailyAllowance, daySummary, dayText, formatDateInput, removeLastDay, selectionLabel, settle, shortDay, spentOf, tripDays, tripPeriod,
 } from '../src/domain/trip.ts';
 import type { WalletEvent } from '../src/domain/types.ts';
 
@@ -60,8 +60,8 @@ test('남은 날이 있을 때만 하루 사용 가능액을 계산한다', () =
   assert.equal(dailyAllowance(-100, 2), null);
 });
 
-test('1일차에서 하루씩 더하고 마지막 일차를 뺀다', () => {
-  const two = addDay(['2026-12-31']);
+test('마지막 일차를 뺀다', () => {
+  const two = { startDate: '2026-12-31', endDate: '2027-01-01' };
   assert.deepEqual(two, { startDate: '2026-12-31', endDate: '2027-01-01' });
   const days = tripDays([], two, 'JPY');
   assert.deepEqual(days, ['2026-12-31', '2027-01-01']);

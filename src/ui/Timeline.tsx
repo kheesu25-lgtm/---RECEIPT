@@ -1,11 +1,35 @@
-import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useSyncExternalStore, type ReactNode } from 'react';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
+
+/** 한 번에 한 줄만 메뉴를 펼친다. 다른 곳을 누르면 닫힌다. */
+let openId: string | null = null;
+const listeners = new Set<() => void>();
+const setOpenId = (id: string | null) => {
+  if (openId === id) return;
+  openId = id;
+  listeners.forEach((l) => l());
+};
+/** 펼친 줄 메뉴를 닫는다. */
+export const closeOpenRow = () => setOpenId(null);
+function useOpenRow(id: string): [boolean, () => void, () => void] {
+  const open = useSyncExternalStore(
+    (l) => { listeners.add(l); return () => { listeners.delete(l); }; },
+    () => openId === id,
+  );
+  return [open, () => setOpenId(openId === id ? null : id), () => setOpenId(null)];
+}
+/** 줄과 메뉴를 누를 때는 바깥을 눌러 닫는 동작이 일어나지 않게 한다. */
+const stopOutsidePress = (event: { stopPropagation: () => void }) => event.stopPropagation();
+const keepOpen = Platform.OS === 'web'
+  ? { onPointerDown: stopOutsidePress }
+  : { onTouchStart: stopOutsidePress };
 
 import { canBill } from '../domain/billed.ts';
 import { formatMoney } from '../domain/countries.ts';
 import type { Plan } from '../domain/plan.ts';
 import type { Item } from '../domain/roll.ts';
 import { myShareOf } from '../domain/split.ts';
+import { isPrepaid } from '../domain/trip.ts';
 import type { WalletEvent } from '../domain/types.ts';
 import { BillRow } from './BillRow.tsx';
 import { Chip } from './Chip.tsx';
@@ -22,13 +46,17 @@ export type TimelineActions = {
   about: (event: WalletEvent) => string | null;
   /** 나눠 낸 지출이면 누가 내고 누구와 나눴는지 */
   splitNote: (event: WalletEvent) => string | null;
-  /** 기록 줄 아래에 붙는 영수증 조각과 사진 */
-  extras: (event: WalletEvent, showCut: boolean) => ReactNode;
+  receiptCut: (event: WalletEvent) => ReactNode;
+  eventPhotos: (event: WalletEvent) => ReactNode;
   onRemoveEvent: (event: WalletEvent) => void;
   /** 카드 결제의 청구 원화를 적거나(won) 지운다(null). */
   onBill: (event: WalletEvent, won: number | null) => void;
   onToggleDone: (plan: Plan) => void;
   onRemovePlan: (plan: Plan) => void;
+  /** 일정의 이름·시각을 고친다. */
+  onEditPlan: (plan: Plan) => void;
+  /** 기록의 이름·금액·시각을 고친다. */
+  onEditEvent: (event: WalletEvent) => void;
 };
 
 /** 시각 · 이름 · 금액 한 줄 */
@@ -46,7 +74,7 @@ function Line({ time, name, tag, value, onPress, label, onRemove, removeLabel, r
   locked?: boolean;
 }) {
   return (
-    <View style={styles.line}>
+    <View style={styles.line} {...keepOpen}>
       {time !== undefined && <Ink style={[receipt.text, styles.time]}>{time || '・'}</Ink>}
       <Pressable
         accessibilityRole={onPress ? 'button' : undefined}
@@ -83,6 +111,9 @@ function Shared({ text }: { text: string | null }) {
   return text ? <Ink muted style={[styles.tag, styles.shared]}>└ {text}</Ink> : null;
 }
 
+const TIME_WIDTH = 44;
+const COLUMN_GAP = 8;
+
 export function EventRow({ event, actions, dated, timed }: {
   event: WalletEvent;
   actions: TimelineActions;
@@ -90,27 +121,57 @@ export function EventRow({ event, actions, dated, timed }: {
   /** 함께 보이는 줄 가운데 시각을 적은 것이 있으면 모두 시각 칸을 둬 이름을 맞춘다. */
   timed?: boolean;
 }) {
+  const theme = useTheme();
+  const [open, toggle, close] = useOpenRow(`event:${event.id ?? describe(event)}`);
+  // 사전 비용은 시각을 적지 않는다.
+  const canTime = !isPrepaid(event);
+  const receiptCut = actions.receiptCut(event);
+  const about = receiptCut ? null : actions.about(event);
+  const gacha = event.kind === 'spend' ? event.gacha : undefined;
+
   return (
     <>
-      <Line
-        // 시각을 아무도 적지 않았으면 칸을 없애 이름을 종이 왼쪽에 붙인다.
-        time={timed ? (event.time ?? '') : undefined}
-        // 사전비용 구역에는 여러 날의 기록이 모여 날짜를 함께 적는다.
-        name={dated ? describe(event) : titleOf(event)}
-        value={formatMoney(myShareOf(event), event.currency)}
-        onRemove={() => actions.onRemoveEvent(event)}
-        removeLabel={`${describe(event)} 삭제`}
-        readOnly={actions.readOnly}
-        locked={actions.locked}
-      />
-      {canBill(event) && !actions.readOnly
-        ? <BillRow event={event} about={actions.about(event)} locked={actions.locked} onBill={(won) => actions.onBill(event, won)} />
-        : <About text={actions.about(event)} />}
-      <Shared text={actions.splitNote(event)} />
-      {event.kind === 'spend' && event.gacha && (
-        <About text={`${formatMoney(event.gacha.unitPrice, event.currency)} × ${event.gacha.count}회${event.gacha.result ? ` · ${event.gacha.result}` : ''}`} />
+      <View style={styles.record}>
+        <Line
+          // 시각을 아무도 적지 않았으면 칸을 없애 이름을 종이 왼쪽에 붙인다.
+          time={timed ? (event.time ?? '') : undefined}
+          // 사전비용 구역에는 여러 날의 기록이 모여 날짜를 함께 적는다.
+          name={dated ? describe(event) : titleOf(event)}
+          value={formatMoney(myShareOf(event), event.currency)}
+          // 이름을 누르면 이름·금액·시각을 고칠 수 있다.
+          onPress={canTime ? toggle : undefined}
+          label={`${describe(event)} 수정`}
+          onRemove={() => actions.onRemoveEvent(event)}
+          removeLabel={`${describe(event)} 삭제`}
+          readOnly={actions.readOnly}
+          locked={actions.locked}
+        />
+        {receiptCut}
+      </View>
+      {canTime && open && !actions.readOnly && (
+        <View pointerEvents={actions.locked ? 'none' : 'auto'} aria-hidden={actions.locked} style={[styles.panel, { borderColor: theme.muted }]} {...keepOpen}>
+          <View style={styles.chips}>
+            <Chip
+              label="수정"
+              selected={false}
+              onPress={() => { close(); actions.onEditEvent(event); }}
+            />
+          </View>
+        </View>
       )}
-      {actions.extras(event, true)}
+      {gacha && (
+        <View style={[styles.gachaLine, timed && styles.afterTime]}>
+          <Ink muted style={[receipt.about, styles.gachaDetail]}>
+            {`${formatMoney(gacha.unitPrice, event.currency)} × ${gacha.count}회${gacha.result ? ` · ${gacha.result}` : ''}`}
+          </Ink>
+          <About text={about} />
+        </View>
+      )}
+      {canBill(event) && !actions.readOnly
+        ? <BillRow event={event} about={gacha ? null : about} locked={actions.locked} onBill={(won) => actions.onBill(event, won)} />
+        : !gacha && <About text={about} />}
+      <Shared text={actions.splitNote(event)} />
+      {actions.eventPhotos(event)}
     </>
   );
 }
@@ -124,7 +185,7 @@ export function PlanRow({ plan, actions, date, timed }: {
   date?: string;
 }) {
   const theme = useTheme();
-  const [open, setOpen] = useState(false);
+  const [open, toggle, close] = useOpenRow(`plan:${plan.id}`);
 
   return (
     <>
@@ -132,15 +193,16 @@ export function PlanRow({ plan, actions, date, timed }: {
         time={timed || plan.time ? (plan.time ?? '') : undefined}
         name={date ? `${date} ${plan.title}` : plan.title}
         tag={plan.done ? '완료' : '예정'}
-        onPress={() => setOpen((on) => !on)}
+        onPress={toggle}
         label={`일정 ${plan.title}`}
         readOnly={actions.readOnly}
         locked={actions.locked}
       />
       {open && !actions.readOnly && (
-        <View pointerEvents={actions.locked ? 'none' : 'auto'} aria-hidden={actions.locked} style={[styles.panel, { borderColor: theme.muted }]}>
+        <View pointerEvents={actions.locked ? 'none' : 'auto'} aria-hidden={actions.locked} style={[styles.panel, { borderColor: theme.muted }]} {...keepOpen}>
           <View style={styles.chips}>
             <Chip label={plan.done ? '예정으로 바꾸기' : '완료로 표시'} selected={false} onPress={() => actions.onToggleDone(plan)} />
+            <Chip label="수정" selected={false} onPress={() => { close(); actions.onEditPlan(plan); }} />
             <Chip label="일정 삭제" selected={false} onPress={() => actions.onRemovePlan(plan)} />
           </View>
         </View>
@@ -149,22 +211,80 @@ export function PlanRow({ plan, actions, date, timed }: {
   );
 }
 
-/** 하루의 일정과 기록. 사진을 줄 사이에 끼울 수 있게 감싸지 않고 늘어놓는다. */
-export function timelineRows(items: readonly Item[], actions: TimelineActions): ReactNode {
-  const timed = items.some((item) => !!(item.kind === 'plan' ? item.plan.time : item.event.time));
-  return items.map((item) =>
-    item.kind === 'plan' ? (
-      <PlanRow key={item.plan.id} plan={item.plan} actions={actions} timed={timed} />
-    ) : (
-      <EventRow key={item.event.id} event={item.event} actions={actions} timed={timed} />
-    ),
+/**
+ * 종이 왼쪽 여백에서 일정끼리 점을 찍고 점선으로 잇는다. 첫 일정부터 마지막 일정까지 선이 지나간다.
+ * 점은 속이 빈 동그라미이고, 완료한 일정은 속을 채운다.
+ */
+function Gutter({ dot, done, above, below }: { dot: boolean; done: boolean; above: boolean; below: boolean }) {
+  const theme = useTheme();
+  // 점과 선의 가운데가 같은 화면 픽셀에 오도록 점은 짝수, 선은 짝수 두께로 한다.
+  const DOT = 10;
+  const CENTER = 9;
+  const LINE = 2;
+  return (
+    <View pointerEvents="none" style={styles.gutter}>
+      {(above || below) && (
+        // 점선으로 그린 상자의 가운데만 잘라 보여 주고, 기록 사이 틈(12)도 이어 준다.
+        <View
+          style={{
+            position: 'absolute', overflow: 'hidden', left: (DOT - LINE) / 2, width: LINE,
+            top: above ? -12 : CENTER + DOT / 2,
+            ...(below ? { bottom: -12 } : { height: CENTER - DOT / 2 + 12 }),
+          }}
+        >
+          <View style={{ position: 'absolute', top: -4, bottom: -4, left: 0, width: 6, borderWidth: LINE, borderStyle: 'dashed', borderColor: theme.accent }} />
+        </View>
+      )}
+      {dot && (
+        <View
+          style={{
+            position: 'absolute', top: CENTER - DOT / 2, width: DOT, height: DOT, borderRadius: DOT / 2,
+            borderWidth: 2, borderColor: theme.accent, backgroundColor: done ? theme.accent : theme.paper,
+          }}
+        />
+      )}
+    </View>
   );
 }
-
+/** 하루의 일정과 기록. 줄마다 왼쪽 여백에 일정 점과 선을 그리려고 한 줄씩 감싼다. */
+export function timelineRows(items: readonly Item[], actions: TimelineActions): ReactNode {
+  const timed = items.some((item) => !!(item.kind === 'plan' ? item.plan.time : item.event.time));
+  const planAt = items.map((item, i) => (item.kind === 'plan' ? i : -1)).filter((i) => i >= 0);
+  const first = planAt[0] ?? -1;
+  const last = planAt[planAt.length - 1] ?? -1;
+  return items.map((item, i) => {
+    const plan = item.kind === 'plan';
+    // 일정이 둘 이상일 때만 이어 그린다. 하나뿐이면 점만 찍는다.
+    const linked = planAt.length > 1;
+    const above = linked && i > first && i <= last;
+    const below = linked && i >= first && i < last;
+    const gutter = <Gutter dot={plan} done={plan && !!item.plan.done} above={above} below={below} />;
+    const rowStyle = [styles.row, i > 0 && styles.betweenRows];
+    return plan ? (
+      <View key={item.plan.id} style={rowStyle}>
+        {gutter}
+        <PlanRow plan={item.plan} actions={actions} timed={timed} />
+      </View>
+    ) : (
+      <View key={item.event.id} style={rowStyle}>
+        {gutter}
+        <EventRow event={item.event} actions={actions} timed={timed} />
+      </View>
+    );
+  });
+}
 const styles = StyleSheet.create({
+  row: { gap: 8 },
+  // 상위 구역의 간격(8)에 더해 기록 사이만 12로 띄운다.
+  betweenRows: { marginTop: 4 },
+  record: { gap: 3 },
+  gutter: { position: 'absolute', left: -18, top: 0, bottom: 0, width: 10 },
   // × 자리는 종이 여백으로 빼서 금액의 오른쪽 끝을 합계 줄과 맞춘다.
-  line: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', marginRight: -18 },
-  time: { width: 44 },
+  line: { flexDirection: 'row', gap: COLUMN_GAP, alignItems: 'flex-start', marginRight: -18 },
+  time: { width: TIME_WIDTH },
+  gachaLine: { flexDirection: 'row', alignItems: 'flex-start', gap: COLUMN_GAP },
+  gachaDetail: { flex: 1, minWidth: 0, textAlign: 'left' },
+  afterTime: { marginLeft: TIME_WIDTH + COLUMN_GAP },
   name: { flex: 1, minWidth: 0 },
   tag: { fontSize: 11, fontFamily: receipt.text.fontFamily },
   shared: { marginLeft: 8 },

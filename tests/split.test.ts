@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { buildSplit, draftOf, isInUse, ME, myNameProblem, myShareOf, nameProblem, settleSplits, sharesOf, splitNote } from '../src/domain/split.ts';
+import { buildSplit, draftOf, isInUse, ME, myNameProblem, myShareOf, nameProblem, settleInfo, settleSplits, sharesOf, splitNote } from '../src/domain/split.ts';
 import type { WalletEvent } from '../src/domain/types.ts';
 import { runWallet } from '../src/domain/wallet.ts';
 
@@ -33,6 +33,37 @@ test('지출에는 내 몫만 더하고 현금은 실제로 낸 만큼 줄인다
   assert.equal(wallet.lentCash, 1500);
   assert.equal(wallet.borrowedCash, 1000);
   assert.equal(myShareOf(spend(900, ME, { a: 1 })), 0);
+});
+
+test('정산을 마치면 내가 낸 건 받은 만큼 현금이 다시 늘고, 친구가 낸 건 준 만큼 현금이 줄어든다', () => {
+  const opening: WalletEvent = { kind: 'openingCash', date: '2027-01-10', currency: 'JPY', amount: 10000 };
+  const mine = spend(3000, ME, { [ME]: 1, a: 1 });
+  const theirs = spend(2000, 'a', { [ME]: 1, a: 1 });
+  const before = runWallet([opening, mine, theirs]).get('JPY')!;
+  assert.equal(before.balance, 7000);
+  const first = runWallet([opening, { ...mine, settled: true }, theirs]).get('JPY')!;
+  assert.equal(first.balance, 8500);
+  assert.equal(first.lentCash, 0);
+  assert.equal(first.borrowedCash, 1000);
+  assert.equal(first.cashSpent, 2500);
+  const both = runWallet([opening, { ...mine, settled: true }, { ...theirs, settled: true }]).get('JPY')!;
+  assert.equal(both.balance, 7500);
+  assert.equal(both.borrowedCash, 0);
+  assert.equal(both.cashSpent, 2500);
+  const card = runWallet([opening, { ...mine, method: 'card' as const, settled: true }]).get('JPY')!;
+  assert.equal(card.balance, 10000);
+  assert.equal(runWallet([opening, { ...spend(500, ME, { [ME]: 1 }), split: undefined, settled: true }]).get('JPY')!.balance, 9500);
+});
+
+test('정산을 마친 지출은 주고받을 돈에서 빠지고, 받을 돈·줄 돈은 지출마다 알려 준다', () => {
+  const mine = spend(3000, ME, { [ME]: 1, a: 1 });
+  const theirs = spend(2000, 'a', { [ME]: 1, a: 1 });
+  const [done] = settleSplits([{ ...mine, settled: true }, theirs]);
+  assert.equal(done.total, 5000);
+  assert.deepEqual(done.transfers, [{ from: ME, to: 'a', amount: 1000 }]);
+  assert.deepEqual(settleInfo(mine), { direction: 'receive', amount: 1500 });
+  assert.deepEqual(settleInfo(theirs), { direction: 'pay', amount: 1000 });
+  assert.equal(settleInfo(spend(900, ME, { [ME]: 1 })), null);
 });
 
 test('금액을 직접 나누면 합이 맞아야 하고 다시 열어도 그대로다', () => {

@@ -1,0 +1,80 @@
+<div id="osaka-day-preview" class="viz-dotted-background">
+  <article aria-label="오사카 1일차 영수증 예시">
+    <header class="app-head"><span>여행 편집</span><strong>‹ receipt cut</strong><span>공유</span></header>
+    <div class="tabs"><span>전체</span><strong>1일차</strong></div>
+    <div class="balance"><span>남은 현금</span><strong>¥27,100</strong></div>
+    <section class="paper">
+      <header class="paper-head"><h2>RECEIPT CUT</h2><p>오사카 주말 여행</p><p>일본 · 오사카 · JPY</p></header>
+      <div class="day-head"><h3>DAY 01</h3><p>1일차 · 2026-12-06</p></div>
+      <ol class="records">
+        <li class="plan first-plan"><time datetime="09:30">09:30</time><span>오사카성 산책</span><span class="muted">완료</span></li>
+        <li><time datetime="11:40">11:40</time><span>도톤보리 라멘 [현금]</span><span class="money">¥1,200</span>
+          <div class="cuts" aria-label="오린 영수증 조각 예시">
+            <span lang="ja" class="piece">道頓堀 ラーメン</span><span>도톤보리 라멘</span>
+            <span lang="ja" class="piece">合計　¥1,200</span><span>¥1,200 <small>약 11,040원</small></span>
+          </div>
+        </li>
+        <li class="plan"><time datetime="13:00">13:00</time><span>신사이바시 구경</span><span class="muted">완료</span></li>
+        <li><time datetime="13:45">13:45</time><span>고양이 가챠 [현금]</span><span class="money">¥900</span>
+          <div class="detail"><span>¥300 × 3회 · 흰 고양이 2개, 검은 고양이 1개</span><span>약 8,280원</span></div>
+        </li>
+        <li><time datetime="14:20">14:20</time><span>미니 빵 가챠 [현금]</span><span class="money">¥800</span>
+          <div class="detail"><span>¥400 × 2회 · 멜론빵, 크루아상</span><span>약 7,360원</span></div>
+        </li>
+        <li><time datetime="15:10">15:10</time><span>난바 카페 [카드]</span><span class="money">¥650</span></li>
+        <li class="plan last-plan"><time datetime="17:00">17:00</time><span>도톤보리 야경 산책</span><span class="muted">예정</span></li>
+      </ol>
+      <dl class="totals">
+        <div><dt>현금</dt><dd>¥2,900</dd></div>
+        <div><dt>카드</dt><dd>¥650</dd></div>
+        <div><dt><strong>하루 소계</strong></dt><dd><strong>¥3,550</strong></dd></div>
+        <div><dt>가져간 돈 합계</dt><dd>¥30,000</dd></div>
+        <div><dt><strong>남은 현금</strong></dt><dd><strong>¥27,100</strong></dd></div>
+      </dl>
+      <p class="signoff">(@・ω・)ノ SEE YOU TOMORROW</p>
+    </section>
+    <footer class="app-foot"><span>꾸미기</span><span>+ 기록</span><strong>영수증 찍기</strong></footer>
+  </article>
+</div>
+<style>
+  #osaka-day-preview { padding: 12px 8px; }
+  #osaka-day-preview article {
+    --paper: light-dark(#faf9f5, #26241f);
+    --base: light-dark(#e7e5df, #36332e);
+    --ink: light-dark(#1d1c19, #f5f2eb);
+    --muted: light-dark(#5b5851, #c6c1b6);
+    --rule: light-dark(#969086, #a39c90);
+    --piece: light-dark(#e0ded5, #454138);
+    width: min(100%, 390px); margin: auto; background: var(--base); color: var(--ink);
+    font: 14px/1.4 D2Coding, 'Malgun Gothic', ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+  #osaka-day-preview :is(h2,h3,p,dl,dd) { margin: 0; }
+  #osaka-day-preview :is(.app-head,.app-foot,.balance) { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; background: var(--paper); }
+  #osaka-day-preview .tabs { display: flex; gap: 8px; background: var(--paper); padding: 0 12px; }
+  #osaka-day-preview .tabs > * { padding: 5px 10px; }
+  #osaka-day-preview :is(.tabs strong,.app-foot strong) { background: var(--ink); color: var(--paper); }
+  #osaka-day-preview .balance { border-bottom: 2px solid var(--ink); }
+  #osaka-day-preview .paper { position: relative; margin: 12px 10px 16px; padding: 16px 14px 12px; background: var(--paper); }
+  #osaka-day-preview .paper::after { content: ''; position: absolute; inset: auto 0 -4px; height: 4px; background: repeating-conic-gradient(from 45deg at 50% 0%, transparent 0 90deg, var(--paper) 90deg 180deg) 0 0 / 8px 4px; }
+  #osaka-day-preview :is(.paper-head,.day-head,.signoff) { text-align: center; }
+  #osaka-day-preview .paper-head { padding-bottom: 8px; border-bottom: 1px dashed var(--rule); }
+  #osaka-day-preview .day-head { margin-top: 8px; }
+  #osaka-day-preview .records { display: grid; gap: 12px; padding: 0; margin: 12px 0; list-style: none; position: relative; }
+  #osaka-day-preview .records::before { content: ''; position: absolute; top: 9px; bottom: 9px; left: -7px; border-left: 1px dashed var(--rule); }
+  #osaka-day-preview .records li { position: relative; display: grid; grid-template-columns: 42px minmax(0,1fr) auto; align-items: baseline; gap: 3px 6px; }
+  #osaka-day-preview .plan::before { content: ''; position: absolute; left: -10px; top: 6px; width: 5px; height: 5px; border: 1px solid var(--ink); border-radius: 50%; background: var(--ink); }
+  #osaka-day-preview .last-plan::before { background: var(--paper); }
+  #osaka-day-preview :is(.detail,.cuts,.muted,small) { font-size: 12px; }
+  #osaka-day-preview :is(.muted,.detail,small) { color: var(--muted); }
+  #osaka-day-preview .detail { grid-column: 2 / -1; display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px; }
+  #osaka-day-preview :is(.money,.detail > :last-child) { white-space: nowrap; }
+  #osaka-day-preview .cuts { grid-column: 1 / -1; display: grid; grid-template-columns: 3fr 2fr; gap: 4px 8px; align-items: center; }
+  #osaka-day-preview .piece { background: var(--piece); border: 1px dashed var(--rule); padding: 4px; text-align: center; }
+  #osaka-day-preview small { display: block; }
+  #osaka-day-preview .totals { display: grid; gap: 3px; border-block: 1px dashed var(--rule); padding: 8px 0; }
+  #osaka-day-preview .totals div { display: flex; justify-content: space-between; gap: 8px; }
+  #osaka-day-preview .signoff { padding-top: 10px; color: var(--muted); }
+  #osaka-day-preview .app-foot { border-top: 2px solid var(--ink); }
+  #osaka-day-preview .app-foot > * { text-align: center; padding: 6px 8px; }
+</style>

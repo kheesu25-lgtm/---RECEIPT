@@ -45,7 +45,8 @@ const isCard = (e: WalletEvent) => e.kind === 'spend' && e.method === 'card';
 /** 하루 영수증에 시각 순서로 나오는 줄과, 따로 보는 카드 결제 */
 export function dayRows({ page, events, plans, separateCard, withPending }: PageData) {
   if (!page.startsWith('day:')) return { items: [] as Item[], cards: [] as WalletEvent[] };
-  const all = exportItems(dayItems(events, plans, page.slice(4), CURRENCY), withPending);
+  const dailyEvents = events.filter((event) => event.kind !== 'openingCash');
+  const all = exportItems(dayItems(dailyEvents, plans, page.slice(4), CURRENCY), withPending);
   const apart = (item: Item) => separateCard && item.kind === 'event' && isCard(item.event);
   return {
     items: all.filter((item) => !apart(item)),

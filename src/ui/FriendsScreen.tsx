@@ -4,7 +4,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 're
 import { formatMoney } from '../domain/countries.ts';
 import { useInputScroll } from './useInputScroll.ts';
 import {
-  buildSplit, draftOf, isInUse, ME, myNameProblem, nameOf, nameProblem, settleSplits, splitNote, type Member, type SplitDraft,
+  buildSplit, draftOf, isInUse, ME, myNameProblem, nameOf, nameProblem, settleInfo, settleSplits, splitNote, type Member, type SplitDraft,
 } from '../domain/split.ts';
 import type { Split, WalletEvent } from '../domain/types.ts';
 import { boldFace, Chip, mono } from './Chip.tsx';
@@ -23,11 +23,13 @@ type Props = {
   onAdd: (name: string) => void;
   onRemove: (id: string) => void;
   onSplit: (eventId: string, split: Split | undefined) => void;
+  /** 주고받아 정산을 마쳤는지 바꾼다. 마치면 현금에 반영한다. */
+  onSettle: (eventId: string, settled: boolean) => void;
   onClose: () => void;
 };
 
 /** 함께 가는 친구, 주고받을 돈, 같이 계산한 지출을 한곳에서 본다. */
-export function FriendsScreen({ members, myName, onRename, events, onAdd, onRemove, onSplit, onClose }: Props) {
+export function FriendsScreen({ members, myName, onRename, events, onAdd, onRemove, onSplit, onSettle, onClose }: Props) {
   const theme = useTheme();
   const { reveal, ...inputScroll } = useInputScroll();
   const [name, setName] = useState('');
@@ -59,6 +61,11 @@ export function FriendsScreen({ members, myName, onRename, events, onAdd, onRemo
   const row = (event: Spend) => {
     const editing = open && open.id === event.id ? open : undefined;
     const title = describe(event).slice(5);
+    const due = settleInfo(event);
+    const settleText = !due ? '' : (due.direction === 'receive' ? '받을 돈 ' : '줄 돈 ') + formatMoney(due.amount, event.currency) +
+      (event.method === 'cash'
+        ? (event.settled ? (due.direction === 'receive' ? ' · 받아서 현금에 더했어요' : ' · 줘서 현금에서 뺐어요') : (due.direction === 'receive' ? ' · 체크하면 받은 만큼 현금이 늘어요' : ' · 체크하면 준 만큼 현금이 줄어요'))
+        : '');
     return (
       <View key={event.id} style={[styles.card, { backgroundColor: theme.paper, borderColor: editing ? theme.accent : theme.muted }]}>
         <Pressable
@@ -70,6 +77,21 @@ export function FriendsScreen({ members, myName, onRename, events, onAdd, onRemo
           <Row label={title} value={formatMoney(event.amount, event.currency)} />
           <Ink muted style={styles.small}>{splitNote(members, event, myName) ?? (members.length ? '눌러서 나누기' : '친구를 먼저 추가하세요')}</Ink>
         </Pressable>
+        {!!due && (
+          <Pressable
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: !!event.settled }}
+            accessibilityLabel={` 정산 완료`}
+            onPress={() => onSettle(event.id!, !event.settled)}
+            style={[styles.settle, { borderColor: event.settled ? theme.accent : theme.muted }]}
+          >
+            <Ink style={styles.settleMark}>{event.settled ? '☑' : '☐'}</Ink>
+            <View style={styles.grow}>
+              <Ink style={receipt.text}>{event.settled ? '정산 완료' : '정산 완료 체크'}</Ink>
+              <Ink muted style={styles.small}>{settleText}</Ink>
+            </View>
+          </Pressable>
+        )}
         {editing && (
           <>
             <Rule />
@@ -206,6 +228,8 @@ const styles = StyleSheet.create({
   card: { borderWidth: 1, padding: 10, gap: 6 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   grow: { flex: 1 },
+  settle: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderStyle: 'dashed', padding: 8, minHeight: 48 },
+  settleMark: { fontSize: 22, lineHeight: 26 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
   input: { minWidth: 0, borderWidth: 1, padding: 8, fontFamily: mono, fontSize: 14 },
   heading: { ...boldFace, fontSize: 13, marginTop: 4 },

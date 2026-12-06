@@ -9,16 +9,17 @@ const events = osakaEvents.map((e, i) => ({ ...e, id: `saved-${i}` }));
 
 test('저장한 기록과 설정을 그대로 되살린다', () => {
   const state: SavedState = {
-    countryCode: 'US', currentId: null, inbox: ['p9'], inboxFrames: { p9: { x: 0.1, y: 0.1, w: 0.5, h: 0.5 } }, myName: '희수', mode: 'halftone', dotCell: 13, accentColor: '#112233', paperColor: null, inkColor: '#445566',
+    currentId: null, inbox: ['p9'], inboxFrames: { p9: { x: 0.1, y: 0.1, w: 0.5, h: 0.5 } }, myName: '희수', mode: 'halftone', dotCell: 13, accentColor: '#112233', paperColor: null, inkColor: '#445566',
     events, trip: { startDate: '2027-01-10', endDate: '2027-01-13', title: '벚꽃 여행', region: '오사카' }, dayNames: { '2027-01-10': '첫날\n오사카' }, separateCard: true, photoLayouts:{ p1: { ...defaultLayout, placement: 'float', rotation: -6 } },
     plans: [{ id: 'p', date: '2027-01-10', time: '09:00', title: '오사카성' }],
     members: [{ id: 'm1', name: '민지' }],
+    packing: [{ id: 'k1', text: '여권', done: true }, { id: 'k2', text: '충전기', done: false }],
     stamps: { s1: { text: '(・ω・)ノ', layout: { ...defaultLayout, placement: 'float' } } },
     myEmoticons: [{ text: '(^q^)', shortcut: '꿀' }], favorites: ['orz'], recent: ['(^q^)'],
     tripId: 'second', pinnedId: 'first',
     shelf: [{
       id: 'first', events: [], trip: { startDate: '', endDate: '', title: '교토' }, dayNames: {}, separateCard: false,
-      photoLayouts: { p3: defaultLayout }, cuts: {}, receiptPhotos: {}, receiptPages: {}, visitPoints: {}, inbox: [], inboxFrames: {}, tapes: {}, plans: [], stamps: {}, members: [],
+      photoLayouts: { p3: defaultLayout }, cuts: {}, receiptPhotos: {}, receiptPages: {}, visitPoints: {}, inbox: [], inboxFrames: {}, tapes: {}, plans: [], stamps: {}, members: [], packing: [],
     }],
     tapes: { t1: { kind: 'tape', color: 1, pattern: 'dot', layout: { ...defaultLayout, placement: 'float', rotation: 45 } } },
     cuts: { 'saved-0': { photoId: 'p2', store: { x: 0, y: 0, w: 1, h: 0.2 }, total: { x: 0.1, y: 0.5, w: 0.8, h: 0.1 }, totalPhotoId: 'menu' } },
@@ -34,6 +35,35 @@ test('합계 장 id가 글자가 아닌 조각은 읽지 않는다', () => {
   const read = (extra: object) => deserialize(JSON.stringify({ version: 1, events: [], cuts: { c: { ...cut, ...extra } } }))?.cuts;
   assert.deepEqual(read({ totalPhotoId: 'q' }), { c: { ...cut, totalPhotoId: 'q' } });
   assert.deepEqual(read({ totalPhotoId: 3 }), {});
+});
+
+test('품목 줄은 자리가 올바른 것만, 최대 개수까지 읽는다', () => {
+  const cut = { photoId: 'p', store: { x: 0, y: 0, w: 1, h: 0.2 }, total: { x: 0, y: 0.5, w: 1, h: 0.1 } };
+  const read = (items: unknown) => deserialize(JSON.stringify({ version: 1, events: [], cuts: { c: { ...cut, items } } }))?.cuts;
+  const item = { rect: { x: 0.05, y: 0.3, w: 0.9, h: 0.05 }, name: '우유' };
+  assert.deepEqual(read([item, { rect: item.rect }]), { c: { ...cut, items: [item, { rect: item.rect }] } });
+  assert.deepEqual(read([{ rect: { x: 2, y: 0, w: 1, h: 1 } }]), {});
+  assert.deepEqual(read([{ ...item, name: 3 }]), {});
+  assert.deepEqual(read([{ ...item, name: 'x'.repeat(41) }]), {});
+  assert.deepEqual(read('item'), {});
+  assert.deepEqual(read(Array.from({ length: 6 }, () => item)), {});
+});
+
+test('정산 완료 표시는 나눈 지출에서 참·거짓일 때만 읽는다', () => {
+  const spend = { kind: 'spend', date: '2027-01-10', currency: 'JPY', amount: 1000, method: 'cash' };
+  const split = { payer: 'me', shares: { me: 1, a: 1 } };
+  const read = (event: object) => deserialize(JSON.stringify({ version: 1, events: [event] }))?.events[0] as Record<string, unknown>;
+  assert.equal(read({ ...spend, split, settled: true }).settled, true);
+  assert.equal(read({ ...spend, split, settled: 'yes' }).settled, undefined);
+  assert.equal(read({ ...spend, settled: true }).settled, undefined);
+});
+
+test('준비물은 글자가 있고 길이가 맞는 것만 읽는다', () => {
+  const read = (packing: unknown) => deserialize(JSON.stringify({ version: 1, events: [], packing }))?.packing;
+  const ok = { id: 'a', text: '여권', done: false };
+  assert.deepEqual(read([ok]), [ok]);
+  assert.deepEqual(read([ok, { id: 'b', text: '  ', done: false }, { id: 'c', text: 'x'.repeat(61), done: false }, { id: 'd', text: '우산', done: 'no' }, 3]), [ok]);
+  assert.deepEqual(read('여권'), []);
 });
 
 test('긴 영수증의 이어진 장은 보관한 사진 안에 있는 것만 순서대로 읽는다', () => {

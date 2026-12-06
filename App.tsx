@@ -4,7 +4,7 @@ import { BackHandler, Linking, Platform, Pressable, ScrollView, StyleSheet, View
 
 import { approxKrw } from './src/domain/approx.ts';
 import { setBilled, wonNote } from './src/domain/billed.ts';
-import { rateNote } from './src/domain/rate.ts';
+import { rateNote, rateUnit, wonOf } from './src/domain/rate.ts';
 import { countries, formatMoney } from './src/domain/countries.ts';
 import { Barcode } from './src/ui/Barcode.tsx';
 import { BottomBar } from './src/ui/BottomBar.tsx';
@@ -13,15 +13,15 @@ import { defaultLayout, moveAnchor, type PhotoLayout } from './src/domain/layout
 import type { Plan } from './src/domain/plan.ts';
 import { addRecent, newStamp, type Stamp } from './src/domain/emoticon.ts';
 import { newRatingStamp, ratingOf, starsText } from './src/domain/rating.ts';
-import { intoFrame, isWhole, WHOLE, type ReceiptFrame } from './src/domain/cut.ts';
+import { defaultPageTotal, intoFrame, isWhole, WHOLE, type ReceiptFrame } from './src/domain/cut.ts';
 import { pendingOf, receiptsOf } from './src/domain/receipts.ts';
 import { ROLLCUT_FACE, rollcutFaces } from './src/domain/rollcut.ts';
 import { dayLabel, sectionLabel, startSection } from './src/domain/roll.ts';
-import type { Mode, SavedState } from './src/domain/saved.ts';
+import { MAX_PACKING, type Mode, type SavedState } from './src/domain/saved.ts';
 import { dropTrip, listTrips, openTrip, pinnedTrip, startTrip, tripPhotoIds } from './src/domain/shelf.ts';
 import { newTape, type Tape } from './src/domain/tape.ts';
 import {
-  addDay, dayText, isPrepaid, MAX_DAYS, pageIds, removeLastDay, tripDays,
+  dayText, isPrepaid, pageIds, removeLastDay, tripDays,
 } from './src/domain/trip.ts';
 import { myShareOf, splitNote } from './src/domain/split.ts';
 import type { WalletEvent } from './src/domain/types.ts';
@@ -32,7 +32,8 @@ import { ColorPicker } from './src/ui/ColorPicker.tsx';
 import { CutCard } from './src/ui/CutCard.tsx';
 import { ReceiptGallery } from './src/ui/ReceiptGallery.tsx';
 import { ReceiptViewer } from './src/ui/ReceiptViewer.tsx';
-import { CutEditor, newDraft, type CutDraft, type CutResult } from './src/ui/CutEditor.tsx';
+import { ReceiptMerge } from './src/ui/ReceiptMerge.tsx';
+import { CutEditor, newDraft,type CutDraft, type CutResult } from './src/ui/CutEditor.tsx';
 import { EmoticonPicker, StampText, StampToolbar } from './src/ui/Emoticons.tsx';
 import { EntryForm, today, type Kind } from './src/ui/EntryForm.tsx';
 import { GachaForm } from './src/ui/GachaForm.tsx';
@@ -60,11 +61,12 @@ import { stickerChoices } from './src/ui/stickerChoices.tsx';
 import { StickerScreen } from './src/ui/StickerScreen.tsx';
 import { MarkerBar, MarkerLayer, TapeStrip, TapeToolbar } from './src/ui/Tapes.tsx';
 import { makeTheme, ThemeContext } from './src/ui/theme.ts';
-import { EventRow, PlanRow, timelineRows, type TimelineActions } from './src/ui/Timeline.tsx';
+import { closeOpenRow, EventRow, PlanRow, timelineRows, type TimelineActions } from './src/ui/Timeline.tsx';
 import { TopBar } from './src/ui/TopBar.tsx';
 import { useInputScroll } from './src/ui/useInputScroll.ts';
 import { TornEdge } from './src/ui/TornEdge.tsx';
 import { TextForm } from './src/ui/TextForm.tsx';
+import { EditRowForm, type RowEdit } from './src/ui/EditRowForm.tsx';
 import { PreSetupPage } from './src/ui/PreSetupPage.tsx';
 import { TripDatesForm } from './src/ui/TripDatesForm.tsx';
 import { useSavedState } from './src/ui/useSavedState.ts';
@@ -83,7 +85,9 @@ type Menu =
   | { type: 'edit' | 'add' | 'share' | 'decor' | 'decorSettings' | 'title' | 'emoticon' | 'rating' | 'tripDates' }
   | { type: 'entry'; kind: Kind; date: string; locked?: boolean }
   | { type: 'gacha'; date: string }
-  | { type: 'dayName'; date: string };
+  | { type: 'dayName'; date: string }
+  | { type: 'editRow'; plan: Plan; event?: undefined }
+  | { type: 'editRow'; event: WalletEvent; plan?: undefined };
 type StageScreen = 'widget' | 'visits' | 'pre' | 'total';
 type ForwardScreen = StageScreen | 'stages' | 'receipt';
 
@@ -139,7 +143,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
       console.warn('홈 화면 위젯을 업데이트하지 못했습니다.', error);
     });
   }, [ready, widgetEvents, paper, ink, accent, onAccent]);
-  const { photos: allPhotos, loaded: photosLoaded, error: photoError, add: addPhotos, remove: removePhoto } = usePhotos();
+  const { photos: allPhotos, loaded: photosLoaded, error: photoError, add: addPhotos, addImage, remove: removePhoto } = usePhotos();
   // 사진은 한곳에 저장하고, 화면에는 지금 여행의 것만 보여준다.
   const allIds = allPhotos.map((p) => p.id);
   const ownIds = new Set(tripPhotoIds(state, allIds));
@@ -341,13 +345,6 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
     openTab(`day:${days.includes(now) ? now : days[0]}`);
   };
 
-  /** 마지막 일차 다음 날을 만들고 그 탭을 연다. */
-  const addTripDay = () => {
-    const next = { ...trip, ...addDay(days) };
-    update(() => ({ trip: next }));
-    openTab(`day:${next.endDate}`);
-  };
-
   // 여행을 펼치면 여행 중에는 오늘 일차 탭, 아니면 전체 영수증의 사전비용이나 최종 경비를 보여준다.
   useEffect(() => {
     if (!ready) return;
@@ -383,31 +380,42 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
   const layoutOf = (id: string) => state.photoLayouts[id] ?? defaultLayout;
   const setLayout = (id: string, layout: PhotoLayout) =>
     update((current) => ({ photoLayouts: { ...current.photoLayouts, [id]: layout } }));
-  // 여행 기간이 바뀌어 없어진 일차의 사진과 테이프는 사전비용에 보여준다.
-  const shownOn = (layout: PhotoLayout) => (layout.page && pages.includes(layout.page) ? layout.page : 'pre');
+  // 사전비용에는 꾸미기 기능이 없어 사진·테이프·이모티콘을 두지 않는다. 사전비용에 놓였거나 여행 기간이 바뀌어
+  // 없어진 일차의 것은 첫째 날에 보여, 거기서 꾸미기로 옮기거나 지울 수 있다.
+  const shownOn = (layout: PhotoLayout) =>
+    layout.page && layout.page !== 'pre' && pages.includes(layout.page) ? layout.page : `day:${days[0]}`;
   const pageOf = (id: string) => shownOn(layoutOf(id));
-  // 영수증 조각으로 쓰는 원본은 따로 놓지 않는다. 지출을 지우면 일반 사진으로 다시 보인다.
-  const cutPhotos = new Set(events.flatMap((e) => (e.id && state.cuts[e.id] ? [state.cuts[e.id].photoId] : [])));
+  // 상호·합계 조각과 긴 영수증의 원본은 본문에 사진으로 펼치지 않는다.
+  const cutPhotos = new Set([
+    ...Object.values(state.cuts).flatMap((cut) => cut.totalPhotoId ? [cut.photoId, cut.totalPhotoId] : [cut.photoId]),
+    ...Object.values(state.receiptPages).flat(),
+  ]);
   const waiting = new Set(state.inbox);
   const archivedPhotoIds = new Set(Object.values(state.receiptPhotos).flat());
   const photosOn = (section: string) =>
-    photos.filter((p) => pageOf(p.id) === section && !cutPhotos.has(p.id) && !waiting.has(p.id)
-      && (!archivedPhotoIds.has(p.id) || state.photoLayouts[p.id]));
+    photos.filter((p) => !!state.photoLayouts[p.id]?.page && pageOf(p.id) === section
+      && !cutPhotos.has(p.id) && !waiting.has(p.id));
   const tapesOn = (section: string) => Object.entries(state.tapes).filter(([, tape]) => shownOn(tape.layout) === section);
   const setTape = (id: string, tape: Tape) => update((current) => ({ tapes: { ...current.tapes, [id]: tape } }));
-  const removeTape = (id: string) =>
+  const removeTape = (id: string) => {
+    const tape = state.tapes[id];
+    if (tape) offerUndo('테이프를 지웠어요', (current) => ({ tapes: { ...current.tapes, [id]: tape } }));
     update((current) => {
       const { [id]: _removed, ...tapes } = current.tapes;
       return { tapes };
     });
+  };
 
   const stampsOn = (section: string) => Object.entries(state.stamps).filter(([, stamp]) => shownOn(stamp.layout) === section);
   const setStamp = (id: string, stamp: Stamp) => update((current) => ({ stamps: { ...current.stamps, [id]: stamp } }));
-  const removeStamp = (id: string) =>
+  const removeStamp = (id: string) => {
+    const stamp = state.stamps[id];
+    if (stamp) offerUndo('이모티콘을 지웠어요', (current) => ({ stamps: { ...current.stamps, [id]: stamp } }));
     update((current) => {
       const { [id]: _removed, ...stamps } = current.stamps;
       return { stamps };
     });
+  };
 
   // 영수증 전체 사진을 보고 있는 지출
   const [viewing, setViewing] = useState<string>();
@@ -416,7 +424,10 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
   // 한 번 눌러 삭제를 확인 중인 정리 전 사진
   const [dropping, setDropping] = useState<string>();
   // 영수증 오리기 화면. eventId가 있으면 이미 저장한 지출을 다시 오린다.
-  const [editing, setEditing] = useState<{ photo: Photo; eventId?: string; draft: CutDraft }>();
+  /** merged: 합쳐서 만든 사진. 저장할 때 원본들을 그 사진의 뒷면 보관으로 옮기고, 취소하면 합친 사진을 지운다. */
+  const [editing, setEditing] = useState<{ photo: Photo; eventId?: string; draft: CutDraft; merged?: { firstId: string; originals: string[] }; /** 방금 찍은 사진. 취소하면 꾸미기 사진으로 남지 않고 정리할 영수증으로 간다. */ fresh?: boolean }>();
+  /** 영수증 합치기 화면. photos는 찍은 순서(첫 장 먼저). */
+  const [merging, setMerging] = useState<{ photos: Photo[]; date?: string; event?: WalletEvent }>();
 
   /** 사진을 끼워 넣을 수 있는 자리를 화면에 보이는 순서대로 나열한다. */
   const anchorsOn = (section: string) => {
@@ -598,21 +609,71 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
     return added;
   };
 
+  // 잘못 지웠을 때 잠깐 보여 주는 되돌리기. 지운 것만 다시 넣어 그 뒤에 한 다른 변경은 그대로 둔다.
+  const [undo, setUndo] = useState<{ label: string; tripId: string; restore: (current: SavedState) => Partial<SavedState> }>();
+  useEffect(() => {
+    if (!undo) return;
+    const timer = setTimeout(() => setUndo(undefined), 7000);
+    return () => clearTimeout(timer);
+  }, [undo]);
+  const offerUndo = (label: string, restore: (current: SavedState) => Partial<SavedState>) =>
+    setUndo({ label, tripId: state.tripId, restore });
+  const runUndo = () => {
+    if (!undo) return;
+    const { tripId, restore } = undo;
+    setUndo(undefined);
+    update((current) => (current.tripId === tripId ? restore(current) : {}));
+  };
+  const putBack = <T,>(list: readonly T[], item: T, index: number) => {
+    const next = [...list];
+    next.splice(Math.min(index, next.length), 0, item);
+    return next;
+  };
+  const [confirmPhoto, setConfirmPhoto] = useState<Photo>();
+  const deletePhoto = async (photo: Photo) => {
+    setConfirmPhoto(undefined);
+    if (!(await removePhoto(photo))) return;
+    setSelectedId(undefined);
+    update((current) => {
+      const { [photo.id]: _removed, ...rest } = current.photoLayouts;
+      return { photoLayouts: rest, visitPoints: without(current.visitPoints, photo.id) };
+    });
+  };
   const newId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  const startCut = (photo: Photo, date = suggested) => {
+  /** totalPhotoId: 긴 영수증에서 합계가 있는 장(보통 마지막 장). 처음부터 그 장에서 합계를 오리게 한다. */
+  const startCut = (photo: Photo, date = suggested, totalPhotoId?: string, fresh = false) => {
     quiet();
-    setEditing({ photo, draft: { ...newDraft(date), frame: state.inboxFrames[photo.id] ?? WHOLE } });
+    setEditing({ photo, fresh, draft: { ...newDraft(date), frame: state.inboxFrames[photo.id] ?? WHOLE, ...(totalPhotoId ? { totalPhotoId, total: defaultPageTotal } : {}) } });
   };
   const without = <T,>(items: Record<string, T>, id: string) => {
     const { [id]: _removed, ...rest } = items;
     return rest;
   };
+  /** 합친 사진을 확정할 때: 원본(첫 장·이어진 장·뒷면 사진)을 합친 사진의 뒷면 보관으로 옮긴다. */
+  const adoptMerged = (current: typeof state, mergedId: string, { firstId, originals }: { firstId: string; originals: string[] }) => {
+    const related = [...originals, ...(current.receiptPhotos[firstId] ?? []).filter((id) => !originals.includes(id))];
+    return {
+      receiptPhotos: { ...without(current.receiptPhotos, firstId), [mergedId]: related },
+      receiptPages: without(current.receiptPages, firstId),
+      photoLayouts: Object.fromEntries(Object.entries(current.photoLayouts).filter(([id]) => !originals.includes(id))),
+      inbox: current.inbox.filter((id) => !originals.includes(id)),
+      inboxFrames: without(current.inboxFrames, firstId),
+      visitPoints: current.visitPoints[firstId]
+        ? { ...without(current.visitPoints, firstId), [mergedId]: current.visitPoints[firstId] }
+        : current.visitPoints,
+    };
+  };
   /** 지금 정리하지 않고 갤러리에 둔다. */
   const keepForLater = (photoId: string, frame: ReceiptFrame) => {
-    update((current) => ({
-      inbox: current.inbox.includes(photoId) ? current.inbox : [...current.inbox, photoId],
-      inboxFrames: isWhole(frame) && !frame.angle ? without(current.inboxFrames, photoId) : { ...current.inboxFrames, [photoId]: frame },
-    }));
+    const merged = editing?.merged;
+    update((raw) => {
+      const current = merged ? { ...raw, ...adoptMerged(raw, photoId, merged) } : raw;
+      return {
+        ...(merged ? adoptMerged(raw, photoId, merged) : {}),
+        inbox: current.inbox.includes(photoId) ? current.inbox : [...current.inbox, photoId],
+        inboxFrames: isWhole(frame) && !frame.angle ? without(current.inboxFrames, photoId) : { ...current.inboxFrames, [photoId]: frame },
+      };
+    });
     setEditing(undefined);
     setGallery(true);
     jump(view === 'now' ? 'now' : focus);
@@ -620,7 +681,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
   const captureReceipt = async (source: PhotoSource) => {
     setMenu(undefined);
     const [photo] = await addToPage(focus, source);
-    if (photo) startCut(photo);
+    if (photo) startCut(photo, undefined, undefined, true);
   };
   const captureFromStages = async () => {
     if (capturingFromStages) return;
@@ -630,20 +691,20 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
       const [photo] = await addToPage(`day:${date}`, 'camera');
       if (!photo) return;
       openStage('during');
-      startCut(photo, date);
+      startCut(photo, date, undefined, true);
     } finally {
       setCapturingFromStages(false);
     }
   };
   /** 길게 찍기: 첫 장을 찍은 뒤 이어서 여러 장을 찍는다. 이어 찍은 장은 첫 사진의 이어진 장으로 원본 그대로 보관한다. */
   const [shoot, setShoot] = useState<'page' | 'stages'>();
-  const [longRun, setLongRun] = useState<{ photo: Photo; date?: string; count: number; from: 'page' | 'stages' }>();
+  const [longRun, setLongRun] = useState<{ photo: Photo; date?: string; count: number; from: 'page' | 'stages'; pages: string[] }>();
   const [longBusy, setLongBusy] = useState(false);
   const startLong = async (from: 'page' | 'stages') => {
     setShoot(undefined);
     const date = from === 'stages' ? (days.includes(now) ? now : days[0]) : undefined;
     const [photo] = await addToPage(from === 'stages' ? `day:${date}` : focus, 'camera');
-    if (photo) setLongRun({ photo, date, count: 1, from });
+    if (photo) setLongRun({ photo, date, count: 1, from, pages: [] });
   };
   const longNext = async () => {
     if (!longRun || longBusy) return;
@@ -656,7 +717,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
         receiptPhotos: { ...current.receiptPhotos, [id]: [...(current.receiptPhotos[id] ?? []), ...added.map((p) => p.id)] },
         receiptPages: { ...current.receiptPages, [id]: [...(current.receiptPages[id] ?? []), ...added.map((p) => p.id)] },
       }));
-      setLongRun({ ...longRun, count: longRun.count + added.length });
+      setLongRun({ ...longRun, count: longRun.count + added.length, pages: [...longRun.pages, ...added.map((p) => p.id)] });
     } finally {
       setLongBusy(false);
     }
@@ -666,8 +727,52 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
     const run = longRun;
     setLongRun(undefined);
     if (run.from === 'stages') openStage('during');
-    startCut(run.photo, run.date);
+    const pages = run.pages.flatMap((id) => photos.find((p) => p.id === id) ?? []);
+    if (pages.length) setMerging({ photos: [run.photo, ...pages], date: run.date });
+    else startCut(run.photo, run.date, undefined, true);
   };
+  const mergeReceipt = async (dataUri: string) => {
+    const target = merging;
+    if (!target) return undefined;
+    const first = target.photos[0];
+    const merged = await addImage(dataUri, first);
+    if (!merged) return undefined;
+    quiet();
+    const event = target.event;
+    setMerging(undefined);
+    setEditing({
+      photo: merged,
+      eventId: event?.id,
+      merged: { firstId: first.id, originals: target.photos.map((p) => p.id) },
+      draft: {
+        ...newDraft(event?.date ?? target.date ?? suggested),
+        frame: WHOLE,
+        ...(event && event.kind === 'spend'
+          ? { time: event.time ?? '', amount: String(event.amount), label: event.memo ?? '', method: event.method }
+          : {}),
+      },
+    });
+    return merged;
+  };
+  /** 취소해도 찍은 사진이 메인 영수증에 꾸미기 사진으로 남지 않게 `정리할 영수증`으로 둔다. */
+  const toInbox = (id: string) => update((current) => ({
+    inbox: current.inbox.includes(id) ? current.inbox : [...current.inbox, id],
+  }));
+  const cancelMerge = () => {
+    const first = merging?.photos[0];
+    setMerging(undefined);
+    if (first && !merging?.event) toInbox(first.id);
+  };
+  const undoToast = undo?.tripId === state.tripId && (
+    <View style={styles.undoSpot} pointerEvents="box-none">
+      <View style={[styles.undoBox, { backgroundColor: theme.paper, borderColor: theme.accent }]} accessibilityLiveRegion="polite">
+        <Ink>{undo.label}</Ink>
+        <Pressable accessibilityRole="button" onPress={runUndo} style={styles.undoButton}>
+          <Ink style={{ color: theme.accent }}>되돌리기</Ink>
+        </Pressable>
+      </View>
+    </View>
+  );
   const shootSheets = (
     <>
       {shoot && (
@@ -744,6 +849,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
         frame: cut.frame ?? WHOLE,
         store: cut.local ? cut.store : intoFrame(cut.store, cut.frame ?? WHOLE),
         total: cut.totalPhotoId || cut.local ? cut.total : intoFrame(cut.total, cut.frame ?? WHOLE),
+        items: cut.local ? cut.items ?? [] : [],
         totalPhotoId: cut.totalPhotoId,
       },
     });
@@ -759,7 +865,12 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
   const archiveOf = (originalId: string, event?: WalletEvent) => ({
     photos: (state.receiptPhotos[originalId] ?? []).flatMap((id) => {
       const photo = photos.find((item) => item.id === id);
-      return photo ? [{ photo, attached: !!state.photoLayouts[id], page: (state.receiptPages[originalId] ?? []).includes(id) }] : [];
+      return photo ? [{
+        photo,
+        attached: !!state.photoLayouts[id]?.page && !cutPhotos.has(id),
+        page: (state.receiptPages[originalId] ?? []).includes(id),
+        original: cutPhotos.has(id),
+      }] : [];
     }),
     error: photoError,
     onRemove: async (photo: Photo) => {
@@ -779,15 +890,30 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
       });
       return true;
     },
-    onAdd: async () => {
-      const added = await addPhotos('photos');
+    onAdd: async (source: PhotoSource = 'photos') => {
+      const added = await addPhotos(source);
+      // 카메라로 이어 찍은 것은 긴 영수증의 이어진 장으로 기록한다.
       if (added.length) update((current) => ({
         receiptPhotos: {
           ...current.receiptPhotos,
           [originalId]: [...(current.receiptPhotos[originalId] ?? []), ...added.map((photo) => photo.id)],
         },
+        ...(source === 'camera' ? {
+          receiptPages: {
+            ...current.receiptPages,
+            [originalId]: [...(current.receiptPages[originalId] ?? []), ...added.map((photo) => photo.id)],
+          },
+        } : {}),
       }));
     },
+    onMerge: (state.receiptPages[originalId] ?? []).length ? () => {
+      const first = photos.find((item) => item.id === originalId);
+      const pages = (state.receiptPages[originalId] ?? []).flatMap((id) => photos.find((item) => item.id === id) ?? []);
+      if (!first || !pages.length) return;
+      setViewing(undefined);
+      setGallery(false);
+      setMerging({ photos: [first, ...pages], date: event?.date, event });
+    } : undefined,
     onToggleMain: event?.id ? (photo: Photo, attached: boolean) => {
       if (attached) detachReceiptPhoto(photo.id);
       else setLayout(photo.id, {
@@ -821,6 +947,8 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
       inboxFrames: without(current.inboxFrames, cut.photoId),
       visitPoints: { ...current.visitPoints, ...pointsOf(editing ? [editing.photo] : []) },
     }));
+    const merged = editing?.merged;
+    if (merged) update((current) => adoptMerged(current, cut.photoId, merged));
     setEditing(undefined);
     jump(target);
     celebrate();
@@ -883,8 +1011,61 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
     else jump(sectionFor(plan.date, events, [...planDates, plan.date]));
     celebrate();
   };
+  /** 일정이나 기록의 시각·이름·금액을 고친다. 시각이 빈 글자면 지운다. */
+  const saveRow = (target: { plan: Plan } | { event: WalletEvent }, edit: RowEdit) =>
+    update((current) => {
+      if ('plan' in target) {
+        return {
+          plans: current.plans.map((p) => (
+            p.id === target.plan.id ? { ...p, time: edit.time, ...(edit.name ? { title: edit.name } : {}) } : p
+          )),
+        };
+      }
+      return {
+        events: current.events.map((e) => {
+          if (e !== target.event && (target.event.id === undefined || e.id !== target.event.id)) return e;
+          const { time: _time, ...rest } = e as WalletEvent & { time?: string };
+          let next = (edit.time ? { ...rest, time: edit.time } : rest) as WalletEvent;
+          if (edit.amount !== undefined) next = { ...next, amount: edit.amount };
+          if (next.kind === 'exchange' && e.kind === 'exchange' && (edit.rate !== undefined || (edit.amount !== undefined && edit.amount !== e.amount))) {
+            // 환율을 고치면 그 환율로, 금액만 고치면 지금 적용된 환율 그대로 낸 원화를 다시 계산한다.
+            const applied = edit.rate ?? e.rate ?? (e.krw * rateUnit(e.currency)) / e.amount;
+            const { rate: _rate, ...others } = next;
+            next = { ...others, krw: wonOf(next.amount, applied, next.currency), ...(edit.rate !== undefined ? { rate: edit.rate } : e.rate !== undefined ? { rate: e.rate } : {}) };
+          }
+          if (edit.name !== undefined && next.kind === 'spend') {
+            const { memo: _memo, ...others } = next;
+            next = (edit.name ? { ...others, memo: edit.name } : others) as WalletEvent;
+          }
+          return next;
+        }),
+      };
+    });
 
-  const removeEvent = (event: WalletEvent) =>
+  /** 가챠 기록을 가챠 입력 형식 그대로 고친다. 사진 붙임과 위치는 id가 같아 그대로 따라온다. */
+  const saveGacha = (target: WalletEvent, next: WalletEvent, time: string) =>
+    update((current) => ({
+      events: current.events.map((e) => {
+        if (e !== target && (target.id === undefined || e.id !== target.id)) return e;
+        return { ...next, ...(e.id ? { id: e.id } : {}), ...(time ? { time } : {}) } as WalletEvent;
+      }),
+    }));
+
+  const removeEvent = (event: WalletEvent) => {
+    const index = state.events.indexOf(event);
+    const cutBefore = state.cuts[event.id ?? ''];
+    const pointKey = event.id ? eventPointKey(event.id) : '';
+    const pointBefore = pointKey ? state.visitPoints[pointKey] : undefined;
+    const inboxBefore = cutBefore ? state.inbox.includes(cutBefore.photoId) : false;
+    offerUndo('기록을 지웠어요', (current) => ({
+      events: current.events.includes(event) ? current.events : putBack(current.events, event, index < 0 ? current.events.length : index),
+      ...(cutBefore && event.id ? { cuts: { ...current.cuts, [event.id]: cutBefore } } : {}),
+      ...(pointBefore ? { visitPoints: { ...current.visitPoints, [pointKey]: pointBefore } } : {}),
+      ...(cutBefore && !inboxBefore ? {
+        inbox: current.inbox.filter((id) => id !== cutBefore.photoId),
+        inboxFrames: without(current.inboxFrames, cutBefore.photoId),
+      } : {}),
+    }));
     update((current) => {
       const { [event.id ?? '']: cut, ...cuts } = current.cuts;
       const remaining = {
@@ -892,13 +1073,35 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
         cuts,
         ...(event.id ? { visitPoints: without(current.visitPoints, eventPointKey(event.id)) } : {}),
       };
-      if (!cut || !current.receiptPhotos[cut.photoId]?.length) return remaining;
+      // 뒷면 사진이 없어도 원본은 꾸미기 사진으로 새어 나오지 않게 정리할 영수증으로 돌려보낸다.
+      if (!cut) return remaining;
       return {
         ...remaining,
         inbox: [...new Set([...current.inbox, cut.photoId])],
         inboxFrames: { ...current.inboxFrames, [cut.photoId]: cut.frame ?? WHOLE },
       };
     });
+  };
+
+  const removePlan = (plan: Plan) => {
+    const index = state.plans.findIndex((p) => p.id === plan.id);
+    offerUndo('일정을 지웠어요', (current) => ({
+      plans: current.plans.some((p) => p.id === plan.id) ? current.plans : putBack(current.plans, plan, index < 0 ? current.plans.length : index),
+    }));
+    update((current) => ({ plans: current.plans.filter((p) => p.id !== plan.id) }));
+  };
+  const removePacking = (id: string) => {
+    const index = state.packing.findIndex((item) => item.id === id);
+    const item = state.packing[index];
+    if (item) offerUndo('준비물을 지웠어요', (current) => ({ packing: putBack(current.packing, item, index) }));
+    update((current) => ({ packing: current.packing.filter((p) => p.id !== id) }));
+  };
+  const removeMember = (id: string) => {
+    const index = state.members.findIndex((m) => m.id === id);
+    const member = state.members[index];
+    if (member) offerUndo('친구를 지웠어요', (current) => ({ members: putBack(current.members, member, index) }));
+    update((current) => ({ members: current.members.filter((m) => m.id !== id) }));
+  };
 
   const aboutOf = (e: WalletEvent) => {
     // 환전과 환율을 적은 가져간 돈은 적어 둔 환율을 보인다.
@@ -919,10 +1122,10 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
       // 줄의 금액은 내 몫이라 전체 금액을 여기에 적는다.
       return note && `${note} · 전체 ${formatMoney(e.amount, e.currency)}`;
     },
-    extras: (e, showCut) => {
+    receiptCut: (e) => {
       const cut = e.id ? state.cuts[e.id] : undefined;
       const original = photos.find((p) => p.id === cut?.photoId);
-      const card = showCut && cut && original && (
+      return cut && original && (
         <CutCard
           key={`cut-${e.id}`}
           photo={original}
@@ -937,14 +1140,16 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
           onOpen={() => setViewing(e.id)}
         />
       );
-      // 사진 위치를 잴 수 있게 감싸지 않고 구역에 바로 놓는다.
-      return [card, ...photosAt(`event:${e.id}`)];
     },
+    // 사진 위치를 잴 수 있게 감싸지 않고 구역에 바로 놓는다.
+    eventPhotos: (e) => photosAt(`event:${e.id}`),
     onRemoveEvent: removeEvent,
     onBill: (e, won) => update((current) => ({ events: setBilled(current.events, e.id ?? '', won) })),
     onToggleDone: (plan) =>
       update((current) => ({ plans: current.plans.map((p) => (p.id === plan.id ? { ...p, done: !p.done } : p)) })),
-    onRemovePlan: (plan) => update((current) => ({ plans: current.plans.filter((p) => p.id !== plan.id) })),
+    onRemovePlan: removePlan,
+    onEditPlan: (plan) => setMenu({ type: 'editRow', plan }),
+    onEditEvent: (event) => setMenu({ type: 'editRow', event }),
   });
 
   const receipts = receiptsOf(events, state.cuts, photos.map((p) => p.id));
@@ -1075,6 +1280,15 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
     );
   }
 
+  if (merging && !editing) {
+    return (
+      <ThemeContext.Provider value={theme}>
+        <ReceiptMerge pages={merging.photos} onMerge={mergeReceipt} onCancel={cancelMerge} saveError={photoError} />
+        <StatusBar style="dark" />
+      </ThemeContext.Provider>
+    );
+  }
+
   if (atStages && !preview) {
     return (
       <ThemeContext.Provider value={theme}>
@@ -1092,12 +1306,16 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
             plans={state.plans}
             members={state.members}
             myName={state.myName}
+            packing={state.packing}
+            onAddPacking={(text) => update((current) => current.packing.length >= MAX_PACKING ? {} : { packing: [...current.packing, { id: newId(), text, done: false }] })}
+            onTogglePacking={(id) => update((current) => ({ packing: current.packing.map((item) => (item.id === id ? { ...item, done: !item.done } : item)) }))}
+            onRemovePacking={removePacking}
             onBack={backFromStage}
             onSaveRegion={(region) => update((current) => ({ trip: { ...current.trip, region: region || undefined } }))}
             onAddEvent={(event) => update(() => ({ events: [...events, { ...event, id: newId() }] }))}
             onAddPlan={(plan) => update((current) => ({ plans: [...current.plans, { ...plan, id: newId() }] }))}
-            onRemovePlan={(plan) => update((current) => ({ plans: current.plans.filter((p) => p.id !== plan.id) }))}
-            onRemoveEvent={(event) => update((current) => ({ events: current.events.filter((item) => item !== event) }))}
+            onRemovePlan={removePlan}
+            onRemoveEvent={removeEvent}
             onSaveDates={saveDates}
           />
         ) : stageScreen === 'total' ? (
@@ -1117,6 +1335,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
         <StatusBar style="dark" />
         </EdgeBack>
         {shootSheets}
+        {undoToast}
       </ThemeContext.Provider>
     );
   }
@@ -1131,7 +1350,24 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
           initial={editing.draft}
           onSave={saveCut}
           onKeep={editing.eventId ? undefined : (frame) => keepForLater(editing.photo.id, frame)}
+          onBack={editing.merged || (state.receiptPages[editing.photo.id] ?? []).length ? () => {
+            // 합치기 화면으로 돌아간다. 합쳐서 만든 사진은 버리고 원본으로 다시 맞춘다.
+            const ids = editing.merged?.originals
+              ?? [editing.photo.id, ...(state.receiptPages[editing.photo.id] ?? [])];
+            const list = ids.flatMap((id) => photos.find((p) => p.id === id) ?? []);
+            if (editing.merged) void removePhoto(editing.photo);
+            const event = editing.eventId ? events.find((e) => e.id === editing.eventId) : undefined;
+            setEditing(undefined);
+            if (list.length > 1) setMerging({ photos: list, date: editing.draft.date, event });
+          } : undefined}
           onCancel={() => {
+            // 합쳐서 만든 사진은 확정 전이라 버리고, 원본은 그대로 둔다.
+            if (editing.merged) {
+              void removePhoto(editing.photo);
+              if (!editing.eventId) toInbox(editing.merged.firstId);
+            } else if (!editing.eventId && (editing.fresh || (state.receiptPages[editing.photo.id] ?? []).length)) {
+              toInbox(editing.photo.id);
+            }
             setEditing(undefined);
             jump(view === 'now' ? 'now' : focus);
           }}
@@ -1150,15 +1386,19 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
           onRename={(myName) => update(() => ({ myName }))}
           events={events}
           onAdd={(name) => update((current) => ({ members: [...current.members, { id: `friend-${newId()}`, name }] }))}
-          onRemove={(id) => update((current) => ({ members: current.members.filter((m) => m.id !== id) }))}
+          onRemove={removeMember}
           onSplit={(eventId, split) =>
-            update((current) => ({ events: current.events.map((e) => (e.id === eventId && e.kind === 'spend' ? { ...e, split } : e)) }))
+            update((current) => ({ events: current.events.map((e) => (e.id === eventId && e.kind === 'spend' ? { ...e, split, settled: undefined } : e)) }))
+          }
+          onSettle={(eventId, settled) =>
+            update((current) => ({ events: current.events.map((e) => (e.id === eventId && e.kind === 'spend' && e.split ? { ...e, settled: settled || undefined } : e)) }))
           }
           onClose={() => {
             setFriends(false);
             jump(view === 'now' ? 'now' : focus);
           }}
         />
+      {undoToast}
       </ThemeContext.Provider>
     );
   }
@@ -1307,7 +1547,12 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
       <MyEmoticons.Provider value={state.myEmoticons}>
       <EdgeBack enabled={view === 'roll' && !menu && !preview && !viewing && !gallery && !decorating && !socialSource}
         onBack={backFromReceipt}>
-      <View style={[styles.screen, { backgroundColor: theme.screen }]} aria-hidden={!!socialSource} pointerEvents={socialSource ? 'none' : 'auto'}>
+      <View
+        style={[styles.screen, { backgroundColor: theme.screen }]}
+        aria-hidden={!!socialSource}
+        pointerEvents={socialSource ? 'none' : 'auto'}
+        {...(Platform.OS === 'web' ? { onPointerDown: closeOpenRow } : { onTouchStart: closeOpenRow })}
+      >
         {!preview && (
           <TopBar
             days={days}
@@ -1318,7 +1563,6 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
             onEdit={() => { quiet(); setMenu({ type: 'edit' }); }}
             onShare={() => { quiet(); setMenu({ type: 'share' }); }}
             onSettle={() => jump('now')}
-            onAddDay={days.length < MAX_DAYS ? addTripDay : undefined}
             onHome={backFromReceipt}
           />
         )}
@@ -1394,7 +1638,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
                     <Rule />
                     {/* 총 경비까지 담긴 영수증은 여행 영수증의 인사로 끝낸다. */}
                     <Ink style={receipt.center}>
-                      {ROLLCUT_FACE} {shownIds.includes('total') ? 'THANK YOU' : 'SEE YOU TOMORROW'}
+                      {ROLLCUT_FACE} {shownIds.includes('total') || shownIds.includes(`day:${days[days.length - 1]}`) ? 'THANK YOU' : 'SEE YOU TOMORROW'}
                     </Ink>
                     <Barcode />
                   </View>
@@ -1492,12 +1736,8 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
                 setSelectedId(undefined);
                 return;
               }
-              if (!(await removePhoto(selected))) return;
-              setSelectedId(undefined);
-              update((current) => {
-                const { [selected.id]: _removed, ...rest } = current.photoLayouts;
-                return { photoLayouts: rest, visitPoints: without(current.visitPoints, selected.id) };
-              });
+              // 파일이 사라져 되돌릴 수 없으므로 한 번 더 묻는다.
+              setConfirmPhoto(selected);
             }}
             onDone={() => setSelectedId(undefined)}
             removeLabel={archivedPhotoIds.has(selected.id) ? '메인 영수증에서 빼기' : undefined}
@@ -1505,10 +1745,13 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
           />
         )}
         {!preview && editingDecor && !selected && !selectedTape && !selectedStamp && (
-          <View style={[panel, styles.padded]}>
+          <View style={[panel, styles.padded, { alignSelf: 'center' }]}>
             <Ink style={receipt.center}>편집할 사진, 테이프, 이모티콘을 눌러 주세요.</Ink>
             <Chip label="꾸미기 끝내기" selected onPress={quiet} tall />
           </View>
+        )}
+        {!preview && undoToast && (
+          <View style={styles.toastSpot} pointerEvents="box-none">{undoToast}</View>
         )}
         {!preview && !editingDecor && !selected && !selectedTape && !selectedStamp && marker === null && (
           <BottomBar
@@ -1551,9 +1794,6 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
                 selected={false}
                 onPress={() => setMenu({ type: 'dayName', date: focusDate })}
               />
-            )}
-            {days.length < MAX_DAYS && (
-              <Chip label="+ 일차 추가" selected={false} onPress={addTripDay} />
             )}
             {removable && (
               <Chip
@@ -1647,7 +1887,39 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
             />
           </Sheet>
         )}
+        {menu?.type === 'editRow' && (() => {
+          const { plan, event } = menu;
+          // 사전 비용은 금액을 고치지 않는다. 환전은 금액과 환율을 고치고, 이름은 없다.
+          const spend = event?.kind === 'spend' ? event : undefined;
+          const exchange = event?.kind === 'exchange' ? event : undefined;
+          const editable = !!event && (event.kind === 'openingCash' || exchange || (spend && !spend.gacha));
+          if (spend?.gacha) {
+            return (
+              <Sheet title="가챠 수정" onClose={() => setMenu(undefined)}>
+                <GachaForm country={country} date={spend.date} onSave={addGacha} editing={spend}
+                  onEdit={(next, time) => { saveGacha(spend, next, time); setMenu(undefined); }} />
+              </Sheet>
+            );
+          }
+          return (
+            <Sheet title={plan ? '일정 수정' : '기록 수정'} onClose={() => setMenu(undefined)}>
+              <EditRowForm
+                time={plan?.time ?? event?.time ?? ''}
+                name={plan ? { value: plan.title, label: '일정 내용', required: true } : spend ? { value: spend.memo ?? '', label: '상호·이름', required: false } : undefined}
+                amount={event && editable ? { value: event.amount, currency: event.currency } : undefined}
+                rate={exchange ? { value: String(Number(((exchange.rate ?? (exchange.krw * rateUnit(exchange.currency)) / exchange.amount)).toFixed(2))), currency: exchange.currency } : undefined}
+                onSave={(edit) => { saveRow(plan ? { plan } : { event: event! }, edit); setMenu(undefined); }}
+              />
+            </Sheet>
+          );
+        })()}
         {shootSheets}
+        {confirmPhoto && (
+          <Sheet title="사진을 지울까요?" onClose={() => setConfirmPhoto(undefined)}>
+            <Ink muted style={receipt.center}>사진 파일이 지워져서 되돌릴 수 없어요.</Ink>
+            <Chip label="지우기" selected onPress={() => { void deletePhoto(confirmPhoto); }} />
+          </Sheet>
+        )}
         {menu?.type === 'add' && (
           <Sheet title={`기록 · ${suggested}`} onClose={() => setMenu(undefined)}>
             <Chip label="영수증 찍기" selected onPress={() => { setMenu(undefined); setShoot('page'); }} />
@@ -1829,7 +2101,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
             photo={viewedPending}
             frame={state.inboxFrames[viewedPending.id]}
             title="정리할 영수증"
-            archive={state.receiptPhotos[viewedPending.id]?.length ? archiveOf(viewedPending.id) : undefined}
+            archive={archiveOf(viewedPending.id)}
             actions={[
               {
                 label: '영수증 편집',
@@ -1878,6 +2150,9 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
 const styles = StyleSheet.create({
   // 높이를 차지하지 않고 아래 도구막대 바로 위에 띄운다.
   toastSpot: { height: 0, zIndex: 200 },
+  undoSpot: { position: 'absolute', left: 0, right: 0, bottom: 20, alignItems: 'center', zIndex: 300 },
+  undoBox: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, paddingLeft: 16, paddingRight: 4 },
+  undoButton: { minHeight: 44, paddingHorizontal: 12, justifyContent: 'center' },
   toast: { position: 'absolute', bottom: 10, alignSelf: 'center', borderWidth: 1, paddingVertical: 8, paddingHorizontal: 16 },
   tripTitle: { ...boldFace, fontSize: 17 },
   // 접고 펴는 줄이라 글자는 작아도 누르는 높이는 남긴다.

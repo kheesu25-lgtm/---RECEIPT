@@ -11,7 +11,9 @@ async function renderImage(view: RefObject<ComponentRef<typeof View> | null>) {
   if (!element) throw new Error('저장할 영수증이 없습니다');
   // SNS에 올려도 글자가 뭉개지지 않게 폭이 1200px은 되도록 그린다.
   // 긴 여행 영수증은 브라우저가 그릴 수 있는 캔버스 높이를 넘지 않게 줄인다.
-  const scale = Math.min(Math.max(window.devicePixelRatio, 1200 / element.offsetWidth), 16000 / element.offsetHeight);
+  // 사파리 등은 캔버스 넓이도 제한하므로(약 1600만 화소) 넓이까지 함께 넘지 않게 한다.
+  const fit = Math.min(16000 / element.offsetHeight, Math.sqrt(16_000_000 / (element.offsetWidth * element.offsetHeight)));
+  const scale = Math.min(Math.max(window.devicePixelRatio, 1200 / element.offsetWidth), fit);
   return html2canvas(element, { useCORS: true, backgroundColor: null, scale });
 }
 

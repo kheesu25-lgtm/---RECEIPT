@@ -1,7 +1,7 @@
 // 웹: 사진 원본은 용량이 커서 IndexedDB에 저장하고, 캔버스로 변환한다.
 import { toGrayscale, toHalftone } from '../domain/imageFilter.ts';
 import type { VisitPoint } from '../domain/visits.ts';
-import { MAX_WIDTH, newPhotoId, type BackgroundPhoto, type Photo, type PhotoSource, type PhotoStore } from './photoTypes.ts';
+import { MAX_WIDTH, newPhotoId, takenAtOf, type BackgroundPhoto, type Photo, type PhotoSource, type PhotoStore } from './photoTypes.ts';
 
 const DB = 'travel-receipt';
 const STORE = 'photos';
@@ -85,6 +85,17 @@ export async function pickBackground(): Promise<BackgroundPhoto | undefined> {
   }
 }
 
+/** 웹에는 사진 앱이 없어 PNG 파일로 내려받는다. */
+export async function saveDataToGallery(dataUri: string): Promise<boolean> {
+  const link = document.createElement('a');
+  link.href = dataUri;
+  link.download = `receipt-merged-${Date.now()}.png`;
+  link.hidden = true;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  return true;
+}
 export const photoStore: PhotoStore = {
   async load() {
     return (await run<Stored[]>('readonly', (store) => store.getAll())).map(toPhoto);
@@ -101,6 +112,13 @@ export const photoStore: PhotoStore = {
       added.push({ ...toPhoto(stored), ...(point ? { point } : {}) });
     }
     return added;
+  },
+
+  async addImage(dataUri, like) {
+    const blob = await (await fetch(dataUri)).blob();
+    const stored = { id: newPhotoId(0, takenAtOf(like.id)), blob };
+    await run('readwrite', (store) => store.put(stored));
+    return toPhoto(stored);
   },
 
   async remove(photo) {

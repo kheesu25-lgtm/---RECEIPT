@@ -28,6 +28,8 @@ export type WalletEvent =
   | (WalletEntry & { kind: 'openingCash'; rate?: number })
   | (WalletEntry & {
       kind: 'spend'; method: 'cash' | 'card'; prepaid?: boolean; memo?: string; category?: PrepaidCategory; split?: Split;
+      /** 나눈 돈을 주고받아 정산을 마쳤는지. 마치면 현금에 반영한다. */
+      settled?: boolean;
       gacha?: Gacha;
       /** 카드사가 청구한 원화. 나눠 냈어도 전체 금액이다. */
       billed?: number;
