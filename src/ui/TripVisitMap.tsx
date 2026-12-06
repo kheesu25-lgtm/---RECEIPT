@@ -11,13 +11,17 @@ const MAP_HEIGHT = 340;
 
 export type MapStop = VisitPoint & { number: number; label: string };
 
-export default function TripVisitMap({ stops, accent, onAccent, dom: _dom }: {
+export default function TripVisitMap({ stops, accent, onAccent, onOpen, dom: _dom }: {
   stops: readonly MapStop[];
   accent: string;
   onAccent: string;
+  /** 핀의 장소를 구글 지도에서 연다. 휴대폰에서는 앱이 실행하는 동작으로 전달된다. */
+  onOpen: (latitude: number, longitude: number) => Promise<void>;
   dom?: import('expo/dom').DOMProps;
 }) {
   const container = useRef<HTMLDivElement>(null);
+  const open = useRef(onOpen);
+  open.current = onOpen;
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
 
   useEffect(() => {
@@ -85,8 +89,20 @@ export default function TripVisitMap({ stops, accent, onAccent, dom: _dom }: {
           minWidth: '25px', height: '25px', borderRadius: '20px', border: '2px solid white',
           backgroundColor: accent, color: onAccent, font: 'bold 12px monospace', padding: '0 4px',
         });
+        const popup = document.createElement('div');
+        const title = document.createElement('div');
+        title.textContent = details;
+        const openButton = document.createElement('button');
+        openButton.type = 'button';
+        openButton.textContent = '구글 지도에서 열기';
+        Object.assign(popup.style, { display: 'grid', gap: '6px', fontSize: '13px', maxWidth: '200px' });
+        Object.assign(openButton.style, {
+          minHeight: '32px', border: `1px solid ${accent}`, background: 'white', color: '#111', font: 'inherit', padding: '4px 8px',
+        });
+        openButton.addEventListener('click', () => { void open.current(first.latitude, first.longitude); });
+        popup.append(title, openButton);
         new Marker({ element: pin }).setLngLat([first.longitude, first.latitude])
-          .setPopup(new Popup({ offset: 16 }).setText(details)).addTo(map);
+          .setPopup(new Popup({ offset: 16 }).setDOMContent(popup)).addTo(map);
       }
     });
     return () => { clearTimeout(timer); map.remove(); };

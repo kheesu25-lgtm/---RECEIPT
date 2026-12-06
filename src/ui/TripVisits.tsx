@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import type { visitsOf } from '../domain/visits.ts';
@@ -12,6 +12,15 @@ export function TripVisits({ visits, onBack }: { visits: ReturnType<typeof visit
   const theme = useTheme();
   const [error, setError] = useState('');
   const [showMap, setShowMap] = useState(false);
+  /** 한 곳을 구글 지도에서 연다. 목록의 `지도` 링크와 지도 핀의 단추가 함께 쓴다. */
+  const openInMaps = useCallback(async (latitude: number, longitude: number) => {
+    setError('');
+    try {
+      await Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${latitude},${longitude}`)}`);
+    } catch {
+      setError('지도 앱을 열지 못했어요.');
+    }
+  }, []);
   const stops = useMemo(() => visits.flatMap(({ label, point }, index) =>
     point ? [{ ...point, label, number: index + 1 }] : []), [visits]);
   return (
@@ -28,7 +37,7 @@ export function TripVisits({ visits, onBack }: { visits: ReturnType<typeof visit
             <Ink muted style={receipt.center}>지도를 볼 때만 인터넷 연결이 필요해요.</Ink>
             {showMap && (
               <>
-                <TripVisitMap stops={stops} accent={theme.accent} onAccent={theme.onAccent}
+                <TripVisitMap stops={stops} accent={theme.accent} onAccent={theme.onAccent} onOpen={openInMaps}
                   dom={{ style: styles.embeddedMap, scrollEnabled: false }} />
                 <Ink muted style={receipt.center}>{stops.length === 0
                   ? '위치가 저장된 영수증이 생기면 지도에 표시돼요.'
@@ -53,12 +62,7 @@ export function TripVisits({ visits, onBack }: { visits: ReturnType<typeof visit
                 </View>
                 {point && (
                   <Pressable accessibilityRole="link" accessibilityLabel={`${visit.label} 지도에서 열기`} style={styles.map}
-                    onPress={() => {
-                      setError('');
-                      const coordinates = `${point.latitude},${point.longitude}`;
-                      void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(coordinates)}`)
-                        .catch(() => setError('지도 앱을 열지 못했어요.'));
-                    }}>
+                    onPress={() => { void openInMaps(point.latitude, point.longitude); }}>
                     <Ink style={{ color: theme.accent }}>지도</Ink>
                   </Pressable>
                 )}
