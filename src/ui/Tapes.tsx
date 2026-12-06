@@ -68,6 +68,7 @@ export function MarkerLayer(props: LayerProps) {
   latest.current = props;
   const [responder] = useState(() => {
     let start = { x: 0, y: 0 };
+    let stroke: Tape | null = null;
     const line = (dx: number) => {
       const { page, color, paperWidth } = latest.current;
       return newHighlight(page, color, start.x / paperWidth, (start.x + dx) / paperWidth, start.y / paperWidth);
@@ -78,19 +79,25 @@ export function MarkerLayer(props: LayerProps) {
       if (tape) latest.current.onDraw(tape);
     };
     return PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
+      onStartShouldSetPanResponderCapture: () => true,
+      onMoveShouldSetPanResponderCapture: () => true,
       onPanResponderTerminationRequest: () => false,
+      onShouldBlockNativeResponder: () => true,
       onPanResponderGrant: (e) => {
         start = { x: e.nativeEvent.locationX, y: e.nativeEvent.locationY };
+        stroke = null;
         latest.current.onDrawing(true);
       },
-      onPanResponderMove: (_, g) => setDraft(line(g.dx)),
-      onPanResponderRelease: (_, g) => finish(line(g.dx)),
+      onPanResponderMove: (_, g) => {
+        stroke = line(g.dx);
+        setDraft(stroke);
+      },
+      onPanResponderRelease: (_, g) => finish(g.dx ? line(g.dx) : stroke),
       onPanResponderTerminate: () => finish(null),
     });
   });
-  // 웹에서는 세로로 밀면 스크롤하고 가로로 밀면 칠한다.
-  const web = Platform.OS === 'web' ? ({ touchAction: 'pan-y', userSelect: 'none', cursor: 'crosshair' } as unknown as ViewStyle) : null;
+  // 종이 위에서 시작한 손동작은 브라우저 스크롤에 넘기지 않는다.
+  const web = Platform.OS === 'web' ? ({ touchAction: 'none', userSelect: 'none', cursor: 'crosshair' } as unknown as ViewStyle) : null;
 
   return (
     <View {...responder.panHandlers} accessibilityLabel="형광펜 칠하는 자리" style={[StyleSheet.absoluteFill, styles.layer, web]}>

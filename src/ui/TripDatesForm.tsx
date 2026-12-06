@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
-import { MAX_DAYS, tripPeriod, type Trip } from '../domain/trip.ts';
+import { formatDateInput, MAX_DAYS, tripPeriod, type Trip } from '../domain/trip.ts';
 import { Chip, mono } from './Chip.tsx';
 import { Ink } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
@@ -23,7 +23,8 @@ export function TripDatesForm({ start, count, onSave }: {
   return (
     <View style={styles.form}>
       <Ink>출발일</Ink>
-      <TextInput accessibilityLabel="출발일" value={date} onChangeText={setDate} style={input} placeholder="YYYY-MM-DD" />
+      <TextInput accessibilityLabel="출발일" value={date} onChangeText={(text) => setDate(formatDateInput(text))}
+        style={input} placeholder="예: 20261206" inputMode="numeric" />
       <Ink>여행 일수</Ink>
       <TextInput accessibilityLabel="여행 일수" value={days} onChangeText={setDays} keyboardType="number-pad" style={input} />
       <View style={styles.presets}>

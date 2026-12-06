@@ -127,7 +127,7 @@ export function Placed(props: PlacedProps) {
   const { name, children, level = 1, layout, selected, paper, onSelect, onChange, onMeasure, readOnly } = props;
   const theme = useTheme();
   const floating = layout.placement === 'float';
-  const draggable = floating && selected && paper.width > 0;
+  const draggable = !readOnly && floating && selected && paper.width > 0;
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const latest = useRef({ draggable, layout, paper, onChange });
   latest.current = { draggable, layout, paper, onChange };
@@ -170,15 +170,17 @@ export function Placed(props: PlacedProps) {
 
   return (
     <View
-      {...responder.panHandlers}
+      pointerEvents={readOnly ? 'none' : 'auto'}
+      {...(!readOnly ? responder.panHandlers : undefined)}
       onLayout={(e) => onMeasure(e.nativeEvent.layout.y, e.nativeEvent.layout.height)}
       // 폭이 100%를 넘으면 가운데 정렬로 양옆이 똑같이 삐져나간다.
       style={[place, noScroll, { transform: [{ rotate: `${layout.rotation}deg` }] }]}
     >
       <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={name}
-        accessibilityState={{ selected }}
+        accessible={!readOnly}
+        accessibilityRole={readOnly ? undefined : 'button'}
+        accessibilityLabel={readOnly ? undefined : name}
+        accessibilityState={readOnly ? undefined : { selected }}
         disabled={readOnly}
         onPress={onSelect}
         style={[styles.frame, { borderColor: selected ? theme.accent : 'transparent' }]}
@@ -255,18 +257,20 @@ export function PlaceControls({ layout, currentY, onChange, onStep, sizeStep, ch
 
 type ToolbarProps = PlaceProps & {
   onRemove: () => void;
+  removeLabel?: string;
   onDone: () => void;
   /** 이 사진을 영수증으로 오린다. */
-  onCut: () => void;};
+  onCut?: () => void;
+};
 
 /** 선택한 사진을 편집하는 화면 아래 도구 모음 */
-export function PhotoToolbar({ onRemove, onDone, onCut, ...place }: ToolbarProps) {
+export function PhotoToolbar({ onRemove, onDone, onCut, removeLabel = '사진 삭제', ...place }: ToolbarProps) {
   const theme = useTheme();
   return (
     <View style={[styles.toolbar, { backgroundColor: theme.paper, borderColor: theme.accent }]}>
       <PlaceControls {...place} sizeStep={0.1}>
-        <Chip label="영수증으로 오리기" selected={false} onPress={onCut} />
-        <Chip label="사진 삭제" selected={false} onPress={onRemove} />
+        {onCut && <Chip label="영수증으로 오리기" selected={false} onPress={onCut} />}
+        <Chip label={removeLabel} selected={false} onPress={onRemove} />
         <Chip label="완료" selected onPress={onDone} />
       </PlaceControls>
       {place.layout.placement === 'float' && <Text style={[styles.text, { color: theme.muted }]}>사진을 끌어서 옮기세요</Text>}

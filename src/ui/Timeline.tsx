@@ -17,6 +17,7 @@ const titleOf = (event: WalletEvent) => describe(event).slice(event.date.length 
 
 export type TimelineActions = {
   readOnly: boolean;
+  locked?: boolean;
   /** '약 ○원' */
   about: (event: WalletEvent) => string | null;
   /** 나눠 낸 지출이면 누가 내고 누구와 나눴는지 */
@@ -31,7 +32,7 @@ export type TimelineActions = {
 };
 
 /** 시각 · 이름 · 금액 한 줄 */
-function Line({ time, name, tag, value, onPress, label, onRemove, removeLabel, readOnly }: {
+function Line({ time, name, tag, value, onPress, label, onRemove, removeLabel, readOnly, locked }: {
   /** 없으면 시각 칸을 두지 않는다. */
   time?: string;
   name: string;
@@ -42,6 +43,7 @@ function Line({ time, name, tag, value, onPress, label, onRemove, removeLabel, r
   onRemove?: () => void;
   removeLabel?: string;
   readOnly: boolean;
+  locked?: boolean;
 }) {
   return (
     <View style={styles.line}>
@@ -49,7 +51,7 @@ function Line({ time, name, tag, value, onPress, label, onRemove, removeLabel, r
       <Pressable
         accessibilityRole={onPress ? 'button' : undefined}
         accessibilityLabel={label}
-        disabled={readOnly || !onPress}
+        disabled={readOnly || locked || !onPress}
         onPress={onPress}
         style={styles.name}
       >
@@ -63,7 +65,7 @@ function Line({ time, name, tag, value, onPress, label, onRemove, removeLabel, r
         accessibilityRole={onRemove ? 'button' : undefined}
         accessibilityLabel={removeLabel}
         hitSlop={8}
-        disabled={readOnly || !onRemove}
+        disabled={readOnly || locked || !onRemove}
         onPress={onRemove}
         style={[styles.remove, (readOnly || !onRemove) && styles.invisible]}
       >
@@ -99,9 +101,10 @@ export function EventRow({ event, actions, dated, timed }: {
         onRemove={() => actions.onRemoveEvent(event)}
         removeLabel={`${describe(event)} 삭제`}
         readOnly={actions.readOnly}
+        locked={actions.locked}
       />
       {canBill(event) && !actions.readOnly
-        ? <BillRow event={event} about={actions.about(event)} onBill={(won) => actions.onBill(event, won)} />
+        ? <BillRow event={event} about={actions.about(event)} locked={actions.locked} onBill={(won) => actions.onBill(event, won)} />
         : <About text={actions.about(event)} />}
       <Shared text={actions.splitNote(event)} />
       {actions.extras(event, true)}
@@ -129,9 +132,10 @@ export function PlanRow({ plan, actions, date, timed }: {
         onPress={() => setOpen((on) => !on)}
         label={`일정 ${plan.title}`}
         readOnly={actions.readOnly}
+        locked={actions.locked}
       />
       {open && !actions.readOnly && (
-        <View style={[styles.panel, { borderColor: theme.muted }]}>
+        <View pointerEvents={actions.locked ? 'none' : 'auto'} aria-hidden={actions.locked} style={[styles.panel, { borderColor: theme.muted }]}>
           <View style={styles.chips}>
             <Chip label={plan.done ? '예정으로 바꾸기' : '완료로 표시'} selected={false} onPress={() => actions.onToggleDone(plan)} />
             <Chip label="일정 삭제" selected={false} onPress={() => actions.onRemovePlan(plan)} />

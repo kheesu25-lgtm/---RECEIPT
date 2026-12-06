@@ -2,9 +2,11 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
+import * as Location from 'expo-location';
 
 import { filterPng } from '../domain/pngFilter.ts';
 import { exifTime } from '../domain/photoTime.ts';
+import { visitPointFromExif, type VisitPoint } from '../domain/visits.ts';
 import { CAMERA_DENIED, MAX_WIDTH, newPhotoId, type BackgroundPhoto, type Photo, type PhotoStore } from './photoTypes.ts';
 
 /** 합성용 배경은 현재 편집 화면에서만 사용한다. */
@@ -29,6 +31,23 @@ const toPhoto = (file: File): Photo => ({ id: file.name, uri: file.uri });
 const cached = (id: string, suffix: string) => new File(Paths.cache, `${id}.${suffix}.png`);
 const suffixes = ['mono', 'halftone-6', 'halftone-9', 'halftone-13'];
 
+/** 촬영 직후 한 번만 위치를 읽고 위치가 늦어도 사진은 저장한다. */
+async function capturePoint(): Promise<VisitPoint | undefined> {
+  let timer: number | undefined;
+  try {
+    if (!(await Location.requestForegroundPermissionsAsync()).granted) return;
+    const fix = await Promise.race([
+      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
+      new Promise<undefined>((resolve) => { timer = setTimeout(resolve, 3500); }),
+    ]);
+    if (fix) return { latitude: fix.coords.latitude, longitude: fix.coords.longitude };
+  } catch {
+    return undefined;
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
 export const photoStore: PhotoStore = {
   async load() {
     return photoFolder()
@@ -47,14 +66,17 @@ export const photoStore: PhotoStore = {
       // 사진에 적힌 찍은 시각을 읽는다.
       : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: source === 'photos', exif: true });
     if (picked.canceled) return [];
+    const capturedAt = Date.now();
+    const cameraPoint = source === 'camera' ? await capturePoint() : undefined;
     const folder = photoFolder();
     const added: Photo[] = [];
     for (const [index, asset] of picked.assets.entries()) {
       const extension = /\.([a-z0-9]+)$/i.exec(asset.uri)?.[1] ?? 'jpg';
-      const takenAt = source === 'camera' ? Date.now() : exifTime(asset.exif?.DateTimeOriginal);
+      const takenAt = source === 'camera' ? capturedAt : exifTime(asset.exif?.DateTimeOriginal);
       const target = new File(folder, `${newPhotoId(index, takenAt)}.${extension}`);
       await new File(asset.uri).copy(target);
-      added.push(toPhoto(target));
+      const point = source === 'camera' ? cameraPoint : visitPointFromExif(asset.exif);
+      added.push({ ...toPhoto(target), ...(point ? { point } : {}) });
     }
     return added;
   },

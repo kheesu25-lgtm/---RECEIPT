@@ -1,0 +1,100 @@
+<div class="viz-carousel viz-dotted-background" aria-label="롤컷 홈 화면 디자인" data-previous-label="이전 디자인" data-next-label="다음 디자인">
+  <section id="rollcut-ticket" class="rollcut-preview" data-variant="영수증형" aria-label="영수증형">
+    <article class="rollcut-widget" aria-label="오사카 여행 위젯">
+      <header class="rollcut-header"><strong>receipt cut</strong><span>오사카 여행</span></header>
+      <div class="rollcut-body">
+        <dl>
+          <div><dt>지출 현금</dt><dd>¥18,400</dd></div>
+          <div class="rollcut-balance"><dt>남은 현금</dt><dd>¥31,600</dd></div>
+        </dl>
+        <pre aria-label="롤컷">(@・ω・)ノ
+ ╰────╯</pre>
+      </div>
+      <button type="button" class="rollcut-camera"><i data-lucide="camera" aria-hidden="true"></i>영수증 찍기</button>
+      <span class="rollcut-feedback" role="status"></span>
+    </article>
+  </section>
+  <section id="rollcut-snapshot" class="rollcut-preview" data-variant="롤컷형" aria-label="롤컷형" hidden>
+    <article class="rollcut-widget rollcut-snapshot" aria-label="오사카 여행 위젯">
+      <header class="rollcut-header"><strong>receipt cut</strong><span>오사카 여행</span></header>
+      <div class="rollcut-body">
+        <pre aria-label="롤컷">(@⊙ω⊙)っ▤
+ ╰────╯</pre>
+        <dl>
+          <div class="rollcut-balance"><dt>남은 현금</dt><dd>¥31,600</dd></div>
+          <div><dt>지출 현금</dt><dd>¥18,400</dd></div>
+        </dl>
+      </div>
+      <button type="button" class="rollcut-camera"><i data-lucide="camera" aria-hidden="true"></i>영수증 찍기</button>
+      <span class="rollcut-feedback" role="status"></span>
+    </article>
+  </section>
+</div>
+
+<style>
+  .rollcut-preview { padding: 22px 12px 24px; }
+  .rollcut-widget {
+    --paper: light-dark(#fcfaf3, #22201d);
+    --ink: light-dark(#211e19, #fcfaf3);
+    --ink-soft: light-dark(#655e53, #ccc3b5);
+    --line: light-dark(#b9b0a1, #7b7267);
+    --roll-accent: #f25424;
+    --accent-ink: light-dark(#b33413, #ff8c67);
+    position: relative;
+    box-sizing: border-box;
+    width: min(100%, 346px);
+    margin: auto;
+    padding: 12px 15px 14px;
+    background: var(--paper);
+    color: var(--ink);
+    border-radius: 16px 16px 3px 3px;
+    box-shadow: 0 5px 16px light-dark(#2c241925, #0005);
+    font-family: ui-monospace, 'Malgun Gothic', monospace;
+  }
+  .rollcut-widget::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 -5px;
+    height: 5px;
+    background:
+      linear-gradient(135deg, var(--paper) 25%, transparent 26%) 0 0 / 10px 10px repeat-x,
+      linear-gradient(225deg, var(--paper) 25%, transparent 26%) 0 0 / 10px 10px repeat-x;
+  }
+  .rollcut-header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding-bottom: 7px; border-bottom: 1px dashed var(--line); }
+  .rollcut-header strong { color: var(--accent-ink); font-size: 15px; }
+  .rollcut-header span { color: var(--ink-soft); font-size: 11px; }
+  .rollcut-body { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 12px; align-items: center; min-height: 85px; }
+  .rollcut-body dl { display: grid; margin: 0; gap: 3px; }
+  .rollcut-body dl > div { display: flex; justify-content: space-between; gap: 3px; align-items: baseline; }
+  .rollcut-body dt { font-size: 12px; white-space: nowrap; }
+  .rollcut-body dd { margin: 0; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .rollcut-body .rollcut-balance { color: var(--accent-ink); }
+  .rollcut-body .rollcut-balance dd { font-size: 17px; }
+  .rollcut-body pre { margin: 0; color: var(--accent-ink); font: 700 clamp(12px, 3.6vw, 19px)/1.25 monospace; justify-self: center; }
+  .rollcut-camera { width: 100%; min-height: 44px; display: flex; justify-content: center; align-items: center; gap: 7px; border: 0; border-radius: 4px; background: var(--roll-accent); color: #1d130e; font-family: inherit; font-size: 13px; font-weight: 700; }
+  .rollcut-camera:active { filter: brightness(.9); }
+  .rollcut-camera svg { width: 16px; height: 16px; }
+  .rollcut-feedback { position: absolute; inset: auto 15px 14px; min-height: 44px; display: grid; place-items: center; background: var(--roll-accent); color: #1d130e; pointer-events: none; border-radius: 4px; font-size: 13px; }
+  .rollcut-feedback:empty { display: none; }
+  .rollcut-snapshot .rollcut-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); }
+  .rollcut-snapshot .rollcut-balance { border-bottom: 1px dashed var(--line); padding-bottom: 3px; }
+</style>
+
+<script>
+  for (const id of ['rollcut-ticket', 'rollcut-snapshot']) {
+    const section = document.getElementById(id);
+    const widget = section.querySelector('.rollcut-widget');
+    const feedback = section.querySelector('.rollcut-feedback');
+    let timer;
+    section.querySelector('button').addEventListener('click', () => {
+      feedback.textContent = '촬영 화면으로 이동';
+      clearTimeout(timer);
+      timer = setTimeout(() => { feedback.textContent = ''; }, 1200);
+    });
+    if (globalThis.Tweak) {
+      const state = { accent: '#f25424' };
+      const tweak = new Tweak({ container: widget, onChange: () => widget.style.setProperty('--roll-accent', state.accent) });
+      tweak.addColorPicker(state, 'accent', { label: '촬영 버튼 색', reference: '--roll-accent' });
+    }
+  }
+</script>

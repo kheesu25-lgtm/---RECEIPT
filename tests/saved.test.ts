@@ -18,10 +18,12 @@ test('저장한 기록과 설정을 그대로 되살린다', () => {
     tripId: 'second', pinnedId: 'first',
     shelf: [{
       id: 'first', events: [], trip: { startDate: '', endDate: '', title: '교토' }, dayNames: {}, separateCard: false,
-      photoLayouts: { p3: defaultLayout }, cuts: {}, inbox: [], inboxFrames: {}, tapes: {}, plans: [], stamps: {}, members: [],
+      photoLayouts: { p3: defaultLayout }, cuts: {}, receiptPhotos: {}, visitPoints: {}, inbox: [], inboxFrames: {}, tapes: {}, plans: [], stamps: {}, members: [],
     }],
     tapes: { t1: { kind: 'tape', color: 1, pattern: 'dot', layout: { ...defaultLayout, placement: 'float', rotation: 45 } } },
     cuts: { 'saved-0': { photoId: 'p2', store: { x: 0, y: 0, w: 1, h: 0.2 }, total: { x: 0.1, y: 0.5, w: 0.8, h: 0.1 } } },
+    receiptPhotos: { p2: ['meal', 'menu'] },
+    visitPoints: { p2: { latitude: 34.69, longitude: 135.5 } },
   };
   assert.deepEqual(deserialize(serialize(state)), state);
 });

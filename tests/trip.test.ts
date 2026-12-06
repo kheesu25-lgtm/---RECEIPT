@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
-  addDay, dailyAllowance, daySummary, dayText, removeLastDay, selectionLabel, settle, shortDay, spentOf, tripDays, tripPeriod,
+  addDay, dailyAllowance, daySummary, dayText, formatDateInput, removeLastDay, selectionLabel, settle, shortDay, spentOf, tripDays, tripPeriod,
 } from '../src/domain/trip.ts';
 import type { WalletEvent } from '../src/domain/types.ts';
 
@@ -14,6 +14,14 @@ const events: WalletEvent[] = [
   { kind: 'spend', date: '2027-01-12', currency: 'JPY', amount: 10_000, method: 'cash' },
 ];
 const trip = { startDate: '2027-01-10', endDate: '2027-01-13' };
+
+test('날짜를 숫자로 입력하거나 붙여넣으면 하이픈을 넣는다', () => {
+  assert.equal(formatDateInput('2026'), '2026');
+  assert.equal(formatDateInput('20261'), '2026-1');
+  assert.equal(formatDateInput('2026-12-'), '2026-12');
+  assert.equal(formatDateInput('20261206'), '2026-12-06');
+  assert.equal(formatDateInput('２０２６/１２/０６'), '2026-12-06');
+});
 
 test('출발일을 포함해 여행 일차를 한 번에 만들고 잘못된 기간을 거부한다', () => {
   const period = tripPeriod('2026-12-30', 4);

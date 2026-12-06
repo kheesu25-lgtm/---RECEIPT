@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { formatMoney } from '../domain/countries.ts';
+import { useInputScroll } from './useInputScroll.ts';
 import {
   buildSplit, draftOf, isInUse, ME, myNameProblem, nameOf, nameProblem, settleSplits, splitNote, type Member, type SplitDraft,
 } from '../domain/split.ts';
@@ -28,6 +29,7 @@ type Props = {
 /** 함께 가는 친구, 주고받을 돈, 같이 계산한 지출을 한곳에서 본다. */
 export function FriendsScreen({ members, myName, onRename, events, onAdd, onRemove, onSplit, onClose }: Props) {
   const theme = useTheme();
+  const { reveal, ...inputScroll } = useInputScroll();
   const [name, setName] = useState('');
   const [error, setError] = useState('');
   const [mine, setMine] = useState(myName);
@@ -106,7 +108,7 @@ export function FriendsScreen({ members, myName, onRename, events, onAdd, onRemo
       <View style={[styles.head, { backgroundColor: theme.paper, borderColor: theme.accent }]}>
         <Ink style={[receipt.title, styles.title, { color: theme.accent }]}>친구와 나눠 내기</Ink>
       </View>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView {...inputScroll} onLayout={reveal} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={[styles.paper, { backgroundColor: theme.paper }]}>
           <Ink style={[receipt.center, { color: theme.accent }]}>내 이름</Ink>
           <View style={styles.line}>

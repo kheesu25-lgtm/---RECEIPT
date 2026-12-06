@@ -15,6 +15,12 @@ export function shortDay(names: Readonly<Record<string, string>>, days: readonly
 }
 export const MAX_DAYS = 60;
 
+/** 날짜를 입력하는 동안 연·월·일 사이에 하이픈을 넣는다. */
+export function formatDateInput(text: string): string {
+  const digits = text.normalize('NFKC').replace(/\D/g, '').slice(0, 8);
+  return [digits.slice(0, 4), digits.slice(4, 6), digits.slice(6, 8)].filter(Boolean).join('-');
+}
+
 export function isDate(text: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
   const time = Date.parse(`${text}T00:00:00Z`);

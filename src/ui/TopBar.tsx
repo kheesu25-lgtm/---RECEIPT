@@ -23,7 +23,7 @@ type Props = {
   onSettle: () => void;
   /** 일차 탭 끝의 +. 더 늘릴 수 없으면 없다. */
   onAddDay?: () => void;
-  /** 여행 목록이 있는 앞 화면으로 */
+  /** 여행 단계 선택 화면으로 */
   onHome: () => void;
 };
 
@@ -80,7 +80,7 @@ export function TopBar({ days, tab, events, today, onTab, onEdit, onShare, onSet
           <View style={styles.side}>
             {action('여행 편집', onEdit)}
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="여행 목록으로" onPress={onHome} style={styles.home}>
+          <Pressable accessibilityRole="button" accessibilityLabel="여행 단계로" onPress={onHome} style={styles.home}>
             {/* 꺾쇠는 글꼴마다 높이가 달라 선으로 그려 제목의 가운데에 맞춘다. */}
             <View style={styles.chevronBox}>
               <View style={[styles.chevron, { borderColor: theme.accent }]} />

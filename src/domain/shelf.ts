@@ -5,14 +5,17 @@ import { runWallet } from './wallet.ts';
 
 /** 지금 펼친 여행의 기록만 떼어 낸다. */
 export function recordOf(state: TripRecord): TripRecord {
-  const { events, trip, dayNames, separateCard, photoLayouts, cuts, inbox, inboxFrames, tapes, plans, stamps, members } = state;
-  return { events, trip, dayNames, separateCard, photoLayouts, cuts, inbox, inboxFrames, tapes, plans, stamps, members };
+  const { events, trip, dayNames, separateCard, photoLayouts, cuts, receiptPhotos, visitPoints, inbox, inboxFrames, tapes, plans, stamps, members } = state;
+  return { events, trip, dayNames, separateCard, photoLayouts, cuts, receiptPhotos, visitPoints, inbox, inboxFrames, tapes, plans, stamps, members };
 }
 
 const blank = recordOf(initialState);
 
 const photoIdsOf = (record: TripRecord) =>
-  [...Object.keys(record.photoLayouts), ...Object.values(record.cuts).map((cut) => cut.photoId), ...record.inbox];
+  [
+    ...Object.keys(record.photoLayouts), ...Object.values(record.cuts).map((cut) => cut.photoId),
+    ...Object.values(record.receiptPhotos).flat(), ...record.inbox,
+  ];
 
 /** 지금 여행의 사진. 사진은 한곳에 저장하므로, 보관한 여행이 가져간 것을 뺀다. */
 export function tripPhotoIds(state: SavedState, allIds: readonly string[]): string[] {
@@ -34,7 +37,8 @@ function putAway(state: SavedState, allIds: readonly string[]): ShelvedTrip[] {
   const record = recordOf(state);
   if (isBlank(record, own.length)) return state.shelf;
   // 배치를 적지 않은 사진도 이 여행의 것으로 남게 처음 배치를 적어 둔다.
-  const unplaced = own.filter((id) => !record.photoLayouts[id]);
+  const archived = new Set(Object.values(record.receiptPhotos).flat());
+  const unplaced = own.filter((id) => !record.photoLayouts[id] && !archived.has(id));
   const photoLayouts = { ...record.photoLayouts, ...Object.fromEntries(unplaced.map((id) => [id, { ...defaultLayout }])) };
   return [...state.shelf, { ...record, photoLayouts, id: state.tripId }];
 }

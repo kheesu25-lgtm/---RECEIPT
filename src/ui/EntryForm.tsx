@@ -5,7 +5,7 @@ import { countries, formatMoney, parseAmount, type Country } from '../domain/cou
 import { parseTime, type Plan } from '../domain/plan.ts';
 import { formatRate, parseRate, rateUnit, wonOf } from '../domain/rate.ts';
 import { buildSplit, draftOf, type Member, type SplitDraft } from '../domain/split.ts';
-import { isDate } from '../domain/trip.ts';
+import { formatDateInput, isDate } from '../domain/trip.ts';
 import type { PrepaidCategory, WalletEvent } from '../domain/types.ts';
 import { Chip, mono } from './Chip.tsx';
 import { KaoInput } from './KaoInput.tsx';
@@ -26,13 +26,14 @@ type Props = {
   onAdd: (event: WalletEvent) => void;
   onAddPlan: (plan: Omit<Plan, 'id'>) => void;
   initialKind?: Kind;
+  locked?: boolean;
   /** 있으면 지출을 적으면서 나눠 낼 수 있다. */
   members: readonly Member[];
   myName: string;
 };
 
 /** 영수증이 없어도 지출·사전비용(항공·숙소·티켓 등)·가져간 돈·환전·일정을 직접 적는다. */
-export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind = 'spend', members, myName }: Props) {
+export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind = 'spend', locked = false, members, myName }: Props) {
   // null이면 나누지 않는 지출이다.
   const [sharing, setSharing] = useState<SplitDraft | null>(null);
   const [time, setTime] = useState('');
@@ -54,7 +55,8 @@ export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind 
 
   // 국내 여행은 원화가 그 나라 통화라서 환전이 없다.
   const domestic = country.currency === 'KRW';
-  const activeKind: Kind = domestic && kind === 'exchange' ? 'spend' : kind;
+  const chosenKind = locked ? initialKind : kind;
+  const activeKind: Kind = domestic && chosenKind === 'exchange' ? 'spend' : chosenKind;
   // 사전비용은 원화로 미리 결제하는 경우가 많아 결제 통화를 고를 수 있다.
   const currency = activeKind === 'prepaid' && paidInKrw ? 'KRW' : country.currency;
   const digits = countries.find((c) => c.currency === currency)?.digits;
@@ -145,7 +147,7 @@ export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind 
 
   return (
     <View style={styles.form}>
-      {initialKind !== 'plan' && (
+      {!locked && initialKind !== 'plan' && (
         <View style={styles.chips}>
           <Chip label="지출" selected={activeKind === 'spend'} onPress={() => setKind('spend')} />
           <Chip
@@ -178,7 +180,8 @@ export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind 
           )}
         </>
       )}
-      <TextInput style={inputStyle} value={date} onChangeText={setDate} accessibilityLabel="날짜" placeholder="날짜" />
+      <TextInput style={inputStyle} value={date} onChangeText={(text) => setDate(formatDateInput(text))}
+        accessibilityLabel="날짜" placeholder="날짜 (예: 20261206)" inputMode="numeric" />
       {activeKind !== 'prepaid' && (
         <TextInput
           style={inputStyle}

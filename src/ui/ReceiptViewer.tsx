@@ -1,7 +1,8 @@
-import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { AccessibilityInfo, Animated, Easing, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { WHOLE, type ReceiptFrame } from '../domain/cut.ts';
-import { boldFace } from './Chip.tsx';
+import { boldFace, Chip } from './Chip.tsx';
 import { CutPiece } from './CutPiece.tsx';
 import { useShown } from './Photos.tsx';
 import type { Photo } from './photoTypes.ts';
@@ -16,12 +17,70 @@ type Props = {
   title: string;
   /** 닫기 앞에 놓는 단추 */
   actions: readonly { label: string; onPress: () => void }[];
+  archive?: {
+    photos: readonly { photo: Photo; attached: boolean }[];
+    error: string;
+    onAdd: () => Promise<void>;
+    onRemove: (photo: Photo) => Promise<boolean>;
+    onToggleMain?: (photo: Photo, attached: boolean) => void;
+  };
   onClose: () => void;
 };
 
 /** 오려 붙인 영수증의 원본 사진을 통째로 보는 창 */
-export function ReceiptViewer({ photo, frame, title, actions, onClose }: Props) {
+export function ReceiptViewer({ photo, frame, title, actions, archive, onClose }: Props) {
   const theme = useTheme();
+  const [back, setBack] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [flipping, setFlipping] = useState(false);
+  const [selectedId, setSelectedId] = useState<string>();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const angle = useRef(new Animated.Value(0)).current;
+  const selected = archive?.photos.find(({ photo: item }) => item.id === selectedId);
+  const closePhoto = () => {
+    if (deleting) return;
+    setSelectedId(undefined);
+    setConfirmDelete(false);
+  };
+  const deletePhoto = async () => {
+    if (!archive || !selected || deleting) return;
+    setDeleting(true);
+    try {
+      if (await archive.onRemove(selected.photo)) {
+        setSelectedId(undefined);
+        setConfirmDelete(false);
+      }
+    } finally {
+      setDeleting(false);
+    }
+  };
+  const flip = async () => {
+    if (picking || flipping) return;
+    setFlipping(true);
+    const target = back ? 0 : 180;
+    if (await AccessibilityInfo.isReduceMotionEnabled().catch(() => false)) {
+      angle.setValue(target);
+      setBack(!back);
+      setFlipping(false);
+      return;
+    }
+    Animated.timing(angle, {
+      toValue: target, duration: 330, easing: Easing.inOut(Easing.quad),
+      useNativeDriver: Platform.OS !== 'web',
+    }).start(({ finished }) => {
+      if (finished) setBack(!back);
+      else angle.setValue(back ? 180 : 0);
+      setFlipping(false);
+    });
+  };
+  const faceStyle = (reverse: boolean) => ({
+    backgroundColor: theme.paper,
+    opacity: angle.interpolate({ inputRange: [0, 89.9, 90.1, 180], outputRange: reverse ? [0, 0, 1, 1] : [1, 1, 0, 0] }),
+    transform: [{ perspective: 1000 }, { rotateY: angle.interpolate({
+      inputRange: [0, 180], outputRange: reverse ? ['-180deg', '0deg'] : ['0deg', '180deg'],
+    }) }],
+  });
   // 글자를 읽으려고 여는 화면이라 테마와 상관없이 원본 색으로 보여준다.
   const { shown, error } = useShown(photo, 'color', 9);
   const button = (label: string, onPress: () => void) => (
@@ -29,14 +88,47 @@ export function ReceiptViewer({ photo, frame, title, actions, onClose }: Props) 
       <Ink style={styles.buttonText}>{label}</Ink>
     </Pressable>
   );
+  const add = async () => {
+    if (!archive || picking) return;
+    setPicking(true);
+    try {
+      await archive.onAdd();
+    } finally {
+      setPicking(false);
+    }
+  };
 
   return (
     <View style={[StyleSheet.absoluteFill, styles.cover, { backgroundColor: theme.screen }]}>
       <View style={[styles.head, { backgroundColor: theme.paper, borderColor: theme.accent }]}>
         <Ink style={[styles.title, { color: theme.accent }]} numberOfLines={1}>{title}</Ink>
+        {archive && <View style={styles.flip}>
+          <Chip label={back ? '↺ 앞면 보기' : '↻ 뒷면 보기'} selected={back} onPress={flip} tall />
+        </View>}
       </View>
-      {/* 아이폰은 두 손가락으로 벌려 크게 볼 수 있다. */}
-      <ScrollView contentContainerStyle={styles.content} maximumZoomScale={4} minimumZoomScale={1}>
+      <View style={styles.sheet}>
+      {archive && <Animated.View pointerEvents={back && !flipping ? 'auto' : 'none'}
+        accessibilityElementsHidden={!back || flipping} importantForAccessibility={back && !flipping ? 'auto' : 'no-hide-descendants'}
+        aria-hidden={!back || flipping} style={[styles.face, faceStyle(true)]}>
+        <ScrollView key="back" contentContainerStyle={[styles.content, styles.back]}>
+          <Ink accessibilityRole="header" style={styles.title}>관련 사진</Ink>
+          {!!archive.onToggleMain && archive.photos.length > 0 && <Ink muted style={receipt.center}>사진을 탭하면 메인 영수증에 붙일 수 있어요.</Ink>}
+          {!!archive.error && <Ink style={[receipt.center, { color: theme.error }]}>{archive.error}</Ink>}
+          {archive.photos.map(({ photo: item }, index) => (
+            <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`관련 사진 ${index + 1} 보기`}
+              onPress={() => { if (!picking) setSelectedId(item.id); }}
+              style={[styles.archiveCard, { transform: [{ rotate: index % 2 === 0 ? '-3deg' : '3deg' }] }]}>
+              <View pointerEvents="none" style={[styles.tape, { backgroundColor: theme.accent }]} />
+              <Image source={{ uri: item.uri }} resizeMode="cover" style={styles.archiveImage} />
+            </Pressable>
+          ))}
+          <Chip label={picking ? '사진 보관 중…' : '+ 사진 붙이기'} selected onPress={add} tall />
+        </ScrollView>
+      </Animated.View>}
+      <Animated.View pointerEvents={!back && !flipping ? 'auto' : 'none'}
+        accessibilityElementsHidden={back || flipping} importantForAccessibility={!back && !flipping ? 'auto' : 'no-hide-descendants'}
+        aria-hidden={back || flipping} style={[styles.face, faceStyle(false)]}>
+      <ScrollView key="front" contentContainerStyle={styles.content} maximumZoomScale={4} minimumZoomScale={1}>
         {!!error && <Ink style={receipt.center}>{error}</Ink>}
         {!error && !shown && <Ink style={receipt.center}>불러오는 중…</Ink>}
         {!!shown && (
@@ -45,10 +137,40 @@ export function ReceiptViewer({ photo, frame, title, actions, onClose }: Props) 
           </View>
         )}
       </ScrollView>
-      <View style={[styles.bar, { backgroundColor: theme.paper, borderColor: theme.accent }]}>
-        {actions.map((a) => button(a.label, a.onPress))}
-        {button('사진 닫기', onClose)}
+      </Animated.View>
       </View>
+      <View style={[styles.bar, { backgroundColor: theme.paper, borderColor: theme.accent }]}>
+        {!back && actions.map((a) => button(a.label, () => { if (!flipping) a.onPress(); }))}
+        {button('사진 닫기', () => { if (!picking && !flipping) onClose(); })}
+      </View>
+      {selected && (
+        <Modal transparent visible animationType="fade" onRequestClose={closePhoto}>
+          <View style={styles.scrim}>
+            <View accessibilityViewIsModal style={[styles.prompt, { backgroundColor: theme.paper }]}>
+              <Image source={{ uri: selected.photo.uri }} resizeMode="contain" style={styles.archiveImage} />
+              {confirmDelete ? <Ink style={receipt.center}>{selected.attached
+                ? '이 사진을 삭제할까요? 뒷면과 메인 영수증에서 모두 사라져요.'
+                : '뒷면에 보관한 이 사진을 삭제할까요?'}</Ink> : archive?.onToggleMain && <Ink style={receipt.center}>{selected.attached
+                ? '메인 영수증에서 뺄까요? 뒷면에는 그대로 남아요.'
+                : '이 사진을 메인 영수증에 붙일까요?'}</Ink>}
+              {confirmDelete ? <View style={styles.promptActions}>
+                {button('취소', () => { if (!deleting) setConfirmDelete(false); })}
+                {button(deleting ? '삭제 중…' : '삭제', deletePhoto)}
+              </View> : <>
+              <View style={styles.promptActions}>
+                {button('닫기', closePhoto)}
+                {archive?.onToggleMain && button(selected.attached ? '메인에서 빼기' : '메인에 추가', () => {
+                  archive.onToggleMain?.(selected.photo, selected.attached);
+                  closePhoto();
+                })}
+              </View>
+              {button('사진 삭제', () => setConfirmDelete(true))}
+              </>}
+              {confirmDelete && !!archive?.error && <Ink style={[receipt.center, { color: theme.error }]}>{archive.error}</Ink>}
+            </View>
+          </View>
+        </Modal>
+      )}
     </View>
   );
 }
@@ -57,7 +179,17 @@ const styles = StyleSheet.create({
   cover: { zIndex: 20 },
   head: { borderBottomWidth: 2, paddingTop: topPad(10), paddingBottom: 10, paddingHorizontal: 16 },
   title: { ...boldFace, fontSize: 16, textAlign: 'center' },
-  content: { padding: 12 },
+  sheet: { flex: 1, width: '94%', maxWidth: 480, alignSelf: 'center', marginVertical: 10 },
+  face: { ...StyleSheet.absoluteFill, backfaceVisibility: 'hidden', overflow: 'hidden' },
+  content: { padding: 12, gap: 10 },
+  back: { padding: 18, gap: 22 },
+  flip: { marginTop: 8, alignItems: 'center' },
+  archiveCard: { width: '90%', maxWidth: 330, alignSelf: 'center', backgroundColor: '#fffdf8', padding: 8, paddingBottom: 16, marginTop: 9, shadowColor: '#201a13', shadowOpacity: 0.24, shadowRadius: 4, shadowOffset: { width: 1, height: 3 }, elevation: 3 },
+  tape: { position: 'absolute', width: 64, height: 20, top: -10, alignSelf: 'center', zIndex: 1, opacity: 0.46, transform: [{ rotate: '-8deg' }] },
+  archiveImage: { width: '100%', height: 180 },
+  scrim: { flex: 1, backgroundColor: '#0008', alignItems: 'center', justifyContent: 'center', padding: 20 },
+  prompt: { width: '100%', maxWidth: 360, padding: 16, gap: 12 },
+  promptActions: { flexDirection: 'row', gap: 8 },
   bar: { flexDirection: 'row', gap: 8, borderTopWidth: 2, paddingTop: 6, paddingHorizontal: 12, paddingBottom: Platform.OS === 'web' ? 6 : 18 },
   button: { flex: 1, minWidth: 0, minHeight: 44, padding: 4, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   buttonText: { ...boldFace, fontSize: 14, lineHeight: 19, textAlign: 'center' },

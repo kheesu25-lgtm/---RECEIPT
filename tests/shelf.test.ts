@@ -35,6 +35,23 @@ test('빈 여행에서는 새 여행을 더 만들지 않는다', () => {
   assert.deepEqual(listTrips(initialState, []), { current: null, past: [] });
 });
 
+test('관련 사진은 원래 여행에 남고 보관용 사진의 배치는 생기지 않는다', () => {
+  const withArchive: SavedState = {
+    ...first,
+    inbox: ['receipt'],
+    receiptPhotos: { receipt: ['meal', 'menu'] },
+    photoLayouts: { meal: defaultLayout },
+  };
+  const ids = ['receipt', 'meal', 'menu'];
+  const next: SavedState = { ...withArchive, ...startTrip(withArchive, ids, 'second') };
+  assert.deepEqual(tripPhotoIds(next, [...ids, 'new']), ['new']);
+  assert.deepEqual(new Set(dropTrip(next, 'first', ids, 'third').photoIds), new Set(ids));
+  const back = { ...next, ...openTrip(next, 'first', ids) };
+  assert.deepEqual(back.receiptPhotos, withArchive.receiptPhotos);
+  assert.equal(back.photoLayouts.menu, undefined);
+  assert.deepEqual(back.photoLayouts.meal, defaultLayout);
+});
+
 test('목록에는 제목, 날짜, 사전비용을 합친 지출이 나온다', () => {
   const next: SavedState = { ...first, ...startTrip(first, [], 'second') };
   const card = listTrips(next, []).current;

@@ -1,6 +1,7 @@
 import type { DotCell, Mode } from '../domain/saved.ts';
+import type { VisitPoint } from '../domain/visits.ts';
 
-export type Photo = { id: string; uri: string };
+export type Photo = { id: string; uri: string; point?: VisitPoint };
 export type Shown = { uri: string; ratio: number };
 export type BackgroundPhoto = Shown & { release?: () => void };
 

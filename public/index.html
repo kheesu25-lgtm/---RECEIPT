@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>%WEB_TITLE%</title>
     <!-- 아이폰에서 '홈 화면에 추가'로 열면 주소창 없이 앱처럼 보인다. -->
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -15,6 +15,10 @@
       html,
       body {
         height: 100%;
+        margin: 0;
+        overscroll-behavior: none;
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
       }
       /* These styles disable body scrolling if you are using <ScrollView> */
       body {
@@ -22,11 +26,68 @@
       }
       /* These styles make the root element full-height */
       #root {
+        position: fixed;
+        top: var(--app-viewport-top, 0px);
+        left: 0;
+        right: 0;
         display: flex;
         height: 100%;
+        height: var(--app-viewport-height, 100dvh);
         flex: 1;
+        box-sizing: border-box;
+        padding: env(safe-area-inset-top) env(safe-area-inset-right)
+          env(safe-area-inset-bottom) env(safe-area-inset-left);
+        touch-action: pan-x pan-y;
+      }
+      /* 스크롤 영역 안에서도 페이지 핀치 대신 한 손가락 스크롤을 쓴다.
+         오리기·꾸미기에서 지정한 제스처 스타일이 우선한다. */
+      :where(#root div) {
+        touch-action: pan-x pan-y;
+      }
+      /* 모바일 Safari의 작은 입력칸 포커스 확대를 방지한다. */
+      @media (any-pointer: coarse), (max-width: 600px) {
+        #root input:not([type="file"]),
+        #root textarea,
+        #root select {
+          font-size: 16px !important;
+        }
       }
     </style>
+    <script>
+      // iOS 키보드가 열리면 레이아웃 뷰포트보다 실제 보이는 영역이 먼저 줄어든다.
+      const viewport = window.visualViewport;
+      if (viewport) {
+        let revealFrame;
+        const revealInput = () => {
+          cancelAnimationFrame(revealFrame);
+          revealFrame = requestAnimationFrame(() => {
+            const field = document.activeElement;
+            if (!field?.matches('#root textarea, #root input:not([type="file"]), #root select')) return;
+            for (let parent = field.parentElement; parent && parent.id !== 'root'; parent = parent.parentElement) {
+              if (!/^(auto|scroll)$/.test(getComputedStyle(parent).overflowY)) continue;
+              const { top, bottom } = parent.getBoundingClientRect();
+              const fieldRect = field.getBoundingClientRect();
+              const lowerEdge = Math.min(bottom, viewport.offsetTop + viewport.height) - 12;
+              const upperEdge = Math.max(top, viewport.offsetTop) + 12;
+              if (fieldRect.bottom > lowerEdge) parent.scrollTop += fieldRect.bottom - lowerEdge;
+              else if (fieldRect.top < upperEdge) parent.scrollTop += fieldRect.top - upperEdge;
+              break;
+            }
+          });
+        };
+        const syncViewportHeight = () => {
+          if (Math.abs(viewport.scale - 1) > 0.01) return;
+          document.documentElement.style.setProperty('--app-viewport-height', `${viewport.height}px`);
+          document.documentElement.style.setProperty('--app-viewport-top', `${viewport.offsetTop}px`);
+          revealInput();
+        };
+        viewport.addEventListener('resize', syncViewportHeight);
+        viewport.addEventListener('scroll', syncViewportHeight);
+        document.addEventListener('focusin', revealInput);
+        window.addEventListener('pageshow', syncViewportHeight);
+        syncViewportHeight();
+      }
+    </script>
   </head>
 
   <body>

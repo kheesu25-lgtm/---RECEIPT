@@ -164,7 +164,8 @@ export function PageBody(props: BodyProps) {
         <Row label="누적 지출" value={yen(spentOf(upTo))} />
         {brought(upTo.brought, date)}
         {friendCash(upTo)}
-        {money('남은 돈 (현금)', upTo.balance, true)}
+        <Row label="지출 현금" value={yen(cashOutOf(upTo))} />
+        {money('남은 현금', upTo.balance, true)}
         {upTo.brought > 0 && (
           <>
             <Row label="현금 사용률" value={`${Math.round((cashOutOf(upTo) / upTo.brought) * 100)}%`} />
@@ -240,7 +241,8 @@ export function PageBody(props: BodyProps) {
         <Heading>지금 지갑</Heading>
         {brought(upTo.brought, asOf)}
         {friendCash(upTo)}
-        {money('남은 돈 (현금)', upTo.balance, true)}
+        <Row label="지출 현금" value={yen(cashOutOf(upTo))} />
+        {money('남은 현금', upTo.balance, true)}
         {allowance !== null && <Row label={`남은 ${daysLeft}일, 하루에`} value={yen(allowance)} />}
         {photosAt('totals')}
       </>
@@ -268,7 +270,8 @@ export function PageBody(props: BodyProps) {
       {prepaidRows()}
       {brought(wallet?.brought ?? 0)}
       {friendCash(wallet)}
-      <Row label="남은 돈 (현금)" value={yen(wallet?.balance ?? 0)} />
+      <Row label="지출 현금" value={yen(wallet ? cashOutOf(wallet) : 0)} />
+      <Row label="남은 현금" value={yen(wallet?.balance ?? 0)} />
       {photosAt('records')}
       {exchanges.length > 0 && (
         <>

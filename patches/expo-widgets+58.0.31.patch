@@ -1,0 +1,27 @@
+diff --git a/node_modules/expo-widgets/android/src/main/java/expo/modules/widgets/WidgetInteractionAction.kt b/node_modules/expo-widgets/android/src/main/java/expo/modules/widgets/WidgetInteractionAction.kt
+--- a/node_modules/expo-widgets/android/src/main/java/expo/modules/widgets/WidgetInteractionAction.kt
++++ b/node_modules/expo-widgets/android/src/main/java/expo/modules/widgets/WidgetInteractionAction.kt
+@@ -3,8 +3,10 @@
+ import android.content.Context
+ import android.content.Intent
++import android.content.ComponentName
+ import android.net.Uri
+ import androidx.glance.action.Action
+ import androidx.glance.appwidget.action.actionSendBroadcast
++import androidx.glance.appwidget.action.actionStartActivity
+ import expo.modules.widgets.notifications.ExpoWidgetsNotificationReceiver
+ 
+ internal const val WIDGET_INTERACTION_ACTION = "expo.modules.widgets.ACTION_WIDGET_INTERACTION"
+@@ -27,6 +29,12 @@
+ )
+ 
+ internal fun WidgetInteraction.toGlanceAction(context: Context): Action {
++  if (source is InteractionSource.Widget && target == "receiptcut.capture") {
++    return actionStartActivity(
++      Intent(Intent.ACTION_VIEW, Uri.parse("receiptcut://capture"))
++        .setComponent(ComponentName(context.packageName, "${context.packageName}.MainActivity"))
++    )
++  }
+   val intent = when (source) {
+     is InteractionSource.Widget -> Intent(WIDGET_INTERACTION_ACTION)
+       .setComponent(widgetProviderComponentName(context, source.name))

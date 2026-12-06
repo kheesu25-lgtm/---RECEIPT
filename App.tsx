@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { BackHandler, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { BackHandler, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { approxKrw } from './src/domain/approx.ts';
 import { setBilled, wonNote } from './src/domain/billed.ts';
@@ -24,6 +24,7 @@ import {
 } from './src/domain/trip.ts';
 import { myShareOf, splitNote } from './src/domain/split.ts';
 import type { WalletEvent } from './src/domain/types.ts';
+import { visitsOf } from './src/domain/visits.ts';
 import { runWallet } from './src/domain/wallet.ts';
 import { boldFace, Chip } from './src/ui/Chip.tsx';
 import { ColorPicker } from './src/ui/ColorPicker.tsx';
@@ -35,6 +36,9 @@ import { EmoticonPicker, StampText, StampToolbar } from './src/ui/Emoticons.tsx'
 import { EntryForm, today, type Kind } from './src/ui/EntryForm.tsx';
 import { FriendsScreen } from './src/ui/FriendsScreen.tsx';
 import { Home } from './src/ui/Home.tsx';
+import { TripStages, type TripStage } from './src/ui/TripStages.tsx';
+import { TripVisits } from './src/ui/TripVisits.tsx';
+import { WidgetPreview } from './src/ui/WidgetPreview.tsx';
 import { MyEmoticons } from './src/ui/KaoInput.tsx';
 import { PageBody, pageLists, pagePlans, type PageData } from './src/ui/pages.tsx';
 import { PhotoControls, PhotoToolbar, Placed, PlacedPhoto, PreviewPhotoWork, usePhotos } from './src/ui/Photos.tsx';
@@ -53,10 +57,13 @@ import { MarkerBar, MarkerLayer, TapeStrip, TapeToolbar } from './src/ui/Tapes.t
 import { makeTheme, ThemeContext } from './src/ui/theme.ts';
 import { EventRow, PlanRow, timelineRows, type TimelineActions } from './src/ui/Timeline.tsx';
 import { TopBar } from './src/ui/TopBar.tsx';
+import { useInputScroll } from './src/ui/useInputScroll.ts';
 import { TornEdge } from './src/ui/TornEdge.tsx';
 import { TextForm } from './src/ui/TextForm.tsx';
 import { TripDatesForm } from './src/ui/TripDatesForm.tsx';
 import { useSavedState } from './src/ui/useSavedState.ts';
+import { CAPTURE_URL, widgetSnapshot } from './src/widget/snapshot.ts';
+import { syncWidget } from './src/widget/syncWidget';
 
 // 1차는 일본 여행만 지원한다. 다른 나라의 통화 규칙은 countries.ts에 남겨 두었다.
 const country = countries[0];
@@ -68,19 +75,32 @@ const SIDE = 24;
 
 type Menu =
   | { type: 'edit' | 'add' | 'share' | 'decor' | 'decorSettings' | 'title' | 'emoticon' | 'tripDates' }
-  | { type: 'entry'; kind: Kind; date: string }
+  | { type: 'entry'; kind: Kind; date: string; locked?: boolean }
   | { type: 'dayName'; date: string };
 
 export default function App() {
   const saved = useSavedState();
   // 켤 때마다 시작 화면을 덮어 둔다. 그 아래에서 앱은 평소대로 준비한다.
   const [starting, setStarting] = useState(true);
+  const [captureRequest, setCaptureRequest] = useState(0);
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    let active = true;
+    const open = (url: string | null | undefined) => {
+      if (!active || (url !== CAPTURE_URL && url !== `${CAPTURE_URL}/`)) return;
+      setStarting(false);
+      setCaptureRequest((request) => request + 1);
+    };
+    const subscription = Linking.addEventListener('url', ({ url }) => open(url));
+    void Linking.getInitialURL().then(open).catch(() => {});
+    return () => { active = false; subscription.remove(); };
+  }, []);
   return (
     <View style={styles.screen}>
       <ThemeContext.Provider value={makeTheme(saved.state)}>
         <ScrollStyle />
       </ThemeContext.Provider>
-      <Main saved={saved} />
+      <Main saved={saved} captureRequest={captureRequest} />
       {starting && saved.ready && (
         <ThemeContext.Provider value={makeTheme(saved.state)}>
           <Splash onDone={() => setStarting(false)} />
@@ -90,11 +110,21 @@ export default function App() {
   );
 }
 
-function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
+function Main({ saved: store, captureRequest }: { saved: ReturnType<typeof useSavedState>; captureRequest: number }) {
   const { state, update, ready, notice } = store;
   const { mode, dotCell, events, trip } = state;
   const setMode = (next: Mode) => update(() => ({ mode: next }));
   const theme = makeTheme(state);
+  const widgetTrip = state.shelf.find((record) => record.id === state.currentId);
+  const widgetEvents = widgetTrip?.events ?? state.events;
+  const widgetTripId = widgetTrip?.id ?? state.tripId;
+  const { paper, ink, accent, onAccent } = theme;
+  useEffect(() => {
+    if (!ready) return;
+    void syncWidget(widgetSnapshot(widgetEvents, country.currency, { paper, ink, accent, onAccent })).catch((error) => {
+      console.warn('홈 화면 위젯을 업데이트하지 못했습니다.', error);
+    });
+  }, [ready, widgetEvents, paper, ink, accent, onAccent]);
   const { photos: allPhotos, loaded: photosLoaded, error: photoError, add: addPhotos, remove: removePhoto } = usePhotos();
   // 사진은 한곳에 저장하고, 화면에는 지금 여행의 것만 보여준다.
   const allIds = allPhotos.map((p) => p.id);
@@ -110,11 +140,15 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
   const celebrate = () => setSaved((n) => n + 1);
   // 앱을 열면 여행 목록이 먼저 보이고, 고정한 여행이 있으면 바로 메인 페이지로 간다.
   const [atHome, setAtHome] = useState(true);
+  const [atStages, setAtStages] = useState(false);
+  const [stageScreen, setStageScreen] = useState<'widget' | 'visits'>();
+  const [capturingFromStages, setCapturingFromStages] = useState(false);
   // 처음 보여줄 화면을 정했는지
   const [launched, setLaunched] = useState(false);
   // 여행을 펼칠 때마다 늘려 처음 보여줄 위치를 다시 정한다.
   const [visit, setVisit] = useState(0);
   const [selectedId, setSelectedId] = useState<string>();
+  const [editingDecor, setEditingDecor] = useState(false);
   const [menu, setMenu] = useState<Menu>();
 
   const now = today();
@@ -220,7 +254,7 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
   const photoBox = useRef(new Map<string, { y: number; height: number }>());
   const [viewport, setViewport] = useState(0);
 
-  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const { ref: scroll, reveal: revealInput, ...inputScroll } = useInputScroll();
   // 옮겨 갈 구역. 사진이 늦게 그려져 높이가 바뀌어도 잠시 동안 다시 맞춘다.
   const pending = useRef<string | null>(null);
   const [jumps, setJumps] = useState(0);
@@ -235,11 +269,15 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
   // 형광펜을 켠 동안의 색과 칠하는 구역. null이면 꺼져 있다.
   const [marker, setMarker] = useState<{ color: number; at: string } | null>(null);
   const [drawing, setDrawing] = useState(false);
+  const decorating = marker !== null || editingDecor ||
+    menu?.type === 'decor' || menu?.type === 'decorSettings' || menu?.type === 'emoticon';
   // 방금 칠한 줄들. 최근 것부터 지울 수 있다.
   const [strokes, setStrokes] = useState<string[]>([]);
   const quiet = () => {
     setSelectedId(undefined);
+    setEditingDecor(false);
     setMarker(null);
+    setDrawing(false);
     setStrokes([]);
   };
 
@@ -254,7 +292,7 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
     if (id === 'pre') setPreChoice(true);
     setView('roll');
     // 일차 탭을 보다가 다른 날로 갈 때는 탭을 바꾸고, 그 밖에는 전체 영수증의 그 위치로 간다.
-    if (tab !== 'all' && id.startsWith('day:')) {
+    if (tab !== 'all' && (id === tab || id.startsWith('day:'))) {
       setTab(id);
       pending.current = null;
       scroll.current?.scrollTo({ y: 0, animated: false });
@@ -275,6 +313,17 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
     setPicked(next === 'all' ? 'pre' : undefined);
     pending.current = null;
     scroll.current?.scrollTo({ y: 0, animated: false });
+  };
+
+  const openStage = (stage: TripStage) => {
+    if (stage === 'visits') {
+      setStageScreen('visits');
+      return;
+    }
+    setAtStages(false);
+    setStageScreen(undefined);
+    if (stage === 'pre') setPreChoice(true);
+    openTab(stage === 'during' ? `day:${days.includes(now) ? now : days[0]}` : stage);
   };
 
   /** 마지막 일차 다음 날을 만들고 그 탭을 연다. */
@@ -304,7 +353,7 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
   }, [jumps, measured]);
 
   const follow = (y: number) => {
-    if (!measured || preview || view !== 'roll' || pending.current || marker || selectedId) return;
+    if (!measured || preview || view !== 'roll' || pending.current || marker || editingDecor) return;
     const at = rollIds.filter((id) => ROLL_TOP + offsetOf(rollIds, id) <= y + 80).at(-1) ?? 'pre';
     if (at !== focus) setPicked(at);
   };
@@ -325,8 +374,10 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
   // 영수증 조각으로 쓰는 원본은 따로 놓지 않는다. 지출을 지우면 일반 사진으로 다시 보인다.
   const cutPhotos = new Set(events.flatMap((e) => (e.id && state.cuts[e.id] ? [state.cuts[e.id].photoId] : [])));
   const waiting = new Set(state.inbox);
+  const archivedPhotoIds = new Set(Object.values(state.receiptPhotos).flat());
   const photosOn = (section: string) =>
-    photos.filter((p) => pageOf(p.id) === section && !cutPhotos.has(p.id) && !waiting.has(p.id));
+    photos.filter((p) => pageOf(p.id) === section && !cutPhotos.has(p.id) && !waiting.has(p.id)
+      && (!archivedPhotoIds.has(p.id) || state.photoLayouts[p.id]));
   const tapesOn = (section: string) => Object.entries(state.tapes).filter(([, tape]) => shownOn(tape.layout) === section);
   const setTape = (id: string, tape: Tape) => update((current) => ({ tapes: { ...current.tapes, [id]: tape } }));
   const removeTape = (id: string) =>
@@ -379,6 +430,8 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
     photoBox.current.clear();
     pending.current = null;
     setAtHome(false);
+    setAtStages(true);
+    setStageScreen(undefined);
     setVisit((n) => n + 1);
   };
 
@@ -391,11 +444,10 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
     setLaunched(true);
   }, [ready, photosLoaded, launched]);
 
-  /** 목록에서 보던 메인 페이지로 돌아간다. 보던 탭과 위치를 남긴다. */
+  /** 목록에서 보던 여행의 단계 선택으로 돌아간다. */
   const back = () => {
     setAtHome(false);
-    pending.current = tab === 'all' ? focus : null;
-    setJumps((n) => n + 1);
+    setAtStages(true);
   };
 
   // 안드로이드의 뒤로 가기는 열린 것을 먼저 닫고, 영수증에서는 여행 목록으로 간다.
@@ -403,6 +455,13 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
     if (Platform.OS !== 'android') return;
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
       if (atHome) return false;
+      if (atStages) {
+        if (!capturingFromStages) {
+          if (stageScreen) setStageScreen(undefined);
+          else setAtHome(true);
+        }
+        return true;
+      }
       if (editing) setEditing(undefined);
       else if (viewing) setViewing(undefined);
       else if (gallery) setGallery(false);
@@ -413,11 +472,12 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
       else if (stickering) setStickering(false);
       else if (friends) setFriends(false);
       else if (share !== null) setShare(null);
-      else setAtHome(true);
+      else if (editingDecor || marker) quiet();
+      else setAtStages(true);
       return true;
     });
     return () => listener.remove();
-  }, [atHome, viewing, gallery, menu, stickering, socialSource, socialRefreshing, friends, editing, share]);
+  }, [atHome, atStages, stageScreen, capturingFromStages, viewing, gallery, menu, stickering, socialSource, socialRefreshing, friends, editing, share, editingDecor, marker]);
 
   /** 내용 안에서 한 자리 위(-1)나 아래(1)로 옮긴 배치 */
   const stepped = (layout: PhotoLayout, section: string, step: -1 | 1): PhotoLayout => {
@@ -440,7 +500,7 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
         onSelect={() => setSelectedId(photo.id)}
         onChange={(layout) => setLayout(photo.id, layout)}
         onMeasure={(y, height) => photoBox.current.set(photo.id, { y, height })}
-        readOnly={preview}
+        readOnly={preview || !editingDecor || marker !== null}
       />
     );
   };
@@ -455,7 +515,7 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
       onSelect={() => setSelectedId(id)}
       onChange={(layout) => setTape(id, { ...tape, layout })}
       onMeasure={(y, height) => photoBox.current.set(id, { y, height })}
-      readOnly={preview}
+      readOnly={preview || !editingDecor || marker !== null}
     >
       <TapeStrip tape={tape} mode={mode} />
     </Placed>
@@ -472,12 +532,15 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
       onSelect={() => setSelectedId(id)}
       onChange={(layout) => setStamp(id, { ...stamp, layout })}
       onMeasure={(y, height) => photoBox.current.set(id, { y, height })}
-      readOnly={preview}
+      readOnly={preview || !editingDecor || marker !== null}
     >
       {/* 내용 안에 넣으면 구역의 좌우 여백을 뺀 폭이 기준이다. */}
       <StampText stamp={stamp} baseWidth={stamp.layout.placement === 'inline' ? paperWidth - SIDE * 2 : paperWidth} />
     </Placed>
   );
+
+  const pointsOf = (items: readonly Photo[]) =>
+    Object.fromEntries(items.flatMap((photo) => photo.point ? [[photo.id, photo.point] as const] : []));
 
   const addToPage = async (section: string, source: PhotoSource = 'photos') => {
     const added = await addPhotos(source);
@@ -486,17 +549,18 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
       photoLayouts: {
         ...current.photoLayouts, ...Object.fromEntries(added.map((p) => [p.id, { ...defaultLayout, page: section }])),
       },
+      ...(source !== 'photos' ? { visitPoints: { ...current.visitPoints, ...pointsOf(added) } } : {}),
     }));
     return added;
   };
 
   const newId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  const startCut = (photo: Photo) => {
+  const startCut = (photo: Photo, date = suggested) => {
     quiet();
-    setEditing({ photo, draft: { ...newDraft(suggested), frame: state.inboxFrames[photo.id] ?? WHOLE } });
+    setEditing({ photo, draft: { ...newDraft(date), frame: state.inboxFrames[photo.id] ?? WHOLE } });
   };
-  const without = (frames: Record<string, ReceiptFrame>, id: string) => {
-    const { [id]: _removed, ...rest } = frames;
+  const without = <T,>(items: Record<string, T>, id: string) => {
+    const { [id]: _removed, ...rest } = items;
     return rest;
   };
   /** 지금 정리하지 않고 갤러리에 둔다. */
@@ -514,20 +578,54 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
     const [photo] = await addToPage(focus, source);
     if (photo) startCut(photo);
   };
+  const captureFromStages = async () => {
+    if (capturingFromStages) return;
+    const date = days.includes(now) ? now : days[0];
+    setCapturingFromStages(true);
+    try {
+      const [photo] = await addToPage(`day:${date}`, 'camera');
+      if (!photo) return;
+      openStage('during');
+      startCut(photo, date);
+    } finally {
+      setCapturingFromStages(false);
+    }
+  };
+  const handledCapture = useRef(0);
+  useEffect(() => {
+    if (!ready || !launched || !photosLoaded || captureRequest === handledCapture.current) return;
+    if (widgetTripId !== state.tripId) {
+      enter(openTrip(state, widgetTripId, allIds));
+      return;
+    }
+    handledCapture.current = captureRequest;
+    setAtHome(false);
+    setAtStages(true);
+    void captureFromStages();
+  }, [ready, launched, photosLoaded, captureRequest, state.tripId, widgetTripId]);
   /** 영수증 사진을 지금 정리하지 않고 모아 둔다. */
   const keepReceipts = async (source: PhotoSource) => {
     setMenu(undefined);
     quiet();
     setGallery(true);
     const added = await addPhotos(source);
-    if (added.length) update((current) => ({ inbox: [...current.inbox, ...added.map((p) => p.id)] }));
+    if (added.length) update((current) => ({
+      inbox: [...current.inbox, ...added.map((p) => p.id)],
+      visitPoints: { ...current.visitPoints, ...pointsOf(added) },
+    }));
   };
   const dropPending = async (photo: Photo) => {
     if (dropping !== photo.id) return setDropping(photo.id);
+    for (const id of state.receiptPhotos[photo.id] ?? []) {
+      const related = photos.find((item) => item.id === id);
+      if (related && !state.photoLayouts[id] && !(await removePhoto(related))) return;
+    }
     if (!(await removePhoto(photo))) return;
     update((current) => ({
       inbox: current.inbox.filter((id) => id !== photo.id),
       inboxFrames: without(current.inboxFrames, photo.id),
+      receiptPhotos: without(current.receiptPhotos, photo.id),
+      visitPoints: without(current.visitPoints, photo.id),
     }));
     setViewing(undefined);
   };
@@ -551,6 +649,48 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
   const sectionFor = (date: string, nextEvents: readonly WalletEvent[], nextPlanDates: readonly string[]) =>
     tripDays(nextEvents, trip, country.currency, nextPlanDates).includes(date) ? `day:${date}` : 'pre';
 
+  const detachReceiptPhoto = (id: string) =>
+    update((current) => ({ photoLayouts: without(current.photoLayouts, id) }));
+
+  const archiveOf = (originalId: string, event?: WalletEvent) => ({
+    photos: (state.receiptPhotos[originalId] ?? []).flatMap((id) => {
+      const photo = photos.find((item) => item.id === id);
+      return photo ? [{ photo, attached: !!state.photoLayouts[id] }] : [];
+    }),
+    error: photoError,
+    onRemove: async (photo: Photo) => {
+      if (!(await removePhoto(photo))) return false;
+      update((current) => {
+        const ids = (current.receiptPhotos[originalId] ?? []).filter((id) => id !== photo.id);
+        return {
+          receiptPhotos: ids.length
+            ? { ...current.receiptPhotos, [originalId]: ids }
+            : without(current.receiptPhotos, originalId),
+          photoLayouts: without(current.photoLayouts, photo.id),
+        };
+      });
+      return true;
+    },
+    onAdd: async () => {
+      const added = await addPhotos('photos');
+      if (added.length) update((current) => ({
+        receiptPhotos: {
+          ...current.receiptPhotos,
+          [originalId]: [...(current.receiptPhotos[originalId] ?? []), ...added.map((photo) => photo.id)],
+        },
+      }));
+    },
+    onToggleMain: event?.id ? (photo: Photo, attached: boolean) => {
+      if (attached) detachReceiptPhoto(photo.id);
+      else setLayout(photo.id, {
+        ...defaultLayout,
+        page: isPrepaid(event) ? 'pre' : sectionFor(event.date, events, planDates),
+        anchor: `event:${event.id}`,
+        width: 0.65,
+      });
+    } : undefined,
+  });
+
   const saveCut = ({ date, time, amount, label, method, cut }: CutResult) => {
     const id = editing?.eventId ?? newId();
     const fields = { date, time: time || undefined, amount, method, memo: label || undefined };
@@ -561,9 +701,17 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
     update((current) => ({
       events: next,
       cuts: { ...current.cuts, [id]: cut },
-      photoLayouts: { ...current.photoLayouts, [cut.photoId]: { ...defaultLayout, page: target } },
+      photoLayouts: {
+        ...current.photoLayouts,
+        ...Object.fromEntries((current.receiptPhotos[cut.photoId] ?? []).flatMap((photoId) => {
+          const layout = current.photoLayouts[photoId];
+          return layout?.anchor === `event:${id}` ? [[photoId, { ...layout, page: target }]] : [];
+        })),
+        [cut.photoId]: { ...defaultLayout, page: target },
+      },
       inbox: current.inbox.filter((photo) => photo !== cut.photoId),
       inboxFrames: without(current.inboxFrames, cut.photoId),
+      visitPoints: { ...current.visitPoints, ...pointsOf(editing ? [editing.photo] : []) },
     }));
     setEditing(undefined);
     jump(target);
@@ -573,7 +721,11 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
   const addEvent = (event: WalletEvent) => {
     const next = [...events, { ...event, id: newId() }];
     update(() => ({ events: next }));
-    jump(isPrepaid(event) ? 'pre' : sectionFor(event.date, next, planDates));
+    if (tab === 'pre' && (isPrepaid(event) || event.kind === 'openingCash')) {
+      setMenu(undefined);
+    } else {
+      jump(isPrepaid(event) ? 'pre' : sectionFor(event.date, next, planDates));
+    }
     celebrate();
   };
   const addPlan = (plan: Omit<Plan, 'id'>) => {
@@ -584,8 +736,14 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
 
   const removeEvent = (event: WalletEvent) =>
     update((current) => {
-      const { [event.id ?? '']: _removed, ...cuts } = current.cuts;
-      return { events: current.events.filter((item) => item !== event), cuts };
+      const { [event.id ?? '']: cut, ...cuts } = current.cuts;
+      const remaining = { events: current.events.filter((item) => item !== event), cuts };
+      if (!cut || !current.receiptPhotos[cut.photoId]?.length) return remaining;
+      return {
+        ...remaining,
+        inbox: [...new Set([...current.inbox, cut.photoId])],
+        inboxFrames: { ...current.inboxFrames, [cut.photoId]: cut.frame ?? WHOLE },
+      };
     });
 
   const aboutOf = (e: WalletEvent) => {
@@ -600,6 +758,7 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
   // 이 함수가 만드는 요소는 ThemeContext 안에서 그려지므로 같은 테마를 쓴다.
   const actionsFor = (photosAt: (anchor: string) => ReactNode[]): TimelineActions => ({
     readOnly: preview,
+    locked: decorating,
     about: aboutOf,
     splitNote: (e) => {
       const note = splitNote(state.members, e, state.myName);
@@ -619,7 +778,7 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
           label={(e.kind === 'spend' && e.memo) || ''}
           amount={formatMoney(myShareOf(e), e.currency)}
           about={aboutOf(e)}
-          readOnly={preview}
+          readOnly={preview || decorating}
           onOpen={() => setViewing(e.id)}
         />
       );
@@ -750,14 +909,30 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
           pinnedId={state.pinnedId}
           onPin={(id) => update(() => ({ pinnedId: id }))}
           onBack={back}
-          onNew={() => {
-            enter(startTrip(state, allIds, `trip-${newId()}`));
-            setMenu({ type: 'tripDates' });
-          }}
+          onNew={() => enter(startTrip(state, allIds, `trip-${newId()}`))}
           onOpen={(id) => enter(openTrip(state, id, allIds))}
           onDelete={deleteTrip}
           onMakeCurrent={(id) => update(() => ({ currentId: id }))}
         />
+        <StatusBar style="dark" />
+      </ThemeContext.Provider>
+    );
+  }
+
+  if (atStages) {
+    return (
+      <ThemeContext.Provider value={theme}>
+        {stageScreen === 'visits' ? (
+          <TripVisits visits={visitsOf(receipts, state.visitPoints)} onBack={() => setStageScreen(undefined)} />
+        ) : stageScreen === 'widget' ? (
+          <WidgetPreview snapshot={widgetSnapshot(events, country.currency, theme)}
+            capturing={capturingFromStages} notice={photoError}
+            onBack={() => setStageScreen(undefined)} onCapture={captureFromStages} />
+        ) : <TripStages title={trip.title} destination={country.name}
+          period={trip.startDate ? `${trip.startDate} ~ ${trip.endDate}` : ''}
+          capturing={capturingFromStages} notice={photoError}
+          onBack={() => setAtHome(true)} onOpen={openStage} onCapture={captureFromStages}
+          onPreviewWidget={() => setStageScreen('widget')} />}
         <StatusBar style="dark" />
       </ThemeContext.Provider>
     );
@@ -840,7 +1015,7 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
     const holdsSelected = own.some((p) => p.id === selectedId) || [...tapes, ...stamps].some(([key]) => key === selectedId);
     const date = id.startsWith('day:') ? id.slice(4) : '';
     // 아래로 삐져나온 사진이 다음 구역에 가리지 않도록 위 구역을 앞에 둔다.
-    const zIndex = holdsSelected ? 100 : shownIds.length - index;
+    const zIndex = marker?.at === id ? 101 : holdsSelected ? 100 : shownIds.length - index;
 
     return (
       <View key={id} style={[styles.section, { zIndex }]} onLayout={(e) => measure(id, e.nativeEvent.layout.height)}>
@@ -850,7 +1025,7 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
             accessibilityRole="button"
             accessibilityLabel="사전비용 접고 펴기"
             accessibilityState={{ expanded: !folded }}
-            disabled={preview}
+            disabled={preview || decorating}
             onPress={() => setPreChoice(!preOpen)}
             style={styles.preToggle}
           >
@@ -865,7 +1040,7 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`${dayLabel(days, date)} 일자 적기`}
-                disabled={preview}
+                disabled={preview || decorating}
                 onPress={() => setMenu({ type: 'dayName', date })}
               >
                 <Ink style={receipt.center}>{dayText(state.dayNames, days, date)}</Ink>
@@ -954,26 +1129,30 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
             events={events}
             today={now}
             onTab={openTab}
-            onEdit={() => setMenu({ type: 'edit' })}
-            onShare={() => setMenu({ type: 'share' })}
+            onEdit={() => { quiet(); setMenu({ type: 'edit' }); }}
+            onShare={() => { quiet(); setMenu({ type: 'share' }); }}
             onSettle={() => jump('now')}
             onAddDay={days.length < MAX_DAYS ? addTripDay : undefined}
             onHome={() => {
               quiet();
               setMenu(undefined);
-              setAtHome(true);
+              setAtStages(true);
             }}
           />
         )}
         <ScrollView
           ref={scroll}
+          {...inputScroll}
           style={styles.screen}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
           scrollEventThrottle={32}
           onScroll={(e) => follow(e.nativeEvent.contentOffset.y)}
           onScrollBeginDrag={() => (pending.current = null)}
-          onLayout={(e) => setViewport(e.nativeEvent.layout.height)}
+          onLayout={(e) => {
+            setViewport(e.nativeEvent.layout.height);
+            revealInput();
+          }}
           onContentSizeChange={applyJump}
           // 웹은 touchAction이 스크롤을 막는다. 스크롤을 끄면 스크롤바가 사라져 종이 폭이 달라진다.
           scrollEnabled={Platform.OS === 'web' || !drawing}
@@ -990,8 +1169,20 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
               <SettlePicker days={days} pick={pick} selection={selection} onChange={setPick} />
             </View>
           )}
+          {!preview && view === 'roll' && tab === 'pre' && (
+            <View style={[panel, styles.padded]}>
+              <Ink style={receipt.center}>여행지 · {country.name}</Ink>
+              <Row label="가져간 돈" value={formatMoney(
+                runWallet(events.filter((event) => event.kind === 'openingCash')).get(country.currency)?.brought ?? 0,
+                country.currency,
+              )} />
+              <Chip label="출발일·여행 일수 설정" selected={false} onPress={() => setMenu({ type: 'tripDates' })} />
+              <Chip label="사전 비용 기록" selected={false} onPress={() => setMenu({ type: 'entry', kind: 'prepaid', date: trip.startDate || now, locked: true })} />
+              <Chip label="가져간 돈 기록" selected={false} onPress={() => setMenu({ type: 'entry', kind: 'openingCash', date: trip.startDate || now, locked: true })} />
+            </View>
+          )}
 
-          {!preview && view === 'roll' && pendingPhotos.length > 0 && (
+          {!preview && view === 'roll' && tab !== 'pre' && tab !== 'total' && pendingPhotos.length > 0 && (
             <View style={[panel, styles.padded]}>
               <Chip
                 label={`정리할 영수증 ${pendingPhotos.length}장 ▸`}
@@ -1015,7 +1206,7 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel="여행 제목 적기"
-                      disabled={preview}
+                      disabled={preview || decorating}
                       onPress={() => setMenu({ type: 'title' })}
                       style={preview && !trip.title && styles.unseen}
                     >
@@ -1076,7 +1267,7 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
                   }
                 : null
             }
-            onDone={() => setMarker(null)}
+            onDone={quiet}
           />
         )}
         {selectedTape && (
@@ -1121,18 +1312,30 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
             onChange={(layout) => setLayout(selected.id, layout)}
             onStep={(step) => setLayout(selected.id, stepped(layoutOf(selected.id), pageOf(selected.id), step))}
             onRemove={async () => {
+              if (archivedPhotoIds.has(selected.id)) {
+                detachReceiptPhoto(selected.id);
+                setSelectedId(undefined);
+                return;
+              }
               if (!(await removePhoto(selected))) return;
               setSelectedId(undefined);
               update((current) => {
                 const { [selected.id]: _removed, ...rest } = current.photoLayouts;
-                return { photoLayouts: rest };
+                return { photoLayouts: rest, visitPoints: without(current.visitPoints, selected.id) };
               });
             }}
             onDone={() => setSelectedId(undefined)}
-            onCut={() => startCut(selected)}
+            removeLabel={archivedPhotoIds.has(selected.id) ? '메인 영수증에서 빼기' : undefined}
+            onCut={archivedPhotoIds.has(selected.id) ? undefined : () => startCut(selected)}
           />
         )}
-        {!preview && !selected && !selectedTape && !selectedStamp && marker === null && (
+        {!preview && editingDecor && !selected && !selectedTape && !selectedStamp && (
+          <View style={[panel, styles.padded]}>
+            <Ink style={receipt.center}>편집할 사진, 테이프, 이모티콘을 눌러 주세요.</Ink>
+            <Chip label="꾸미기 끝내기" selected onPress={quiet} tall />
+          </View>
+        )}
+        {!preview && !editingDecor && !selected && !selectedTape && !selectedStamp && marker === null && (
           <BottomBar
             onDecorate={() => setMenu({ type: 'decor' })}
             onAdd={() => setMenu({ type: 'add' })}
@@ -1201,6 +1404,7 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
                 update((current) => ({ recent: addRecent(current.recent, text) }));
                 if (focus === 'pre') setPreChoice(true);
                 quiet();
+                setEditingDecor(true);
                 setSelectedId(id);
                 setMenu(undefined);
               }}
@@ -1272,11 +1476,14 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
           </Sheet>
         )}
         {menu?.type === 'entry' && (
-          <Sheet title={menu.kind === 'plan' ? '일정 추가' : '지출·사전비용·가져간 돈·환전 입력'} onClose={() => setMenu(undefined)}>
+          <Sheet title={menu.kind === 'plan' ? '일정 추가'
+            : menu.locked ? (menu.kind === 'prepaid' ? '사전 비용 기록' : '가져간 돈 기록')
+              : '지출·사전비용·가져간 돈·환전 입력'} onClose={() => setMenu(undefined)}>
             <EntryForm
               country={country}
               defaultDate={menu.date}
               initialKind={menu.kind}
+              locked={menu.locked}
               members={state.members}
               myName={state.myName}
               onAdd={addEvent}
@@ -1310,12 +1517,17 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
                 return '기록이나 꾸밈이 있는 날짜를 포함해 주세요.';
               }
               update((current) => ({ trip: { ...current.trip, ...period } }));
-              openTab(`day:${now >= period.startDate && now <= period.endDate ? now : period.startDate}`);
+              openTab(tab === 'pre' ? 'pre' : `day:${now >= period.startDate && now <= period.endDate ? now : period.startDate}`);
             }} />
           </Sheet>
         )}
         {menu?.type === 'decor' && (
           <Sheet title={`꾸미기 · ${sectionLabel(focus, days)}`} onClose={() => setMenu(undefined)}>
+            <Chip label="붙인 요소 편집" selected={false} onPress={() => {
+              if (focus === 'pre') setPreChoice(true);
+              setEditingDecor(true);
+              setMenu(undefined);
+            }} />
             <Chip label="텍스트 이모티콘 붙이기" selected onPress={() => setMenu({ type: 'emoticon' })} />
             <View style={styles.chips}>
               <Chip
@@ -1326,6 +1538,7 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
                   setTape(id, newTape(focus, tapesOn(focus).filter(([, t]) => t.kind === 'tape').length));
                   if (focus === 'pre') setPreChoice(true);
                   quiet();
+                  setEditingDecor(true);
                   setSelectedId(id);
                   setMenu(undefined);
                 }}
@@ -1341,10 +1554,14 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
                 }}
               />
             </View>
-            <Chip label="사진 추가" selected={false} onPress={() => {
+            <Chip label="사진 추가" selected={false} onPress={async () => {
               setMenu(undefined);
               if (focus === 'pre') setPreChoice(true);
-              addToPage(focus);
+              const [photo] = await addToPage(focus);
+              if (photo) {
+                setEditingDecor(true);
+                setSelectedId(photo.id);
+              }
             }} />
             <Chip label="테마·표시 설정" selected={false} onPress={() => setMenu({ type: 'decorSettings' })} />
           </Sheet>
@@ -1402,9 +1619,11 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
         )}
         {viewed && (
           <ReceiptViewer
+            key={viewed.event.id}
             photo={photoOf(viewed.cut.photoId)}
             frame={viewed.cut.frame}
             title={receiptTitle(viewed.event.memo)}
+            archive={archiveOf(viewed.cut.photoId, viewed.event)}
             actions={[{
               label: '영수증 편집',
               onPress: () => {
@@ -1418,9 +1637,11 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
         )}
         {viewedPending && (
           <ReceiptViewer
+            key={viewedPending.id}
             photo={viewedPending}
             frame={state.inboxFrames[viewedPending.id]}
             title="정리할 영수증"
+            archive={state.receiptPhotos[viewedPending.id]?.length ? archiveOf(viewedPending.id) : undefined}
             actions={[
               {
                 label: '영수증 편집',
@@ -1430,7 +1651,11 @@ function Main({ saved: store }: { saved: ReturnType<typeof useSavedState> }) {
                   startCut(viewedPending);
                 },
               },
-              { label: dropping === viewedPending.id ? '한 번 더 눌러 삭제' : '사진 삭제', onPress: () => dropPending(viewedPending) },
+              {
+                label: dropping === viewedPending.id ? '한 번 더 눌러 삭제'
+                  : state.receiptPhotos[viewedPending.id]?.length ? '원본·보관 사진 삭제' : '사진 삭제',
+                onPress: () => dropPending(viewedPending),
+              },
             ]}
             onClose={() => setViewing(undefined)}
           />

@@ -2,11 +2,13 @@ import { useRef, useState } from 'react';
 import { Image, PanResponder, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type ViewStyle } from 'react-native';
 
 import { parseAmount } from '../domain/countries.ts';
+import { useInputScroll } from './useInputScroll.ts';
 import {
   centerAt, defaultStore, defaultTotal, framedRect, isWhole, rectBetween, rectInFrame, rotatedCropBox, rotatedRatio, WHOLE,
   type Cut, type ReceiptFrame, type Rect,
 } from '../domain/cut.ts';
 import { parseTime } from '../domain/plan.ts';
+import { formatDateInput } from '../domain/trip.ts';
 import { isDate } from '../domain/trip.ts';
 import { Chip, mono } from './Chip.tsx';
 import { KaoInput } from './KaoInput.tsx';
@@ -53,6 +55,7 @@ type Props = {
 /** 1단계에서 영수증 범위를 잡고, 2단계에서 상호·합계 줄을 오리고, 3단계에서 조각을 보며 한글 표기와 금액을 확인한다. */
 export function CutEditor({ photo, initial, onSave, onKeep, onCancel }: Props) {
   const theme = useTheme();
+  const { reveal, ...inputScroll } = useInputScroll();
   // 오릴 때는 원래 색의 원본을 본다.
   const { shown, error: photoError } = useShown(photo, 'color', 9);
   const [step, setStep] = useState<'frame' | 'cut' | 'check'>('frame');
@@ -256,7 +259,7 @@ export function CutEditor({ photo, initial, onSave, onKeep, onCancel }: Props) {
   }
 
   return (
-    <ScrollView style={{ backgroundColor: theme.paper }} contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
+    <ScrollView {...inputScroll} onLayout={reveal} style={{ backgroundColor: theme.paper }} contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
       <Ink style={receipt.center}>합계 조각</Ink>
       <CutPiece shown={shown} rect={draft.total} frame={base} angle={angle} maxHeight={140} />
       <TextInput
@@ -276,7 +279,8 @@ export function CutEditor({ photo, initial, onSave, onKeep, onCancel }: Props) {
         accessibilityLabel="상호 표기"
         placeholder="상호 (예: 이치란 라멘)"
       />
-      <TextInput style={inputStyle} value={draft.date} onChangeText={(date) => change({ date })} accessibilityLabel="영수증 날짜" placeholder="날짜" />
+      <TextInput style={inputStyle} value={draft.date} onChangeText={(text) => change({ date: formatDateInput(text) })}
+        accessibilityLabel="영수증 날짜" placeholder="날짜 (예: 20261206)" inputMode="numeric" />
       <TextInput
         style={inputStyle}
         value={draft.time}

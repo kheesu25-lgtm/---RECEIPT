@@ -11,10 +11,11 @@ import { useTheme } from './theme.ts';
 type Props = {
   event: WalletEvent;
   about: string | null;
+  locked?: boolean;
   onBill: (won: number | null) => void;
 };
 
-export function BillRow({ event, about, onBill }: Props) {
+export function BillRow({ event, about, onBill, locked }: Props) {
   const theme = useTheme();
   const billed = event.kind === 'spend' ? event.billed : undefined;
   const [open, setOpen] = useState(false);
@@ -35,18 +36,19 @@ export function BillRow({ event, about, onBill }: Props) {
 
   return (
     <>
-      <Pressable accessibilityRole="button" accessibilityLabel={`${describe(event)} 청구 원화`} hitSlop={6} onPress={toggle}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${describe(event)} 청구 원화`} hitSlop={6} disabled={locked} onPress={toggle}>
         <Ink muted style={receipt.about}>
           {about ? `${about} · ` : ''}
           <Ink muted style={[receipt.about, styles.link]}>{billed === undefined ? '청구 원화 적기' : '고치기'}</Ink>
         </Ink>
       </Pressable>
       {open && (
-        <View style={[styles.panel, { borderColor: theme.muted }]}>
+        <View pointerEvents={locked ? 'none' : 'auto'} aria-hidden={locked} style={[styles.panel, { borderColor: theme.muted }]}>
           <Ink style={receipt.center}>{event.kind === 'spend' && event.split ? '카드 앱에 청구된 전체 원화' : '카드 앱에 청구된 원화'}</Ink>
           <TextInput
             style={[styles.input, { color: theme.ink, borderColor: theme.muted }]}
             value={text}
+            editable={!locked}
             onChangeText={setText}
             onSubmitEditing={save}
             accessibilityLabel="청구 원화"

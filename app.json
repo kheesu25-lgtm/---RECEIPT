@@ -2,14 +2,18 @@
   "expo": {
     "name": "receipt cut",
     "slug": "receipt-cut",
+    "scheme": "receiptcut",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
+      "bundleIdentifier": "com.kheesu.receiptcut",
       "supportsTablet": false
     },
     "android": {
+      "package": "com.kheesu.receiptcut",
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -29,7 +33,20 @@
           "cameraPermission": "영수증을 찍어 오리기 위해 카메라를 사용합니다."
         }
       ],
-      "expo-font"
+      "expo-font",
+      ["expo-location", {
+        "locationWhenInUsePermission": "영수증을 찍은 장소를 여행 동선에 표시할 때 현재 위치를 사용합니다."
+      }],
+      ["expo-widgets", {
+        "enableAndroid": true,
+        "widgets": [{
+          "name": "MiniReceipt",
+          "displayName": "롤컷 미니 영수증",
+          "description": "여행 경비와 남은 현금을 보고 영수증을 찍어요.",
+          "ios": { "supportedFamilies": ["systemSmall", "accessoryRectangular", "accessoryCircular", "accessoryInline"], "contentMarginsDisabled": true, "initialLayout": "./src/widget/MiniReceipt.ios.tsx" },
+          "android": { "minWidth": 130, "minHeight": 135, "targetCellWidth": 2, "targetCellHeight": 2, "resizeMode": "none", "initialLayout": "./src/widget/MiniReceipt.android.tsx" }
+        }]
+      }]
     ]
   }
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Easing, PanResponder, Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { ROLLCUT } from '../domain/rollcut.ts';
 import { Barcode } from './Barcode.tsx';
@@ -8,39 +8,71 @@ import { Ink, Rule, styles as receipt } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
 import { TornEdge } from './TornEdge.tsx';
 
-/** 시작 화면이 저절로 넘어가기까지의 시간 */
-const SHOWN_FOR = 2600;
+const OPEN_DISTANCE = 72;
+const webDragStyle = Platform.OS === 'web' ? { touchAction: 'none', userSelect: 'none' } as ViewStyle : undefined;
 
-/** 앱을 켤 때마다 잠깐 보이는 화면. 롤컷이 담긴 영수증이 출력구에서 내려온다. 누르면 바로 넘어간다. */
+/** 롤컷 영수증을 당겨 앱을 연다. */
 export function Splash({ onDone }: { onDone: () => void }) {
   const theme = useTheme();
   const [width, setWidth] = useState(0);
+  const [torn, setTorn] = useState(false);
   const printed = useRef(new Animated.Value(0)).current;
+  const pull = useRef(new Animated.Value(0)).current;
+  const falling = useRef(new Animated.Value(0)).current;
+  const opening = useRef(false);
 
   useEffect(() => {
-    Animated.timing(printed, { toValue: 1, duration: 700, useNativeDriver: Platform.OS !== 'web' }).start();
-    const timer = setTimeout(onDone, SHOWN_FOR);
-    return () => clearTimeout(timer);
-  }, []);
+    const print = Animated.timing(printed, { toValue: 1, duration: 700, useNativeDriver: false });
+    print.start();
+    return () => print.stop();
+  }, [printed]);
 
   const slide = printed.interpolate({ inputRange: [0, 1], outputRange: [-360, 0] });
+  const tear = () => {
+    if (opening.current) return;
+    opening.current = true;
+    setTorn(true);
+    Animated.timing(falling, { toValue: 1, duration: 510, easing: Easing.in(Easing.quad), useNativeDriver: false })
+      .start(({ finished }) => { if (finished) onDone(); });
+  };
+  const resetPull = () => Animated.spring(pull, { toValue: 0, useNativeDriver: false }).start();
+  const drag = PanResponder.create({
+    onMoveShouldSetPanResponder: (_, { dy }) => !opening.current && dy > 6,
+    onPanResponderGrant: () => pull.stopAnimation(),
+    onPanResponderMove: (_, { dy }) => pull.setValue(Math.max(0, Math.min(96, dy))),
+    onPanResponderRelease: (_, { dy }) => {
+      if (dy < OPEN_DISTANCE) {
+        resetPull();
+        return;
+      }
+      tear();
+    },
+    onPanResponderTerminate: resetPull,
+  });
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="시작 화면 넘기기"
-      onPress={onDone}
-      style={[styles.screen, { backgroundColor: theme.screen }]}
-    >
+    <View style={[styles.screen, { backgroundColor: theme.screen }]}>
       <View style={styles.printer}>
         <View style={[styles.slot, { backgroundColor: theme.accent }]} />
-        <View style={styles.outlet}>
-          <Animated.View style={{ transform: [{ translateY: slide }] }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+        <View style={[styles.outlet, webDragStyle]} {...drag.panHandlers}
+          accessible accessibilityRole="adjustable" accessibilityLabel="영수증을 아래로 당겨 앱 열기"
+          accessibilityActions={[{ name: 'increment', label: '앱 열기' }]}
+          onAccessibilityAction={(event) => { if (event.nativeEvent.actionName === 'increment') tear(); }}>
+          <Animated.View pointerEvents="none" style={[styles.feed, { backgroundColor: theme.paper, height: torn ? 8 : pull }]} />
+          {torn && <View pointerEvents="none" style={styles.feedEdge}><TornEdge width={width} color={theme.paper} /></View>}
+          <Animated.View style={{
+            opacity: falling.interpolate({ inputRange: [0, 0.75, 1], outputRange: [1, 1, 0] }),
+            transform: [
+              { translateY: Animated.add(Animated.add(slide, pull), Animated.multiply(falling, 280)) },
+            ],
+          }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+            {torn && <View pointerEvents="none" style={styles.topEdge}><TornEdge width={width} color={theme.paper} /></View>}
             <View style={[styles.paper, { backgroundColor: theme.paper }]}>
               <Ink style={[receipt.title, { color: theme.accent }]}>RECEIPT CUT</Ink>
               <Ink muted style={receipt.center}>영수증을 오려 붙이는 여행일지</Ink>
               <Rule />
               <Ink style={styles.rollcut}>{ROLLCUT}</Ink>
+              <Ink muted style={receipt.center}>영수증을 아래로 당겨 시작</Ink>
               <Rule />
               <Barcode />
             </View>
@@ -48,7 +80,7 @@ export function Splash({ onDone }: { onDone: () => void }) {
           </Animated.View>
         </View>
       </View>
-    </Pressable>
+    </View>
   );
 }
 
@@ -57,7 +89,10 @@ const styles = StyleSheet.create({
   printer: { width: '100%', maxWidth: 320, alignSelf: 'center' },
   slot: { height: 14, borderRadius: 7 },
   // 종이는 막대 가운데에서 나와 아래쪽 절반을 덮는다. 그보다 위로 올라가 있는 부분은 보이지 않는다.
-  outlet: { overflow: 'hidden', marginHorizontal: 14, marginTop: -7, zIndex: 1 },
-  paper: { paddingHorizontal: 20, paddingTop: 28, paddingBottom: 18, gap: 8 },
+  outlet: { overflow: 'hidden', marginTop: -7, marginHorizontal: 14, paddingBottom: 376, marginBottom: -376, zIndex: 1 },
+  feed: { position: 'absolute', top: 0, left: 0, right: 0 },
+  feedEdge: { position: 'absolute', top: 8, left: 0, right: 0 },
+  topEdge: { position: 'absolute', top: -7, left: 0, right: 0, transform: [{ scaleY: -1 }] },
+  paper: { paddingHorizontal: 20, paddingTop: 28, paddingBottom: 34, gap: 8 },
   rollcut: { alignSelf: 'center', fontFamily: mono, fontSize: 30, lineHeight: 40, marginVertical: 24 },
 });

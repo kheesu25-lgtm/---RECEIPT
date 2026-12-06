@@ -8,6 +8,7 @@ import { isMember, isSplit, type Member } from './split.ts';
 import { isTape, type Tape } from './tape.ts';
 import { isDate, type Trip } from './trip.ts';
 import type { WalletEvent } from './types.ts';
+import { isVisitPoint, type VisitPoint } from './visits.ts';
 import { runWallet } from './wallet.ts';
 
 export const modes = ['color', 'mono', 'halftone'] as const;
@@ -53,6 +54,9 @@ export type TripRecord = {
   photoLayouts: Record<string, PhotoLayout>;
   /** 지출 id별 영수증 조각 */
   cuts: Record<string, Cut>;
+  /** 원본 영수증 사진 id별로 뒷면에 보관한 사진 id. */
+  receiptPhotos: Record<string, string[]>;
+  visitPoints: Record<string, VisitPoint>;
   /** 불러오거나 찍어 두고 아직 정리하지 않은 영수증 사진 id. 영수증 본문에는 놓지 않는다. */
   inbox: string[];
   /** 정리 전 사진에서 미리 잡아 둔 영수증 범위 */
@@ -85,6 +89,8 @@ export const initialState: SavedState = {
   separateCard: false,
   photoLayouts: {},
   cuts: {},
+  receiptPhotos: {},
+  visitPoints: {},
   inbox: [],
   inboxFrames: {},
   tapes: {},
@@ -160,6 +166,15 @@ function readRecord(data: any): TripRecord | null {
     ),
     cuts: Object.fromEntries(
       Object.entries(data.cuts ?? {}).filter((entry): entry is [string, Cut] => isCut(entry[1])),
+    ),
+    receiptPhotos: Object.fromEntries(
+      Object.entries(data.receiptPhotos ?? {}).flatMap(([id, value]) => {
+        const photos = [...new Set(texts(value))].filter((photo) => photo !== id);
+        return photos.length ? [[id, photos]] : [];
+      }),
+    ),
+    visitPoints: Object.fromEntries(
+      Object.entries(data.visitPoints ?? {}).filter((entry): entry is [string, VisitPoint] => isVisitPoint(entry[1])),
     ),
     tapes: Object.fromEntries(
       Object.entries(data.tapes ?? {}).filter((entry): entry is [string, Tape] => isTape(entry[1])),

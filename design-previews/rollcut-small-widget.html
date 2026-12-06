@@ -1,0 +1,72 @@
+<div class="viz-carousel viz-dotted-background" aria-label="롤컷 소형 위젯 시안" data-previous-label="이전 시안" data-next-label="다음 시안">
+  <section class="rc-small-stage" data-variant="미니 감열지" aria-label="미니 감열지">
+    <article class="rc-small" aria-label="미니 감열지 위젯">
+      <header><span>receipt cut</span><b aria-label="롤컷">(@・ω・)ノ</b></header>
+      <dl>
+        <div><dt>총 경비</dt><dd>¥50,000</dd></div>
+        <div><dt>지출 현금</dt><dd>¥18,400</dd></div>
+        <div><dt>남은 현금</dt><dd>¥31,600</dd></div>
+      </dl>
+      <button type="button"><i data-lucide="camera" aria-hidden="true"></i>영수증 찍기</button>
+    </article>
+  </section>
+  <section class="rc-small-stage" data-variant="현금 강조" aria-label="현금 강조" hidden>
+    <article class="rc-small rc-cash" aria-label="현금 강조 위젯">
+      <header><span>남은 현금</span><b aria-label="롤컷">(@・ω・)ノ</b></header>
+      <dl>
+        <div><dt class="sr-only">남은 현금</dt><dd>¥31,600</dd></div>
+        <div><dt>총 경비</dt><dd>¥50,000</dd></div>
+        <div><dt>지출 현금</dt><dd>¥18,400</dd></div>
+      </dl>
+      <button type="button"><i data-lucide="camera" aria-hidden="true"></i>영수증 찍기</button>
+    </article>
+  </section>
+</div>
+
+<style>
+  .rc-small-stage { padding: 24px 12px; }
+  .rc-small {
+    --paper: light-dark(#f8f7f3, #242320);
+    --ink: light-dark(#211f1c, #fffaf1);
+    --line: light-dark(#827d72, #aaa497);
+    --accent: light-dark(#bb370e, #ff936f);
+    --button: light-dark(#cf3b09, #ff936f);
+    --button-ink: light-dark(#fffaf1, #231711);
+    position: relative;
+    box-sizing: border-box;
+    width: 158px;
+    height: 158px;
+    margin: auto;
+    padding: 9px 9px 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    color: var(--ink);
+    background: var(--paper);
+    border-radius: 14px 14px 2px 2px;
+    box-shadow: 0 4px 12px light-dark(#211b1824, #0006);
+    font: 12px/1.25 D2Coding, 'Malgun Gothic', ui-monospace, monospace;
+  }
+  .rc-small::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 -4px;
+    height: 4px;
+    background:
+      linear-gradient(135deg, var(--paper) 25%, transparent 26%) 0 0 / 8px 8px repeat-x,
+      linear-gradient(225deg, var(--paper) 25%, transparent 26%) 0 0 / 8px 8px repeat-x;
+  }
+  .rc-small header { display: flex; justify-content: space-between; align-items: baseline; gap: 3px; border-bottom: 1px dashed var(--line); padding-bottom: 5px; }
+  .rc-small header span { font-size: 11px; font-weight: 700; white-space: nowrap; }
+  .rc-small header b { color: var(--accent); font-size: 11px; white-space: nowrap; }
+  .rc-small dl { margin: 0; display: grid; gap: 4px; }
+  .rc-small dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 3px; }
+  .rc-small dt, .rc-small dd { margin: 0; white-space: nowrap; }
+  .rc-small dd { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .rc-small:not(.rc-cash) dl > div:last-child { color: var(--accent); border-top: 1px dashed var(--line); padding-top: 4px; }
+  .rc-cash dl > div:first-child { justify-content: flex-start; border-bottom: 1px dashed var(--line); padding-bottom: 3px; }
+  .rc-cash dl > div:first-child dd { color: var(--accent); font-size: 19px; }
+  .rc-small button { display: flex; justify-content: center; align-items: center; gap: 5px; box-sizing: border-box; min-height: 44px; border: 0; border-radius: 3px; background: var(--button); color: var(--button-ink); font: inherit; font-weight: 700; }
+  .rc-small button:active { filter: brightness(.9); }
+  .rc-small button svg { width: 14px; height: 14px; }
+</style>
