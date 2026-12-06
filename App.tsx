@@ -25,7 +25,7 @@ import {
 } from './src/domain/trip.ts';
 import { myShareOf, splitNote } from './src/domain/split.ts';
 import type { WalletEvent } from './src/domain/types.ts';
-import { visitsOf } from './src/domain/visits.ts';
+import { eventPointKey, manualVisitsOf, sortVisits, visitsOf, type VisitPoint } from './src/domain/visits.ts';
 import { runWallet } from './src/domain/wallet.ts';
 import { boldFace, Chip } from './src/ui/Chip.tsx';
 import { ColorPicker } from './src/ui/ColorPicker.tsx';
@@ -720,9 +720,13 @@ function Main({ saved: store, captureRequest }: { saved: ReturnType<typeof useSa
     celebrate();
   };
 
-  const addEvent = (event: WalletEvent) => {
-    const next = [...events, { ...event, id: newId() }];
-    update(() => ({ events: next }));
+  const addEvent = (event: WalletEvent, point?: VisitPoint) => {
+    const id = newId();
+    const next = [...events, { ...event, id }];
+    update((current) => ({
+      events: next,
+      ...(point ? { visitPoints: { ...current.visitPoints, [eventPointKey(id)]: point } } : {}),
+    }));
     if (tab === 'pre' && (isPrepaid(event) || event.kind === 'openingCash')) {
       setMenu(undefined);
     } else {
@@ -739,7 +743,11 @@ function Main({ saved: store, captureRequest }: { saved: ReturnType<typeof useSa
   const removeEvent = (event: WalletEvent) =>
     update((current) => {
       const { [event.id ?? '']: cut, ...cuts } = current.cuts;
-      const remaining = { events: current.events.filter((item) => item !== event), cuts };
+      const remaining = {
+        events: current.events.filter((item) => item !== event),
+        cuts,
+        ...(event.id ? { visitPoints: without(current.visitPoints, eventPointKey(event.id)) } : {}),
+      };
       if (!cut || !current.receiptPhotos[cut.photoId]?.length) return remaining;
       return {
         ...remaining,
@@ -925,7 +933,7 @@ function Main({ saved: store, captureRequest }: { saved: ReturnType<typeof useSa
     return (
       <ThemeContext.Provider value={theme}>
         {stageScreen === 'visits' ? (
-          <TripVisits visits={visitsOf(receipts, state.visitPoints)} onBack={() => setStageScreen(undefined)} />
+          <TripVisits visits={sortVisits([...visitsOf(receipts, state.visitPoints), ...manualVisitsOf(events, state.cuts, state.visitPoints)])} onBack={() => setStageScreen(undefined)} />
         ) : stageScreen === 'widget' ? (
           <WidgetPreview snapshot={widgetSnapshot(events, country.currency, theme)}
             capturing={capturingFromStages} notice={photoError}
@@ -1508,6 +1516,7 @@ function Main({ saved: store, captureRequest }: { saved: ReturnType<typeof useSa
               members={state.members}
               myName={state.myName}
               onAdd={addEvent}
+              mapStart={Object.values(state.visitPoints)[0]}
               onAddPlan={addPlan}
             />
           </Sheet>

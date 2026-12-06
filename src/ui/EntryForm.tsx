@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { countries, formatMoney, parseAmount, type Country } from '../domain/countries.ts';
@@ -7,7 +7,11 @@ import { formatRate, parseRate, rateUnit, wonOf } from '../domain/rate.ts';
 import { buildSplit, draftOf, type Member, type SplitDraft } from '../domain/split.ts';
 import { formatDateInput, isDate } from '../domain/trip.ts';
 import type { PrepaidCategory, WalletEvent } from '../domain/types.ts';
+import type { VisitPoint } from '../domain/visits.ts';
 import { Chip, mono } from './Chip.tsx';
+// 확장자를 빼야 웹에서 currentPoint.web.ts가 선택된다.
+import { currentPoint } from './currentPoint';
+import PointPicker from './PointPicker.tsx';
 import { KaoInput } from './KaoInput.tsx';
 import { SplitPicker } from './SplitPicker.tsx';
 import { useTheme } from './theme.ts';
@@ -23,7 +27,10 @@ export const today = () => {
 type Props = {
   country: Country;
   defaultDate: string;
-  onAdd: (event: WalletEvent) => void;
+  /** 동선에 올릴 위치를 골랐으면 point로 함께 넘긴다. */
+  onAdd: (event: WalletEvent, point?: VisitPoint) => void;
+  /** 위치 고르기 지도가 처음 보여 줄 곳. 이 여행에서 이미 찍힌 위치. */
+  mapStart?: VisitPoint;
   onAddPlan: (plan: Omit<Plan, 'id'>) => void;
   initialKind?: Kind;
   locked?: boolean;
@@ -33,7 +40,7 @@ type Props = {
 };
 
 /** 영수증이 없어도 지출·사전비용(항공·숙소·티켓 등)·가져간 돈·환전·일정을 직접 적는다. */
-export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind = 'spend', locked = false, members, myName }: Props) {
+export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind = 'spend', locked = false, members, myName, mapStart }: Props) {
   // null이면 나누지 않는 지출이다.
   const [sharing, setSharing] = useState<SplitDraft | null>(null);
   const [time, setTime] = useState('');
@@ -49,6 +56,10 @@ export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind 
   const [rate, setRate] = useState('');
   const [memo, setMemo] = useState('');
   const [error, setError] = useState('');
+  const [point, setPoint] = useState<VisitPoint>();
+  const [picking, setPicking] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [locationNote, setLocationNote] = useState('');
 
   const theme = useTheme();
   const inputStyle = [styles.input, { color: theme.ink, borderColor: theme.muted }];
@@ -133,7 +144,7 @@ export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind 
       if (rated && rate.trim() && typed === null) return setError(badRate);
       onAdd({ ...entry, kind: 'openingCash', ...(typed ? { rate: typed } : {}) });
     } else {
-      onAdd({ ...entry, kind: 'spend', method, memo: memo.trim() || undefined, ...shared });
+      onAdd({ ...entry, kind: 'spend', method, memo: memo.trim() || undefined, ...shared }, point);
     }
 
     setTime('');
@@ -143,7 +154,25 @@ export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind 
     setMemo('');
     setSharing(null);
     setError('');
+    setPoint(undefined);
+    setPicking(false);
+    setLocationNote('');
   };
+
+  const locate = async () => {
+    setLocating(true);
+    setLocationNote('');
+    const found = await currentPoint();
+    setLocating(false);
+    if (found) setPoint(found);
+    else setLocationNote('지금 위치를 읽지 못했어요. 위치 권한을 확인하거나 지도에서 골라 주세요.');
+  };
+  const pick = async (latitude: number, longitude: number) => {
+    setLocationNote('');
+    setPoint({ latitude, longitude });
+  };
+  // 지도가 다시 만들어지지 않도록 처음 위치는 값이 같으면 그대로 둔다.
+  const pickerStart = useMemo(() => mapStart, [mapStart?.latitude, mapStart?.longitude]);
 
   return (
     <View style={styles.form}>
@@ -234,6 +263,24 @@ export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind 
           </View>
         </>
       )}
+      {activeKind === 'spend' && (
+        <>
+          <Text style={[styles.hint, { color: theme.ink }]}>동선 위치 (선택)</Text>
+          <View style={styles.chips}>
+            <Chip label={locating ? '위치 읽는 중…' : '지금 위치로 등록'} selected={false} onPress={() => { void locate(); }} />
+            <Chip label={picking ? '지도 접기' : '지도에서 위치 고르기'} selected={picking} onPress={() => setPicking((open) => !open)} />
+            {point && <Chip label="위치 지우기" selected={false} onPress={() => setPoint(undefined)} />}
+          </View>
+          {picking && (
+            <>
+              <PointPicker start={pickerStart} accent={theme.accent} onPick={pick} dom={{ style: styles.pickerMap, scrollEnabled: false }} />
+              <Text style={[styles.hint, { color: theme.ink }]}>지도를 눌러 위치를 정해요. 지도를 볼 때만 인터넷 연결이 필요해요.</Text>
+            </>
+          )}
+          {point && <Text style={[styles.hint, { color: theme.ink }]}>{`위치 등록됨 (${point.latitude.toFixed(4)}, ${point.longitude.toFixed(4)})`}</Text>}
+          {!!locationNote && <Text style={[styles.error, { color: theme.error }]}>{locationNote}</Text>}
+        </>
+      )}
       {(activeKind === 'spend' || activeKind === 'prepaid') && members.length > 0 && (
         <>
           <View style={styles.chips}>
@@ -255,4 +302,6 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   input: { borderWidth: 1, borderColor: '#777', padding: 10, fontFamily: mono, fontSize: 14, color: '#111' },
   error: { fontFamily: mono, fontSize: 13 },
+  hint: { fontFamily: mono, fontSize: 13 },
+  pickerMap: { width: '100%', height: 300, flex: 0 },
 });

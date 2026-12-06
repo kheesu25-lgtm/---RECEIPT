@@ -1,5 +1,6 @@
 import { photoStamp } from './photoTime.ts';
 import type { Receipt } from './receipts.ts';
+import type { WalletEvent } from './types.ts';
 
 export type VisitPoint = { latitude: number; longitude: number };
 
@@ -19,10 +20,39 @@ export function visitPointFromExif(exif?: Record<string, unknown> | null): Visit
   return isVisitPoint(point) ? point : undefined;
 }
 
-export function visitsOf(receipts: readonly Receipt[], points: Readonly<Record<string, VisitPoint>>) {
+/** 일자별로 묶는다. 이미 날짜·시각 순으로 정렬된 방문을 받아 순서를 그대로 지키고, 번호는 그날 안에서 1부터 센다. */
+export function visitsByDate<T extends { date: string }>(visits: readonly T[]): { date: string; items: (T & { number: number })[] }[] {
+  const days: { date: string; items: (T & { number: number })[] }[] = [];
+  for (const visit of visits) {
+    const last = days[days.length - 1];
+    const day = last && last.date === visit.date ? last : (days.push({ date: visit.date, items: [] }), days[days.length - 1]);
+    day.items.push({ ...visit, number: day.items.length + 1 });
+  }
+  return days;
+}
+
+export type Visit = { id: string; date: string; time?: string; label: string; point?: VisitPoint };
+
+/** 사진이 없는 직접 입력 지출의 위치는 사진 위치와 섞이지 않도록 이 키로 저장한다. */
+export const eventPointKey = (eventId: string) => `event:${eventId}`;
+
+const byTime = (a: Visit, b: Visit) => a.date.localeCompare(b.date) || (a.time ?? '99:99').localeCompare(b.time ?? '99:99');
+
+/** 사진 없이 직접 적은 지출 가운데 위치를 등록한 것만 방문으로 본다. 사전비용은 현장에 간 것이 아니라 뺀다. */
+export function manualVisitsOf(events: readonly WalletEvent[], cuts: Readonly<Record<string, unknown>>, points: Readonly<Record<string, VisitPoint>>): Visit[] {
+  return events.flatMap((event) => {
+    const point = event.kind === 'spend' && event.id ? points[eventPointKey(event.id)] : undefined;
+    if (event.kind !== 'spend' || !event.id || event.prepaid || cuts[event.id] || !point) return [];
+    return [{ id: event.id, date: event.date, time: event.time || undefined, label: event.memo?.trim() || '직접 입력 지출', point }];
+  });
+}
+
+export const sortVisits = (visits: readonly Visit[]): Visit[] => [...visits].sort(byTime);
+
+export function visitsOf(receipts: readonly Receipt[], points: Readonly<Record<string, VisitPoint>>): Visit[] {
   return receipts.map(({ event, cut }) => {
     const stamp = photoStamp(cut.photoId);
     const time = event.time || (stamp?.endsWith('찍음') ? stamp.slice(11, 16) : undefined);
     return { id: event.id, date: event.date, time, label: event.memo?.trim() || '영수증', point: points[cut.photoId] };
-  }).sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? '99:99').localeCompare(b.time ?? '99:99'));
+  }).sort(byTime);
 }
