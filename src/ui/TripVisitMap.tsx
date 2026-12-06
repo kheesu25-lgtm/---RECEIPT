@@ -6,7 +6,8 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 
 import type { VisitPoint } from '../domain/visits.ts';
 
-export const MAP_HEIGHT = 340;
+// 'use dom' 모듈은 기본 내보내기 하나만 둘 수 있어서 내보내지 않는다. 높이를 바꾸면 TripVisits.tsx의 embeddedMap도 함께 바꾼다.
+const MAP_HEIGHT = 340;
 
 export type MapStop = VisitPoint & { number: number; label: string };
 
