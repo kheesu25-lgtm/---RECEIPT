@@ -1549,10 +1549,20 @@ function Main({ saved: store, captureRequest }: { saved: ReturnType<typeof useSa
               setEditingDecor(true);
               setMenu(undefined);
             }} />
-            <Chip label="텍스트 이모티콘 붙이기" selected onPress={() => setMenu({ type: 'emoticon' })} />
-            <Chip label="별점 붙이기 (5점 만점)" selected onPress={() => setMenu({ type: 'rating' })} />
-            <View style={styles.chips}>
-              <Chip
+            <Chip label="사진 추가" selected onPress={async () => {
+              setMenu(undefined);
+              if (focus === 'pre') setPreChoice(true);
+              const [photo] = await addToPage(focus);
+              if (photo) {
+                setEditingDecor(true);
+                setSelectedId(photo.id);
+              }
+            }} />
+            <View style={styles.decorGrid}>
+              <View style={styles.decorCell}><Chip fill label="텍스트 이모티콘 붙이기" selected={false} onPress={() => setMenu({ type: 'emoticon' })} /></View>
+              <View style={styles.decorCell}><Chip fill label="별점 붙이기" selected={false} onPress={() => setMenu({ type: 'rating' })} /></View>
+              <View style={styles.decorCell}><Chip
+                fill
                 label="마스킹 테이프 붙이기"
                 selected={false}
                 onPress={() => {
@@ -1564,8 +1574,9 @@ function Main({ saved: store, captureRequest }: { saved: ReturnType<typeof useSa
                   setSelectedId(id);
                   setMenu(undefined);
                 }}
-              />
-              <Chip
+              /></View>
+              <View style={styles.decorCell}><Chip
+                fill
                 label="형광펜 칠하기"
                 selected={false}
                 onPress={() => {
@@ -1574,17 +1585,8 @@ function Main({ saved: store, captureRequest }: { saved: ReturnType<typeof useSa
                   setMarker({ color: 0, at: focus });
                   setMenu(undefined);
                 }}
-              />
+              /></View>
             </View>
-            <Chip label="사진 추가" selected={false} onPress={async () => {
-              setMenu(undefined);
-              if (focus === 'pre') setPreChoice(true);
-              const [photo] = await addToPage(focus);
-              if (photo) {
-                setEditingDecor(true);
-                setSelectedId(photo.id);
-              }
-            }} />
             <Chip label="테마·표시 설정" selected={false} onPress={() => setMenu({ type: 'decorSettings' })} />
           </Sheet>
         )}
@@ -1728,4 +1730,7 @@ const styles = StyleSheet.create({
   foot: { paddingHorizontal: 24, paddingBottom: 24, gap: 8 },
   bar: { borderTopWidth: 2, padding: 10, gap: 6 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
+  /** 꾸미기 메뉴의 같은 크기 네모 2×2 */
+  decorGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignSelf: 'stretch' },
+  decorCell: { width: '48.5%', flexGrow: 1 },
 });

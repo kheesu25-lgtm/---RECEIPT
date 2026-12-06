@@ -15,9 +15,11 @@ type Props = {
   accessibilityLabel?: string;
   /** 위아래 막대처럼 누르기 쉬운 높이가 필요한 곳 */
   tall?: boolean;
+  /** 놓인 칸의 폭과 높이를 가득 채운다. 같은 크기의 네모로 늘어놓을 때 쓴다. */
+  fill?: boolean;
 };
 
-export function Chip({ label, selected, onPress, tall, accessibilityLabel }: Props) {
+export function Chip({ label, selected, onPress, tall, fill, accessibilityLabel }: Props) {
   const theme = useTheme();
   return (
     <Pressable
@@ -27,7 +29,7 @@ export function Chip({ label, selected, onPress, tall, accessibilityLabel }: Pro
       onPress={onPress}
       // 보이는 크기보다 조금 넓게 눌리게 한다.
       hitSlop={tall ? 6 : undefined}
-      style={[styles.chip, tall && styles.tall, { borderColor: theme.accent }, selected && { backgroundColor: theme.accent }]}
+      style={[styles.chip, tall && styles.tall, fill && styles.fill, { borderColor: theme.accent }, selected && { backgroundColor: theme.accent }]}
     >
       <Text lineBreakStrategyIOS="hangul-word" style={[styles.text, { color: selected ? theme.onAccent : theme.ink }]}>{print(label)}</Text>
     </Pressable>
@@ -37,5 +39,6 @@ export function Chip({ label, selected, onPress, tall, accessibilityLabel }: Pro
 const styles = StyleSheet.create({
   chip: { maxWidth: '100%', flexShrink: 1, borderWidth: 1, paddingVertical: 6, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center' },
   tall: { minHeight: 32, justifyContent: 'center', paddingHorizontal: 12 },
+  fill: { width: '100%', alignSelf: 'stretch' },
   text: { maxWidth: '100%', fontFamily: mono, fontSize: 13, lineHeight: 19, textAlign: 'center' },
 });
