@@ -38,6 +38,7 @@ import { EntryForm, today, type Kind } from './src/ui/EntryForm.tsx';
 import { FriendsScreen } from './src/ui/FriendsScreen.tsx';
 import { Home } from './src/ui/Home.tsx';
 import { TripStages, type TripStage } from './src/ui/TripStages.tsx';
+import { TripSettlement } from './src/ui/TripSettlement.tsx';
 import { TripVisits } from './src/ui/TripVisits.tsx';
 import { WidgetPreview } from './src/ui/WidgetPreview.tsx';
 import { MyEmoticons } from './src/ui/KaoInput.tsx';
@@ -148,7 +149,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
   // 앱을 열면 여행 목록이 먼저 보이고, 고정한 여행이 있으면 바로 메인 페이지로 간다.
   const [atHome, setAtHome] = useState(true);
   const [atStages, setAtStages] = useState(false);
-  const [stageScreen, setStageScreen] = useState<'widget' | 'visits' | 'pre'>();
+  const [stageScreen, setStageScreen] = useState<'widget' | 'visits' | 'pre' | 'total'>();
   const [capturingFromStages, setCapturingFromStages] = useState(false);
   // 처음 보여줄 화면을 정했는지
   const [launched, setLaunched] = useState(false);
@@ -323,13 +324,13 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
   };
 
   const openStage = (stage: TripStage) => {
-    if (stage === 'visits' || stage === 'pre') {
+    if (stage !== 'during') {
       setStageScreen(stage);
       return;
     }
     setAtStages(false);
     setStageScreen(undefined);
-    openTab(stage === 'during' ? `day:${days.includes(now) ? now : days[0]}` : stage);
+    openTab(`day:${days.includes(now) ? now : days[0]}`);
   };
 
   /** 마지막 일차 다음 날을 만들고 그 탭을 연다. */
@@ -461,7 +462,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
     if (Platform.OS !== 'android') return;
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
       if (atHome) return false;
-      if (atStages) {
+      if (atStages && share === null) {
         if (!capturingFromStages) {
           if (stageScreen) setStageScreen(undefined);
           else setAtHome(true);
@@ -792,8 +793,8 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
   };
 
   // 이 함수가 만드는 요소는 ThemeContext 안에서 그려지므로 같은 테마를 쓴다.
-  const actionsFor = (photosAt: (anchor: string) => ReactNode[]): TimelineActions => ({
-    readOnly: preview,
+  const actionsFor = (photosAt: (anchor: string) => ReactNode[], readOnly = preview): TimelineActions => ({
+    readOnly,
     locked: decorating,
     about: aboutOf,
     splitNote: (e) => {
@@ -814,7 +815,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
           label={(e.kind === 'spend' && e.memo) || ''}
           amount={formatMoney(myShareOf(e), e.currency)}
           about={aboutOf(e)}
-          readOnly={preview || decorating}
+          readOnly={readOnly || decorating}
           onOpen={() => setViewing(e.id)}
         />
       );
@@ -888,7 +889,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
   };
   const closePreview = () => {
     setShare(null);
-    if (view === 'roll') jump(focus);
+    if (!atStages && view === 'roll') jump(focus);
   };
   const save = async () => {
     setSaving(true);
@@ -955,7 +956,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
     );
   }
 
-  if (atStages) {
+  if (atStages && !preview) {
     return (
       <ThemeContext.Provider value={theme}>
         {stageScreen === 'pre' ? (
@@ -975,6 +976,9 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
             onRemoveEvent={(event) => update((current) => ({ events: current.events.filter((item) => item !== event) }))}
             onSaveDates={saveDates}
           />
+        ) : stageScreen === 'total' ? (
+          <TripSettlement currency={country.currency} dataFor={dataFor} actions={actionsFor(() => [], true)}
+            onBack={() => setStageScreen(undefined)} onShare={() => openPreview('total')} />
         ) : stageScreen === 'visits' ? (
           <TripVisits visits={sortVisits([...visitsOf(receipts, state.visitPoints), ...manualVisitsOf(events, state.cuts, state.visitPoints)])} onBack={() => setStageScreen(undefined)} />
         ) : stageScreen === 'widget' ? (

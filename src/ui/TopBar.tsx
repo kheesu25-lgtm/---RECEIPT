@@ -39,10 +39,11 @@ export function TopBar({ days, tab, events, today, onTab, onEdit, onShare, onSet
   const spent = spentOf(daySummary(events, 'JPY', summaryDate).today);
   const wallet = runWallet(events).get('JPY');
   const money = events.filter((e) => e.kind !== 'spend');
-  // 그날의 내역: 환전·가져간 돈은 +, 쓴 돈과 다시 바꾼 돈은 −. 시각 순.
+  // 그날의 내역을 최신순으로 보여준다. 시각이 같거나 없으면 나중에 입력한 기록이 먼저다.
   const ledger = events
     .filter((e) => e.date === summaryDate && e.currency === 'JPY')
-    .sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''))
+    .reverse()
+    .sort((a, b) => (b.time || '99:99').localeCompare(a.time || '99:99'))
     .map((e) => ({
       e,
       sign: e.kind === 'exchange' || e.kind === 'openingCash' ? 1 : -1,

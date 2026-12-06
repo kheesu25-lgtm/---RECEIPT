@@ -3,8 +3,9 @@
  */
 import { approxKrw } from './approx.ts';
 import { formatMoney } from './countries.ts';
+import { rateUnit } from './rate.ts';
 import { myShareOf, paidByOther } from './split.ts';
-import type { WalletEvent } from './types.ts';
+import type { Exchange, WalletEvent } from './types.ts';
 
 /** 내 카드로 낸 외화 지출에만 청구 원화를 적는다. */
 export const canBill = (event: WalletEvent) =>
@@ -16,7 +17,29 @@ export function billedShare(event: WalletEvent): number | null {
   return Math.round((event.billed * myShareOf(event)) / event.amount);
 }
 
-export type Won = { won: number; exact: boolean };
+export type Won = { won: number; exact: boolean; exchangeBased?: true };
+
+/** 같은 환율로 마련한 현금만 썼으면 환전 기록의 실제 결제액을 기준으로 계산한다. */
+function matchingExchangeKrw(
+  events: readonly WalletEvent[], currency: string, total: number, spends: readonly WalletEvent[],
+): number | null {
+  const funds = events.filter((event) => event.currency === currency
+    && (event.kind === 'exchange' || event.kind === 'openingCash') && event.amount > 0);
+  const exchanges = funds.filter((event): event is Exchange => event.kind === 'exchange' && event.krw > 0);
+  if (!exchanges.length || exchanges.length !== funds.length) return null;
+  const unit = rateUnit(currency);
+  const rateOf = (exchange: Exchange) => exchange.rate ?? exchange.krw * unit / exchange.amount;
+  const rate = rateOf(exchanges[0]);
+  if (exchanges.some((exchange) => Math.abs(rateOf(exchange) - rate) > 1e-9)) return null;
+  const matching = spends.filter((event) => event.currency === currency);
+  if (!matching.length || matching.some((event) => event.kind !== 'spend' || event.method !== 'cash'
+    || paidByOther(event) || !exchanges.some((exchange) => exchange.date <= event.date))) return null;
+  const sum = matching.reduce((amount, event) => amount + myShareOf(event), 0);
+  const exchanged = exchanges.reduce((amount, exchange) => amount + exchange.amount, 0);
+  if (Math.abs(sum - total) >= 0.000001 || Math.abs(total) > exchanged) return null;
+  const paid = exchanges.reduce((amount, exchange) => amount + exchange.krw, 0);
+  return Math.round((total * paid) / exchanged);
+}
 
 /**
  * 외화 합계 total이 원화로 얼마인지. spends는 그 합계에 든 지출이다.
@@ -26,6 +49,8 @@ export function wonOf(
   events: readonly WalletEvent[], currency: string, total: number, spends: readonly WalletEvent[] = [],
 ): Won | null {
   if (total === 0) return null;
+  const exchangeWon = matchingExchangeKrw(events, currency, total, spends);
+  if (exchangeWon !== null) return { won: exchangeWon, exact: false, exchangeBased: true };
   let rest = total;
   let won = 0;
   for (const event of spends) {
@@ -43,8 +68,8 @@ export function wonOf(
 export function wonNote(events: readonly WalletEvent[], event: WalletEvent): string | null {
   const billed = billedShare(event);
   if (billed !== null) return billed === 0 ? null : `청구 ${formatMoney(billed, 'KRW')}`;
-  const found = wonOf(events, event.currency, myShareOf(event));
-  return found && `약 ${formatMoney(found.won, 'KRW')}`;
+  const found = wonOf(events, event.currency, myShareOf(event), [event]);
+  return found && `${found.exchangeBased ? '환전 기준' : '약'} ${formatMoney(found.won, 'KRW')}`;
 }
 
 /** 합계 아래의 원화 표시. 모두 청구된 금액이면 '약'을 붙이지 않는다. */
@@ -52,7 +77,7 @@ export function totalNote(
   events: readonly WalletEvent[], currency: string, total: number, spends?: readonly WalletEvent[],
 ): string | null {
   const found = wonOf(events, currency, total, spends);
-  return found && `${found.exact ? '청구' : '약'} ${formatMoney(found.won, 'KRW')}`;
+  return found && `${found.exchangeBased ? '환전 기준' : found.exact ? '청구' : '약'} ${formatMoney(found.won, 'KRW')}`;
 }
 
 /** 청구 원화를 적거나(won) 지운다(null). */

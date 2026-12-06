@@ -23,6 +23,16 @@ test('환율 기록이 없어도 청구 원화는 보인다', () => {
   assert.equal(wonNote([billed], billed), '청구 ₩9,420');
 });
 
+test('한 번 환전한 현금만 쓰면 실제 환전 결제액을 기준으로 표시한다', () => {
+  const exchanged = { ...exchange, krw: 95_000 } as WalletEvent;
+  assert.equal(wonNote([exchanged, cash], cash), '환전 기준 ₩19,000');
+  assert.equal(totalNote([exchanged, cash], 'JPY', 2_000, [cash]), '환전 기준 ₩19,000');
+  const sameRate = { ...exchanged, id: 'x2', amount: 5_000, krw: 47_500 } as WalletEvent;
+  assert.equal(wonNote([exchanged, sameRate, cash], cash), '환전 기준 ₩19,000');
+  const extra = { ...exchange, date: '2027-02-01', krw: 98_000 } as WalletEvent;
+  assert.equal(wonNote([exchanged, cash, extra], cash), '약 ₩19,600');
+});
+
 test('합계는 청구분을 그대로 더하고 나머지만 어림한다', () => {
   const [billed] = setBilled([card], 'c', 9_420);
   const events = [exchange, billed, cash];
