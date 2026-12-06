@@ -32,7 +32,7 @@ export function stickerChoices(
       source: `cut:${e.id}`,
       name: `${e.memo || '오린 영수증'} ${yen(myShareOf(e))}`,
       render: () => (
-        <CutSticker photo={original} cut={cut} mode={state.mode} label={e.memo ?? ''} amount={yen(myShareOf(e))} about={wonNote(state.events, e)} />
+        <CutSticker photo={original} totalPhoto={photos.find((p) => p.id === cut.totalPhotoId)} cut={cut} mode={state.mode} label={e.memo ?? ''} amount={yen(myShareOf(e))} about={wonNote(state.events, e)} />
       ),
     }];
   });

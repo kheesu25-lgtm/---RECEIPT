@@ -50,6 +50,24 @@
           "description": "여행 경비와 남은 현금을 보고 영수증을 찍어요.",
           "ios": { "supportedFamilies": ["systemSmall", "systemMedium", "accessoryRectangular", "accessoryCircular"], "contentMarginsDisabled": true, "initialLayout": "./src/widget/MiniReceipt.ios.tsx" },
           "android": { "minWidth": 120, "minHeight": 125, "targetCellWidth": 2, "targetCellHeight": 2, "resizeMode": "both", "initialLayout": "./src/widget/MiniReceipt.android.tsx" }
+        }, {
+          "name": "WideReceipt",
+          "displayName": "롤컷 가로 영수증",
+          "description": "남은 현금에서 여행 영수증을 열거나 바로 촬영해요.",
+          "ios": null,
+          "android": { "minWidth": 250, "minHeight": 125, "targetCellWidth": 4, "targetCellHeight": 2, "resizeMode": "vertical", "initialLayout": "./src/widget/WideReceipt.android.tsx" }
+        }, {
+          "name": "LockBalance",
+          "displayName": "롤컷 잠금화면 · 남은 현금",
+          "description": "남은 현금과 여행 경비를 보여주는 직사각형 위젯",
+          "ios": null,
+          "android": { "minWidth": 112, "minHeight": 68, "targetCellWidth": 2, "targetCellHeight": 1, "resizeMode": "both", "initialLayout": "./src/widget/LockBalance.android.tsx" }
+        }, {
+          "name": "LockCamera",
+          "displayName": "롤컷 잠금화면 · 영수증 찍기",
+          "description": "롤컷을 눌러 영수증을 찍는 원형 위젯",
+          "ios": null,
+          "android": { "minWidth": 52, "minHeight": 52, "targetCellWidth": 1, "targetCellHeight": 1, "resizeMode": "none", "initialLayout": "./src/widget/LockCamera.android.tsx" }
         }]
       }]
     ]

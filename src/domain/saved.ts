@@ -56,6 +56,8 @@ export type TripRecord = {
   cuts: Record<string, Cut>;
   /** 원본 영수증 사진 id별로 뒷면에 보관한 사진 id. */
   receiptPhotos: Record<string, string[]>;
+  /** receiptPhotos 가운데 긴 영수증의 이어진 장. 원본 사진 id별로 찍은 순서대로 둔다. */
+  receiptPages: Record<string, string[]>;
   visitPoints: Record<string, VisitPoint>;
   /** 불러오거나 찍어 두고 아직 정리하지 않은 영수증 사진 id. 영수증 본문에는 놓지 않는다. */
   inbox: string[];
@@ -90,6 +92,7 @@ export const initialState: SavedState = {
   photoLayouts: {},
   cuts: {},
   receiptPhotos: {},
+  receiptPages: {},
   visitPoints: {},
   inbox: [],
   inboxFrames: {},
@@ -140,6 +143,13 @@ function tidy(event: WalletEvent): WalletEvent {
   if ('split' in next && !isSplit(next.split)) delete next.split;
   if ('billed' in next && !(typeof next.billed === 'number' && Number.isInteger(next.billed) && next.billed > 0)) delete next.billed;
   if ('rate' in next && !(typeof next.rate === 'number' && Number.isFinite(next.rate) && next.rate > 0)) delete next.rate;
+  if (event.kind === 'spend' && event.gacha !== undefined) {
+    const gacha = event.gacha;
+    if (!gacha || !Number.isFinite(gacha.unitPrice) || gacha.unitPrice <= 0
+      || !Number.isSafeInteger(gacha.count) || gacha.count < 1
+      || Math.round(gacha.unitPrice * 1000) * gacha.count !== Math.round(event.amount * 1000)
+      || (gacha.result !== undefined && typeof gacha.result !== 'string')) delete next.gacha;
+  }
   return next as WalletEvent;
 }
 
@@ -149,6 +159,7 @@ function readRecord(data: any): TripRecord | null {
   runWallet(data.events.map(tidy)); // 금액이 계산 규칙에 맞지 않으면 예외가 난다.
   // 예전의 '기간 표기'는 여행 제목으로 옮긴다.
   const title = data.trip?.title ?? data.trip?.label;
+  const region = typeof data.trip?.region === 'string' ? data.trip.region.trim() : '';
   return {
     // 예전에 저장한 기록에는 id가 없어 붙여 준다.
     events: data.events.map((e: WalletEvent, i: number) => tidy(typeof e.id === 'string' ? e : { ...e, id: `saved-${i}` })),
@@ -156,6 +167,7 @@ function readRecord(data: any): TripRecord | null {
       startDate: isDate(String(data.trip?.startDate)) ? data.trip.startDate : '',
       endDate: isDate(String(data.trip?.endDate)) ? data.trip.endDate : '',
       ...(typeof title === 'string' && title ? { title } : {}),
+      ...(region ? { region } : {}),
     },
     dayNames: Object.fromEntries(
       Object.entries(data.dayNames ?? {}).filter((entry): entry is [string, string] => typeof entry[1] === 'string' && !!entry[1]),
@@ -171,6 +183,13 @@ function readRecord(data: any): TripRecord | null {
       Object.entries(data.receiptPhotos ?? {}).flatMap(([id, value]) => {
         const photos = [...new Set(texts(value))].filter((photo) => photo !== id);
         return photos.length ? [[id, photos]] : [];
+      }),
+    ),
+    receiptPages: Object.fromEntries(
+      Object.entries(data.receiptPages ?? {}).flatMap(([id, value]) => {
+        const archived = new Set(texts((data.receiptPhotos ?? {})[id]));
+        const pages = [...new Set(texts(value))].filter((photo) => photo !== id && archived.has(photo));
+        return pages.length ? [[id, pages]] : [];
       }),
     ),
     visitPoints: Object.fromEntries(

@@ -1,0 +1,193 @@
+<div class="viz-carousel viz-dotted-background" aria-label="페이지 전환용 롤컷 시안" data-previous-label="이전 시안" data-next-label="다음 시안">
+  <section class="rollcut-turn" data-variant="앞으로 · 오른쪽에서 왼쪽" aria-label="오른쪽 가장자리에서 왼쪽으로 밀 때">
+    <div class="rollcut-turn-phone" id="rollcut-retreat-preview">
+      <div class="rollcut-turn-page rollcut-turn-page-next">
+        <div class="rollcut-turn-title">나의 여행</div>
+        <div class="rollcut-turn-label">여행 전</div>
+        <div class="rollcut-turn-line"><span>사전 설정</span><span>›</span></div>
+        <div class="rollcut-turn-rule"></div>
+        <div class="rollcut-turn-label rollcut-turn-next-label">여행 중</div>
+        <div class="rollcut-turn-line"><span>우리의 영수증</span><span>›</span></div>
+      </div>
+      <span class="rollcut-turn-retreat" role="img" aria-label="오른쪽으로 물러나는 롤컷">=33(@・ω・)</span>
+    </div>
+    <button type="button" class="rollcut-turn-replay cursor-interaction" id="rollcut-retreat-replay">모션 다시 보기</button>
+  </section>
+  <section class="rollcut-turn" data-variant="뒤로 · 왼쪽에서 오른쪽" aria-label="왼쪽 가장자리에서 오른쪽으로 밀 때" hidden>
+    <div class="rollcut-turn-phone" id="rollcut-retreat-back-preview">
+      <div class="rollcut-turn-page">
+        <div class="rollcut-turn-title">우리의 영수증</div>
+        <div class="rollcut-turn-label">남은 현금</div><div class="rollcut-turn-cash">¥31,600</div>
+        <div class="rollcut-turn-rule"></div>
+        <div class="rollcut-turn-line"><span>라멘집</span><span>− ¥1,200</span></div>
+        <div class="rollcut-turn-line"><span>편의점</span><span>− ¥850</span></div>
+      </div>
+      <span class="rollcut-turn-retreat rollcut-turn-retreat-left" role="img" aria-label="왼쪽으로 물러나는 롤컷">(@・ω・)=33</span>
+    </div>
+    <button type="button" class="rollcut-turn-replay cursor-interaction" id="rollcut-retreat-back-replay">모션 다시 보기</button>
+  </section>
+  <section class="rollcut-turn" data-variant="종이 탭" aria-label="종이 탭" hidden>
+    <div class="rollcut-turn-phone">
+      <div class="rollcut-turn-under">
+        <div class="rollcut-turn-tab" aria-label="롤컷">(@・ω・)ノ<br>╰────╯</div>
+      </div>
+      <div class="rollcut-turn-page">
+        <div class="rollcut-turn-title">우리의 영수증</div>
+        <div class="rollcut-turn-label">남은 현금</div><div class="rollcut-turn-cash">¥31,600</div>
+        <div class="rollcut-turn-rule"></div>
+        <div class="rollcut-turn-line"><span>라멘집</span><span>− ¥1,200</span></div>
+        <div class="rollcut-turn-line"><span>편의점</span><span>− ¥850</span></div>
+      </div>
+    </div>
+  </section>
+  <section class="rollcut-turn" data-variant="롤컷 도장" aria-label="롤컷 도장" hidden>
+    <div class="rollcut-turn-phone">
+      <div class="rollcut-turn-under rollcut-turn-ink">
+        <div class="rollcut-turn-stamp" aria-label="롤컷">(@・ω・)ノ</div>
+      </div>
+      <div class="rollcut-turn-page">
+        <div class="rollcut-turn-title">우리의 영수증</div>
+        <div class="rollcut-turn-label">남은 현금</div><div class="rollcut-turn-cash">¥31,600</div>
+        <div class="rollcut-turn-rule"></div>
+        <div class="rollcut-turn-line"><span>라멘집</span><span>− ¥1,200</span></div>
+        <div class="rollcut-turn-line"><span>편의점</span><span>− ¥850</span></div>
+      </div>
+    </div>
+  </section>
+  <section class="rollcut-turn" data-variant="감열지 출력" aria-label="감열지 출력" hidden>
+    <div class="rollcut-turn-phone">
+      <div class="rollcut-turn-under">
+        <div class="rollcut-turn-printer" aria-label="출력구에서 나오는 롤컷 영수증">
+          <div class="rollcut-turn-slot"></div>
+          <div class="rollcut-turn-slip">(@・ω・)ノ<br>╰────╯</div>
+        </div>
+      </div>
+      <div class="rollcut-turn-page">
+        <div class="rollcut-turn-title">우리의 영수증</div>
+        <div class="rollcut-turn-label">남은 현금</div><div class="rollcut-turn-cash">¥31,600</div>
+        <div class="rollcut-turn-rule"></div>
+        <div class="rollcut-turn-line"><span>라멘집</span><span>− ¥1,200</span></div>
+        <div class="rollcut-turn-line"><span>편의점</span><span>− ¥850</span></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<style>
+  .rollcut-turn { padding: 20px 12px; }
+  .rollcut-turn-phone {
+    --desk: light-dark(#dedbd4, #34312d);
+    --paper: light-dark(#fbf9f3, #252320);
+    --ink: light-dark(#25211c, #fff8ec);
+    --soft-ink: light-dark(#665f54, #c9beb0);
+    --accent: light-dark(#b63815, #ff946d);
+    --rule: light-dark(#a49c8f, #8b8277);
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    width: min(100%, 332px);
+    height: 256px;
+    margin: auto;
+    border-radius: 14px;
+    background: var(--desk);
+    color: var(--ink);
+    font-family: D2Coding, 'Malgun Gothic', ui-monospace, monospace;
+  }
+  .rollcut-turn-under { position: absolute; inset: 0 auto 0 0; width: 43%; display: grid; place-items: center; }
+  .rollcut-turn-tab, .rollcut-turn-slip {
+    box-sizing: border-box;
+    padding: 12px 8px;
+    text-align: center;
+    background: var(--paper);
+    color: var(--accent);
+    font-size: 15px;
+    line-height: 1.28;
+    font-weight: 700;
+    white-space: nowrap;
+    box-shadow: 0 2px 8px light-dark(#28201928, #0007);
+  }
+  .rollcut-turn-tab::after {
+    content: '';
+    display: block;
+    width: 72%;
+    margin: 6px auto 0;
+    border-bottom: 1px dashed var(--rule);
+  }
+  .rollcut-turn-stamp {
+    padding: 5px 7px;
+    border: 1px dashed var(--accent);
+    color: var(--accent);
+    font-size: 14px;
+    font-weight: 700;
+    white-space: nowrap;
+    transform: rotate(-7deg);
+  }
+  .rollcut-turn-printer { width: min(90%, 108px); }
+  .rollcut-turn-slot { position: relative; z-index: 1; height: 6px; border-radius: 10px; background: var(--accent); }
+  .rollcut-turn-slip { margin: -3px 5px 0; padding: 9px 2px 6px; font-size: 13px; }
+  .rollcut-turn-page {
+    position: absolute;
+    inset: 0 auto 0 43%;
+    box-sizing: border-box;
+    width: 100%;
+    padding: 17px 15px;
+    background: var(--paper);
+    box-shadow: -4px 0 14px light-dark(#2820192c, #0007);
+  }
+  .rollcut-turn-page-next {
+    inset: 0 43% 0 auto;
+    padding-left: calc(43% + 15px);
+    box-shadow: 4px 0 14px light-dark(#2820192c, #0007);
+  }
+  .rollcut-turn-page-next .rollcut-turn-line { width: min(100%, 150px); }
+  .rollcut-turn-page-next .rollcut-turn-rule { margin-top: 9px; }
+  .rollcut-turn-next-label { margin-top: 9px; }
+  .rollcut-turn-retreat {
+    position: absolute;
+    left: 61%;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--accent);
+    font-size: clamp(12px, 4vw, 16px);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .rollcut-turn-retreat-left { left: auto; right: 61%; }
+  .rollcut-turn-replay {
+    display: block;
+    margin: 8px auto -8px;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 0;
+    background: transparent;
+    color: light-dark(#b63815, #ff946d);
+    text-decoration: underline;
+    font: inherit;
+  }
+  .rollcut-turn-title { color: var(--accent); font-size: 15px; font-weight: 700; margin-bottom: 18px; }
+  .rollcut-turn-label { color: var(--soft-ink); font-size: 12px; }
+  .rollcut-turn-cash { font-size: 21px; font-weight: 700; padding: 3px 0 8px; }
+  .rollcut-turn-rule { width: min(100%, 158px); border-bottom: 1px dashed var(--rule); }
+  .rollcut-turn-line { display: flex; width: min(calc(57% - 12px), 150px); justify-content: space-between; gap: 4px; padding-top: 9px; font-size: 11px; white-space: nowrap; }
+</style>
+
+<script>
+  for (const [name, direction] of [['rollcut-retreat', 1], ['rollcut-retreat-back', -1]]) {
+    const frame = document.getElementById(`${name}-preview`);
+    const replay = document.getElementById(`${name}-replay`);
+    const page = frame.querySelector('.rollcut-turn-page');
+    const rollcut = frame.querySelector('.rollcut-turn-retreat');
+    replay.addEventListener('click', () => {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      for (const part of [page, rollcut]) part.getAnimations().forEach((animation) => animation.cancel());
+      page.animate([{ transform: `translateX(${direction * 43}%)` }, { transform: 'translateX(0)' }],
+        { duration: 390, easing: 'cubic-bezier(.25,.75,.25,1)' });
+      rollcut.animate([
+        { transform: `translate(${direction * -38}px,-50%)`, opacity: 0, offset: 0 },
+        { transform: `translate(${direction * -24}px,-50%)`, opacity: 1, offset: .28 },
+        { transform: `translate(${direction * 3}px,-50%)`, opacity: 1, offset: .8 },
+        { transform: 'translate(0,-50%)', opacity: 1, offset: 1 },
+      ], { duration: 390, easing: 'ease-out' });
+    });
+  }
+</script>

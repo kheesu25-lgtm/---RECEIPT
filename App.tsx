@@ -35,6 +35,8 @@ import { ReceiptViewer } from './src/ui/ReceiptViewer.tsx';
 import { CutEditor, newDraft, type CutDraft, type CutResult } from './src/ui/CutEditor.tsx';
 import { EmoticonPicker, StampText, StampToolbar } from './src/ui/Emoticons.tsx';
 import { EntryForm, today, type Kind } from './src/ui/EntryForm.tsx';
+import { GachaForm } from './src/ui/GachaForm.tsx';
+import { EdgeBack } from './src/ui/EdgeBack.tsx';
 import { FriendsScreen } from './src/ui/FriendsScreen.tsx';
 import { Home } from './src/ui/Home.tsx';
 import { TripStages, type TripStage } from './src/ui/TripStages.tsx';
@@ -80,7 +82,10 @@ const SIDE = 24;
 type Menu =
   | { type: 'edit' | 'add' | 'share' | 'decor' | 'decorSettings' | 'title' | 'emoticon' | 'rating' | 'tripDates' }
   | { type: 'entry'; kind: Kind; date: string; locked?: boolean }
+  | { type: 'gacha'; date: string }
   | { type: 'dayName'; date: string };
+type StageScreen = 'widget' | 'visits' | 'pre' | 'total';
+type ForwardScreen = StageScreen | 'stages' | 'receipt';
 
 export default function App() {
   const saved = useSavedState();
@@ -121,6 +126,7 @@ export default function App() {
 function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSavedState>; widgetRequest: { id: number; kind: 'capture' | 'receipts' } }) {
   const { state, update, ready, notice } = store;
   const { mode, dotCell, events, trip } = state;
+  const destination = trip.region ? `${country.name} · ${trip.region}` : country.name;
   const setMode = (next: Mode) => update(() => ({ mode: next }));
   const theme = makeTheme(state);
   const widgetTrip = state.shelf.find((record) => record.id === state.currentId);
@@ -149,7 +155,8 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
   // 앱을 열면 여행 목록이 먼저 보이고, 고정한 여행이 있으면 바로 메인 페이지로 간다.
   const [atHome, setAtHome] = useState(true);
   const [atStages, setAtStages] = useState(false);
-  const [stageScreen, setStageScreen] = useState<'widget' | 'visits' | 'pre' | 'total'>();
+  const [stageScreen, setStageScreen] = useState<StageScreen>();
+  const [forwardScreens, setForwardScreens] = useState<ForwardScreen[]>([]);
   const [capturingFromStages, setCapturingFromStages] = useState(false);
   // 처음 보여줄 화면을 정했는지
   const [launched, setLaunched] = useState(false);
@@ -324,6 +331,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
   };
 
   const openStage = (stage: TripStage) => {
+    setForwardScreens([]);
     if (stage !== 'during') {
       setStageScreen(stage);
       return;
@@ -439,6 +447,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
     setAtHome(false);
     setAtStages(true);
     setStageScreen(undefined);
+    setForwardScreens([]);
     setVisit((n) => n + 1);
   };
 
@@ -453,9 +462,40 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
 
   /** 목록에서 보던 여행의 단계 선택으로 돌아간다. */
   const back = () => {
+    if (forwardScreens[0] === 'stages') {
+      forward();
+      return;
+    }
     setAtHome(false);
     setAtStages(true);
   };
+
+  const backFromStage = () => {
+    setForwardScreens((screens) => [stageScreen ?? 'stages', ...screens]);
+    if (stageScreen) setStageScreen(undefined);
+    else setAtHome(true);
+  };
+
+  const backFromReceipt = () => {
+    quiet();
+    setMenu(undefined);
+    setForwardScreens((screens) => ['receipt', ...screens]);
+    setAtStages(true);
+  };
+
+  const forward = () => {
+    const next = forwardScreens[0];
+    if (!next) return;
+    setForwardScreens((screens) => screens.slice(1));
+    setAtHome(false);
+    setAtStages(next !== 'receipt');
+    setStageScreen(next === 'stages' || next === 'receipt' ? undefined : next);
+    if (next === 'receipt' && tab === 'all') {
+      pending.current = focus;
+      setJumps((n) => n + 1);
+    }
+  };
+  const onForward = forwardScreens.length ? forward : undefined;
 
   // 안드로이드의 뒤로 가기는 열린 것을 먼저 닫고, 영수증에서는 여행 목록으로 간다.
   useEffect(() => {
@@ -463,10 +503,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
       if (atHome) return false;
       if (atStages && share === null) {
-        if (!capturingFromStages) {
-          if (stageScreen) setStageScreen(undefined);
-          else setAtHome(true);
-        }
+        if (!capturingFromStages) backFromStage();
         return true;
       }
       if (editing) setEditing(undefined);
@@ -480,7 +517,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
       else if (friends) setFriends(false);
       else if (share !== null) setShare(null);
       else if (editingDecor || marker) quiet();
-      else setAtStages(true);
+      else backFromReceipt();
       return true;
     });
     return () => listener.remove();
@@ -633,6 +670,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
       inbox: current.inbox.filter((id) => id !== photo.id),
       inboxFrames: without(current.inboxFrames, photo.id),
       receiptPhotos: without(current.receiptPhotos, photo.id),
+      receiptPages: without(current.receiptPages, photo.id),
       visitPoints: without(current.visitPoints, photo.id),
     }));
     setViewing(undefined);
@@ -648,7 +686,8 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
         date: event.date, time: event.time ?? '', amount: String(event.amount), label: event.memo ?? '', method: event.method,
         frame: cut.frame ?? WHOLE,
         store: cut.local ? cut.store : intoFrame(cut.store, cut.frame ?? WHOLE),
-        total: cut.local ? cut.total : intoFrame(cut.total, cut.frame ?? WHOLE),
+        total: cut.totalPhotoId || cut.local ? cut.total : intoFrame(cut.total, cut.frame ?? WHOLE),
+        totalPhotoId: cut.totalPhotoId,
       },
     });
   };
@@ -663,7 +702,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
   const archiveOf = (originalId: string, event?: WalletEvent) => ({
     photos: (state.receiptPhotos[originalId] ?? []).flatMap((id) => {
       const photo = photos.find((item) => item.id === id);
-      return photo ? [{ photo, attached: !!state.photoLayouts[id] }] : [];
+      return photo ? [{ photo, attached: !!state.photoLayouts[id], page: (state.receiptPages[originalId] ?? []).includes(id) }] : [];
     }),
     error: photoError,
     onRemove: async (photo: Photo) => {
@@ -675,17 +714,25 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
             ? { ...current.receiptPhotos, [originalId]: ids }
             : without(current.receiptPhotos, originalId),
           photoLayouts: without(current.photoLayouts, photo.id),
+          receiptPages: (() => {
+            const pages = (current.receiptPages[originalId] ?? []).filter((id) => id !== photo.id);
+            return pages.length ? { ...current.receiptPages, [originalId]: pages } : without(current.receiptPages, originalId);
+          })(),
         };
       });
       return true;
     },
-    onAdd: async () => {
-      const added = await addPhotos('photos');
+    onAdd: async (source: 'camera' | 'photos' = 'photos') => {
+      const added = await addPhotos(source);
       if (added.length) update((current) => ({
         receiptPhotos: {
           ...current.receiptPhotos,
           [originalId]: [...(current.receiptPhotos[originalId] ?? []), ...added.map((photo) => photo.id)],
         },
+        ...(source === 'camera' ? { receiptPages: {
+          ...current.receiptPages,
+          [originalId]: [...(current.receiptPages[originalId] ?? []), ...added.map((photo) => photo.id)],
+        } } : {}),
       }));
     },
     onToggleMain: event?.id ? (photo: Photo, attached: boolean) => {
@@ -729,6 +776,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
   const addEvent = (event: WalletEvent, point?: VisitPoint) => {
     const id = newId();
     const next = [...events, { ...event, id }];
+    const page = isPrepaid(event) ? 'pre' : sectionFor(event.date, next, planDates);
     update((current) => ({
       events: next,
       ...(point ? { visitPoints: { ...current.visitPoints, [eventPointKey(id)]: point } } : {}),
@@ -736,9 +784,25 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
     if (tab === 'pre' && (isPrepaid(event) || event.kind === 'openingCash')) {
       setMenu(undefined);
     } else {
-      jump(isPrepaid(event) ? 'pre' : sectionFor(event.date, next, planDates));
+      jump(page);
     }
     celebrate();
+    return { id, page };
+  };
+  const addGacha = async (event: WalletEvent, withPhoto: boolean) => {
+    const tripId = state.tripId;
+    const time = event.date === now ? new Date().toTimeString().slice(0, 5) : undefined;
+    const { id, page } = addEvent({ ...event, time });
+    if (!withPhoto) return;
+    const added = await addPhotos('photos');
+    if (!added.length) return;
+    const layouts = Object.fromEntries(added.map((photo) => [
+      photo.id, { ...defaultLayout, page, anchor: `event:${id}`, width: 0.65 },
+    ]));
+    update((current) => current.tripId === tripId
+      ? { photoLayouts: { ...current.photoLayouts, ...layouts } }
+      : { shelf: current.shelf.map((record) => record.id === tripId
+        ? { ...record, photoLayouts: { ...record.photoLayouts, ...layouts } } : record) });
   };
   /** 출발일과 여행 일수를 바꾼다. 기록이나 꾸밈이 있는 날짜가 빠지면 이유를 돌려준다. */
   const saveDates = (period: Pick<typeof trip, 'startDate' | 'endDate'>): string | undefined => {
@@ -809,6 +873,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
         <CutCard
           key={`cut-${e.id}`}
           photo={original}
+          totalPhoto={photos.find((p) => p.id === cut.totalPhotoId)}
           cut={cut}
           mode={mode}
           cell={dotCell}
@@ -946,6 +1011,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
           pinnedId={state.pinnedId}
           onPin={(id) => update(() => ({ pinnedId: id }))}
           onBack={back}
+          onForward={onForward}
           onNew={() => enter(startTrip(state, allIds, `trip-${newId()}`))}
           onOpen={(id) => enter(openTrip(state, id, allIds))}
           onDelete={deleteTrip}
@@ -959,9 +1025,13 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
   if (atStages && !preview) {
     return (
       <ThemeContext.Provider value={theme}>
+        <EdgeBack key={stageScreen ?? 'stages'} enabled={!capturingFromStages && stageScreen !== 'pre' && stageScreen !== 'visits'}
+          onBack={backFromStage} onForward={onForward}>
         {stageScreen === 'pre' ? (
           <PreSetupPage
             country={country}
+            destination={destination}
+            region={trip.region}
             days={days}
             tripStart={trip.startDate}
             today={now}
@@ -969,7 +1039,8 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
             plans={state.plans}
             members={state.members}
             myName={state.myName}
-            onBack={() => setStageScreen(undefined)}
+            onBack={backFromStage}
+            onSaveRegion={(region) => update((current) => ({ trip: { ...current.trip, region: region || undefined } }))}
             onAddEvent={(event) => update(() => ({ events: [...events, { ...event, id: newId() }] }))}
             onAddPlan={(plan) => update((current) => ({ plans: [...current.plans, { ...plan, id: newId() }] }))}
             onRemovePlan={(plan) => update((current) => ({ plans: current.plans.filter((p) => p.id !== plan.id) }))}
@@ -978,19 +1049,20 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
           />
         ) : stageScreen === 'total' ? (
           <TripSettlement currency={country.currency} dataFor={dataFor} actions={actionsFor(() => [], true)}
-            onBack={() => setStageScreen(undefined)} onShare={() => openPreview('total')} />
+            onBack={backFromStage} onShare={() => openPreview('total')} />
         ) : stageScreen === 'visits' ? (
-          <TripVisits visits={sortVisits([...visitsOf(receipts, state.visitPoints), ...manualVisitsOf(events, state.cuts, state.visitPoints)])} onBack={() => setStageScreen(undefined)} />
+          <TripVisits visits={sortVisits([...visitsOf(receipts, state.visitPoints), ...manualVisitsOf(events, state.cuts, state.visitPoints)])} onBack={backFromStage} />
         ) : stageScreen === 'widget' ? (
           <WidgetPreview snapshot={widgetSnapshot(events, country.currency, theme)}
             capturing={capturingFromStages} notice={photoError}
-            onBack={() => setStageScreen(undefined)} onCapture={captureFromStages} />
-        ) : <TripStages title={trip.title} destination={country.name}
+            onBack={backFromStage} onCapture={captureFromStages} onReceipts={() => openStage('during')} />
+        ) : <TripStages title={trip.title} destination={destination}
           period={trip.startDate ? `${trip.startDate} ~ ${trip.endDate}` : ''}
           capturing={capturingFromStages} notice={photoError}
-          onBack={() => setAtHome(true)} onOpen={openStage} onCapture={captureFromStages}
-          onPreviewWidget={() => setStageScreen('widget')} />}
+          onBack={backFromStage} onOpen={openStage} onCapture={captureFromStages}
+          onPreviewWidget={() => { setForwardScreens([]); setStageScreen('widget'); }} />}
         <StatusBar style="dark" />
+        </EdgeBack>
       </ThemeContext.Provider>
     );
   }
@@ -1001,6 +1073,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
         <MyEmoticons.Provider value={state.myEmoticons}>
         <CutEditor
           photo={editing.photo}
+          pages={(state.receiptPages[editing.photo.id] ?? []).flatMap((id) => photos.find((p) => p.id === id) ?? [])}
           initial={editing.draft}
           onSave={saveCut}
           onKeep={editing.eventId ? undefined : (frame) => keepForLater(editing.photo.id, frame)}
@@ -1178,6 +1251,8 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
   return (
     <ThemeContext.Provider value={theme}>
       <MyEmoticons.Provider value={state.myEmoticons}>
+      <EdgeBack enabled={view === 'roll' && !menu && !preview && !viewing && !gallery && !decorating && !socialSource}
+        onBack={backFromReceipt}>
       <View style={[styles.screen, { backgroundColor: theme.screen }]} aria-hidden={!!socialSource} pointerEvents={socialSource ? 'none' : 'auto'}>
         {!preview && (
           <TopBar
@@ -1190,11 +1265,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
             onShare={() => { quiet(); setMenu({ type: 'share' }); }}
             onSettle={() => jump('now')}
             onAddDay={days.length < MAX_DAYS ? addTripDay : undefined}
-            onHome={() => {
-              quiet();
-              setMenu(undefined);
-              setAtStages(true);
-            }}
+            onHome={backFromReceipt}
           />
         )}
         <ScrollView
@@ -1260,7 +1331,9 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
                         <Ink muted style={receipt.center}>여행 제목 적기</Ink>
                       )}
                     </Pressable>
-                    <Ink style={receipt.center}>일본 여행 · 통화 {country.currency}</Ink>
+                    <Ink style={receipt.center}>
+                      {`${trip.region ? destination : `${destination} 여행`} · 통화 ${country.currency}`}
+                    </Ink>
                   </View>
                   {shownIds.map(section)}
                   <View style={styles.foot} onLayout={(e) => measure('foot', e.nativeEvent.layout.height)}>
@@ -1527,6 +1600,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
             <Chip label="영수증 불러오기 (나중에 정리)" selected={false} onPress={() => keepReceipts('photos')} />
             <Chip label="지출·사전비용·가져간 돈·환전 입력" selected={false} onPress={() => setMenu({ type: 'entry', kind: focus === 'pre' ? 'prepaid' : 'spend', date: suggested })} />
             <Chip label="일정 추가" selected={false} onPress={() => setMenu({ type: 'entry', kind: 'plan', date: suggested })} />
+            <Chip label="가챠" selected={false} onPress={() => setMenu({ type: 'gacha', date: suggested })} />
             <Chip
               label="사진 추가"
               selected={false}
@@ -1536,6 +1610,11 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
                 addToPage(focus);
               }}
             />
+          </Sheet>
+        )}
+        {menu?.type === 'gacha' && (
+          <Sheet title={`가챠 · ${menu.date}`} onClose={() => setMenu(undefined)}>
+            <GachaForm country={country} date={menu.date} onSave={addGacha} />
           </Sheet>
         )}
         {menu?.type === 'entry' && (
@@ -1735,6 +1814,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
           />
         </View>
       )}
+      </EdgeBack>
       </MyEmoticons.Provider>
     </ThemeContext.Provider>
   );

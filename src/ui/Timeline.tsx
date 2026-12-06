@@ -107,6 +107,9 @@ export function EventRow({ event, actions, dated, timed }: {
         ? <BillRow event={event} about={actions.about(event)} locked={actions.locked} onBill={(won) => actions.onBill(event, won)} />
         : <About text={actions.about(event)} />}
       <Shared text={actions.splitNote(event)} />
+      {event.kind === 'spend' && event.gacha && (
+        <About text={`${formatMoney(event.gacha.unitPrice, event.currency)} × ${event.gacha.count}회${event.gacha.result ? ` · ${event.gacha.result}` : ''}`} />
+      )}
       {actions.extras(event, true)}
     </>
   );

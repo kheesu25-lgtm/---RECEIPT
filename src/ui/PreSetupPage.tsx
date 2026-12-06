@@ -9,20 +9,24 @@ import { isPrepaid, type Trip } from '../domain/trip.ts';
 import type { WalletEvent } from '../domain/types.ts';
 import { runWallet } from '../domain/wallet.ts';
 import { EntryForm, type Kind } from './EntryForm.tsx';
+import { EdgeBack } from './EdgeBack.tsx';
 import { boldFace, mono } from './Chip.tsx';
 import { PreSetup } from './PreSetup.tsx';
 import { Ink, styles as receipt } from './Receipt.tsx';
 import { topPad } from './safeTop.ts';
 import { Sheet } from './Sheet.tsx';
+import { TextForm } from './TextForm.tsx';
 import { useTheme } from './theme.ts';
 import { TripDatesForm } from './TripDatesForm.tsx';
 
-type Form = { type: 'entry'; kind: Kind; date: string } | { type: 'dates' };
+type Form = { type: 'entry'; kind: Kind; date: string } | { type: 'dates' } | { type: 'region' };
 
 type Period = Pick<Trip, 'startDate' | 'endDate'>;
 
 type Props = {
   country: Country;
+  destination: string;
+  region?: string;
   days: readonly string[];
   tripStart: string;
   today: string;
@@ -31,6 +35,7 @@ type Props = {
   members: readonly Member[];
   myName: string;
   onBack: () => void;
+  onSaveRegion: (region: string) => void;
   onAddEvent: (event: WalletEvent) => void;
   onAddPlan: (plan: Omit<Plan, 'id'>) => void;
   onRemovePlan: (plan: Plan) => void;
@@ -41,7 +46,8 @@ type Props = {
 
 /** 여행 전 단계의 새 화면. 여행지·일정·사전 비용·가져간 돈만 모아 놓았다. */
 export function PreSetupPage({
-  country, days, tripStart, today, events, plans, members, myName, onBack, onAddEvent, onAddPlan, onRemovePlan, onRemoveEvent, onSaveDates,
+  country, destination, region, days, tripStart, today, events, plans, members, myName, onBack, onSaveRegion,
+  onAddEvent, onAddPlan, onRemovePlan, onRemoveEvent, onSaveDates,
 }: Props) {
   const theme = useTheme();
   const [form, setForm] = useState<Form>();
@@ -59,6 +65,7 @@ export function PreSetupPage({
   })();
 
   return (
+    <EdgeBack enabled={!form} onBack={onBack}>
     <View style={[styles.screen, { backgroundColor: theme.screen }]}>
       <View style={[styles.header, { backgroundColor: theme.paper, borderColor: theme.accent }]}>
         <Pressable accessibilityRole="button" onPress={onBack} style={styles.back}><Ink>‹ 나의 여행</Ink></Pressable>
@@ -77,7 +84,9 @@ export function PreSetupPage({
       <ScrollView contentContainerStyle={styles.content}>
         <View style={[styles.paper, { backgroundColor: theme.paper }]}>
           <PreSetup
-            countryName={country.name}
+            destination={destination}
+            region={region}
+            onRegion={() => setForm({ type: 'region' })}
             days={days}
             plans={plans}
             onTripDates={() => setForm({ type: 'dates' })}
@@ -91,6 +100,13 @@ export function PreSetupPage({
           />
         </View>
       </ScrollView>
+      {form?.type === 'region' && (
+        <Sheet title="여행 지역명" onClose={() => setForm(undefined)}>
+          <TextForm value={region ?? ''} label="지역명" placeholder="예: 오사카 · 교토" multiline={false}
+            hint={`비워 두면 ${country.name}만 표시돼요.`}
+            onSave={(text) => { onSaveRegion(text); setForm(undefined); }} />
+        </Sheet>
+      )}
       {form?.type === 'entry' && (
         <Sheet
           title={form.kind === 'plan' ? '일정 추가' : form.kind === 'prepaid' ? '사전 비용 기록' : form.kind === 'exchange' ? '환전 기록' : '가져간 현금 기록'}
@@ -118,6 +134,7 @@ export function PreSetupPage({
         </Sheet>
       )}
     </View>
+    </EdgeBack>
   );
 }
 

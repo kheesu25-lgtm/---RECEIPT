@@ -11,6 +11,8 @@ import { useTheme } from './theme.ts';
 
 type Props = {
   photo: Photo;
+  /** 합계가 다른 장에 있는 긴 영수증이면 그 장의 사진 */
+  totalPhoto?: Photo;
   cut: Cut;
   mode: Mode;
   cell: DotCell;
@@ -24,17 +26,20 @@ type Props = {
 };
 
 /** 일본어 활자가 남은 상호·합계 조각 옆에 한글 표기와 확인한 엔화 금액을 붙인다. */
-export function CutCard({ photo, cut, mode, cell, label, amount, about, readOnly, onOpen }: Props) {
+export function CutCard({ photo, totalPhoto, cut, mode, cell, label, amount, about, readOnly, onOpen }: Props) {
   const theme = useTheme();
   // 하프톤은 작은 활자를 뭉개므로 조각은 흑백으로 보여준다.
   const { shown, error } = useShown(photo, mode === 'color' ? 'color' : 'mono', cell);
+  const { shown: totalShown } = useShown(totalPhoto ?? photo, mode === 'color' ? 'color' : 'mono', cell);
 
   const hidden = useContext(HideMoney);
 
-  const line = (rect: Rect, note: React.ReactNode, covered?: boolean) => (
+  const line = (rect: Rect, note: React.ReactNode, covered?: boolean, other?: boolean) => (
     <View style={styles.line}>
       <View style={[styles.piece, { borderColor: theme.muted }]}>
-        <CutPiece shown={shown} rect={rect} frame={cut.local ? cut.frame : undefined} angle={cut.frame?.angle} maxHeight={90} covered={covered} />
+        {other
+          ? <CutPiece shown={totalShown} rect={rect} maxHeight={90} covered={covered} />
+          : <CutPiece shown={shown} rect={rect} frame={cut.local ? cut.frame : undefined} angle={cut.frame?.angle} maxHeight={90} covered={covered} />}
       </View>
       <View style={styles.note}>{note}</View>
     </View>
@@ -57,6 +62,7 @@ export function CutCard({ photo, cut, mode, cell, label, amount, about, readOnly
           {!!about && <Ink muted style={[receipt.about, styles.about]}>{about}</Ink>}
         </>,
         hidden,
+        !!totalPhoto,
       )}
     </Pressable>
   );

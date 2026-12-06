@@ -3,6 +3,7 @@ import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { visitsByDate, type visitsOf } from '../domain/visits.ts';
 import { boldFace, Chip } from './Chip.tsx';
+import { EdgeBack } from './EdgeBack.tsx';
 import { Ink, Rule, styles as receipt } from './Receipt.tsx';
 import { topPad } from './safeTop.ts';
 import { useTheme } from './theme.ts';
@@ -12,14 +13,15 @@ type Visit = ReturnType<typeof visitsOf>[number];
 type DayVisit = Visit & { number: number };
 
 /** 하루의 방문 목록과 그날만의 지도. 지도는 일자마다 따로 열고 접는다. */
-function DayVisits({ date, dayLabel, items, onOpen }: {
+function DayVisits({ date, dayLabel, items, showMap, onToggleMap, onOpen }: {
   date: string;
   dayLabel: string;
   items: readonly DayVisit[];
+  showMap: boolean;
+  onToggleMap: () => void;
   onOpen: (latitude: number, longitude: number) => Promise<void>;
 }) {
   const theme = useTheme();
-  const [showMap, setShowMap] = useState(false);
   const stops = useMemo(() => items.flatMap(({ label, point, number }) => (point ? [{ ...point, label, number }] : [])), [items]);
   return (
     <View style={styles.day}>
@@ -27,7 +29,7 @@ function DayVisits({ date, dayLabel, items, onOpen }: {
       <Ink accessibilityRole="header" style={styles.date}>{dayLabel} · {date}</Ink>
       <View style={[styles.mapPanel, { borderColor: theme.muted }]}>
         <Chip label={showMap ? `${dayLabel} 지도 접기` : `${dayLabel} 지도 열기`} selected={showMap}
-          onPress={() => setShowMap((open) => !open)} tall />
+          onPress={onToggleMap} tall />
         {showMap && (
           <>
             <TripVisitMap stops={stops} accent={theme.accent} onAccent={theme.onAccent} onOpen={onOpen}
@@ -74,9 +76,12 @@ export function TripVisits({ visits, onBack }: { visits: ReturnType<typeof visit
   }, []);
   const days = useMemo(() => visitsByDate(visits), [visits]);
   const [selected, setSelected] = useState(0);
+  const [mapDate, setMapDate] = useState<string>();
   const current = days[Math.min(selected, days.length - 1)];
+  const showMap = current !== undefined && mapDate === current.date;
   const dayNumber = (date: string) => Math.round((Date.parse(date) - Date.parse(days[0].date)) / 86400000) + 1;
   return (
+    <EdgeBack enabled={!showMap} onBack={onBack}>
     <View style={[styles.screen, { backgroundColor: theme.screen }]}>
       <View style={[styles.header, { backgroundColor: theme.paper, borderColor: theme.accent }]}>
         <Pressable accessibilityRole="button" onPress={onBack} style={styles.back}><Ink>‹ 나의 여행</Ink></Pressable>
@@ -90,16 +95,18 @@ export function TripVisits({ visits, onBack }: { visits: ReturnType<typeof visit
             <View accessibilityRole="tablist" style={styles.tabs}>
               {days.map((day, index) => (
                 <Chip key={day.date} label={`${dayNumber(day.date)}일차`} selected={day === current}
-                  onPress={() => setSelected(index)} />
+                  onPress={() => { if (index !== selected) setMapDate(undefined); setSelected(index); }} />
               ))}
             </View>
           )}
           {current && <DayVisits key={current.date} date={current.date} dayLabel={`${dayNumber(current.date)}일차`}
-            items={current.items} onOpen={openInMaps} />}
+            items={current.items} showMap={showMap} onToggleMap={() => setMapDate(showMap ? undefined : current.date)}
+            onOpen={openInMaps} />}
           {!!error && <Ink accessibilityRole="alert" style={{ color: theme.error }}>{error}</Ink>}
         </View>
       </ScrollView>
     </View>
+    </EdgeBack>
   );
 }
 

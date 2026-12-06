@@ -20,6 +20,7 @@ export type Split = { payer: string; shares: Record<string, number> };
 
 /** 출발 전에 결제하는 예약의 종류. ticket은 입장권·교통권, other는 그 밖의 예약이다. */
 export type PrepaidCategory = 'flight' | 'lodging' | 'ticket' | 'other';
+export type Gacha = { unitPrice: number; count: number; result?: string };
 
 export type WalletEvent =
   | Exchange
@@ -27,6 +28,7 @@ export type WalletEvent =
   | (WalletEntry & { kind: 'openingCash'; rate?: number })
   | (WalletEntry & {
       kind: 'spend'; method: 'cash' | 'card'; prepaid?: boolean; memo?: string; category?: PrepaidCategory; split?: Split;
+      gacha?: Gacha;
       /** 카드사가 청구한 원화. 나눠 냈어도 전체 금액이다. */
       billed?: number;
     });

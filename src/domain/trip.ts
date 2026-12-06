@@ -2,7 +2,7 @@ import type { PrepaidCategory, WalletEvent, WalletState } from './types.ts';
 import { runWallet } from './wallet.ts';
 
 /** 첫날과 마지막 날은 일차를 더하거나 지울 때 정해지고, 정해지지 않았으면 빈 글자다. title은 영수증 머리에 적는 여행 제목이다. */
-export type Trip = { startDate: string; endDate: string; title?: string };
+export type Trip = { startDate: string; endDate: string; title?: string; region?: string };
 
 /** 영수증의 일차 아래에 적는 일자. 직접 적은 표기가 있으면 그대로 쓴다. */
 export function dayText(names: Readonly<Record<string, string>>, days: readonly string[], date: string): string {

@@ -18,14 +18,27 @@ type Props = {
   /** 닫기 앞에 놓는 단추 */
   actions: readonly { label: string; onPress: () => void }[];
   archive?: {
-    photos: readonly { photo: Photo; attached: boolean }[];
+    photos: readonly { photo: Photo; attached: boolean; /** 긴 영수증의 이어진 장 */ page?: boolean }[];
     error: string;
-    onAdd: () => Promise<void>;
+    /** 'camera'면 카메라로 이어 찍는다. 긴 영수증을 여러 장으로 남길 때 쓴다. */
+    onAdd: (source?: 'camera') => Promise<void>;
     onRemove: (photo: Photo) => Promise<boolean>;
     onToggleMain?: (photo: Photo, attached: boolean) => void;
   };
   onClose: () => void;
 };
+
+/** 긴 영수증에서 이어 찍은 장. 위에서 아래로 이어 보이게 하며, 겹친 부분은 줄이거나 자르지 않는다. */
+function ReceiptPage({ photo, number, total }: { photo: Photo; number: number; total: number }) {
+  const { shown, error } = useShown(photo, 'color', 9);
+  return (
+    <View accessibilityLabel={`영수증 ${total}장 중 ${number}번째`}>
+      {!!error && <Ink style={receipt.center}>{error}</Ink>}
+      {!error && !shown && <Ink style={receipt.center}>불러오는 중…</Ink>}
+      {!!shown && <CutPiece shown={shown} rect={WHOLE} />}
+    </View>
+  );
+}
 
 /** 오려 붙인 영수증의 원본 사진을 통째로 보는 창 */
 export function ReceiptViewer({ photo, frame, title, actions, archive, onClose }: Props) {
@@ -37,6 +50,7 @@ export function ReceiptViewer({ photo, frame, title, actions, archive, onClose }
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const angle = useRef(new Animated.Value(0)).current;
+  const pages = (archive?.photos ?? []).filter((entry) => entry.page).map((entry) => entry.photo);
   const selected = archive?.photos.find(({ photo: item }) => item.id === selectedId);
   const closePhoto = () => {
     if (deleting) return;
@@ -88,11 +102,11 @@ export function ReceiptViewer({ photo, frame, title, actions, archive, onClose }
       <Ink style={styles.buttonText}>{label}</Ink>
     </Pressable>
   );
-  const add = async () => {
+  const add = async (source?: 'camera') => {
     if (!archive || picking) return;
     setPicking(true);
     try {
-      await archive.onAdd();
+      await archive.onAdd(source);
     } finally {
       setPicking(false);
     }
@@ -120,9 +134,12 @@ export function ReceiptViewer({ photo, frame, title, actions, archive, onClose }
               style={[styles.archiveCard, { transform: [{ rotate: index % 2 === 0 ? '-3deg' : '3deg' }] }]}>
               <View pointerEvents="none" style={[styles.tape, { backgroundColor: theme.accent }]} />
               <Image source={{ uri: item.uri }} resizeMode="cover" style={styles.archiveImage} />
+              {pages.some((page) => page.id === item.id) && <Ink muted style={receipt.center}>{`이어진 장 ${pages.findIndex((page) => page.id === item.id) + 2}/${pages.length + 1}`}</Ink>}
             </Pressable>
           ))}
-          <Chip label={picking ? '사진 보관 중…' : '+ 사진 붙이기'} selected onPress={add} tall />
+          <Chip label={picking ? '사진 보관 중…' : '+ 사진 붙이기'} selected onPress={() => { void add(); }} tall />
+          <Chip label={picking ? '사진 보관 중…' : '+ 이어서 찍기 (긴 영수증)'} selected={false} onPress={() => { void add('camera'); }} tall />
+          <Ink muted style={receipt.center}>영수증이 한 장에 안 담기면 앞 사진과 위아래가 조금 겹치게 이어서 찍어 두세요. 원본은 줄이지 않고 그대로 보관해요.</Ink>
         </ScrollView>
       </Animated.View>}
       <Animated.View pointerEvents={!back && !flipping ? 'auto' : 'none'}
@@ -136,6 +153,7 @@ export function ReceiptViewer({ photo, frame, title, actions, archive, onClose }
             <CutPiece shown={shown} rect={frame ?? WHOLE} />
           </View>
         )}
+        {pages.map((item, index) => <ReceiptPage key={item.id} photo={item} number={index + 2} total={pages.length + 1} />)}
       </ScrollView>
       </Animated.View>
       </View>

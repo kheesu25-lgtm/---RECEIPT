@@ -18,14 +18,15 @@ function useScale() {
   return { width, text, onLayout: (w: number) => setWidth(w) };
 }
 
-type CutProps = { photo: Photo; cut: Cut; mode: Mode; label: string; amount: string; about: string | null };
+type CutProps = { photo: Photo; totalPhoto?: Photo; cut: Cut; mode: Mode; label: string; amount: string; about: string | null };
 
 /** 사진 위에 올리는 오린 영수증: 상호·합계 조각과 한글 표기, 엔화 금액 */
-export function CutSticker({ photo, cut, mode, label, amount, about }: CutProps) {
+export function CutSticker({ photo, totalPhoto, cut, mode, label, amount, about }: CutProps) {
   const theme = useTheme();
   const { width, text, onLayout } = useScale();
   // 하프톤은 작은 활자를 뭉개므로 조각은 흑백으로 보여준다.
   const { shown } = useShown(photo, mode === 'color' ? 'color' : 'mono', 9);
+  const { shown: totalShown } = useShown(totalPhoto ?? photo, mode === 'color' ? 'color' : 'mono', 9);
   const ink = { color: theme.ink };
   const hidden = useContext(HideMoney);
   const money = useMoneyText();
@@ -34,7 +35,9 @@ export function CutSticker({ photo, cut, mode, label, amount, about }: CutProps)
     <View style={[styles.paper, { backgroundColor: theme.paper, padding: width * 0.05, gap: width * 0.03 }]} onLayout={(e) => onLayout(e.nativeEvent.layout.width)}>
       <CutPiece shown={shown} rect={cut.store} frame={cut.local ? cut.frame : undefined} angle={cut.frame?.angle} />
       {!!label && <Text style={[text(0.07), ink]}>{print(money(label))}</Text>}
-      <CutPiece shown={shown} rect={cut.total} frame={cut.local ? cut.frame : undefined} angle={cut.frame?.angle} covered={hidden} />
+      {totalPhoto
+        ? <CutPiece shown={totalShown} rect={cut.total} covered={hidden} />
+        : <CutPiece shown={shown} rect={cut.total} frame={cut.local ? cut.frame : undefined} angle={cut.frame?.angle} covered={hidden} />}
       <Text style={[text(0.11), styles.right, { color: theme.accent }]}>{money(amount)}</Text>
       {!!about && <Text style={[text(0.055), styles.right, { color: theme.muted }]}>{money(about)}</Text>}
     </View>

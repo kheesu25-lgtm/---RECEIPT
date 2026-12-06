@@ -5,6 +5,7 @@ import { formatMoney } from '../domain/countries.ts';
 import { ROLLCUT } from '../domain/rollcut.ts';
 import type { TripCard } from '../domain/shelf.ts';
 import { About, HelpButton } from './About.tsx';
+import { EdgeBack } from './EdgeBack.tsx';
 import { boldFace, mono } from './Chip.tsx';
 import { Ink, Rule, styles as receipt } from './Receipt.tsx';
 import { topPad } from './safeTop.ts';
@@ -28,6 +29,7 @@ type Props = {
   onPin: (id: string | null) => void;
   /** 보던 메인 페이지로 */
   onBack: () => void;
+  onForward?: () => void;
 };
 
 type CardProps = {
@@ -125,7 +127,7 @@ function Welcome({ notice, onStart, onHelp }: { notice: string; onStart: () => v
 }
 
 /** 앱을 열면 먼저 보이는 화면. 새 여행을 만들거나 지난 여행의 영수증을 펼친다. */
-export function Home({ current, past, busy, notice, pinnedId, onNew, onOpen, onPin, onBack, onDelete, onMakeCurrent }: Props) {
+export function Home({ current, past, busy, notice, pinnedId, onNew, onOpen, onPin, onBack, onForward, onDelete, onMakeCurrent }: Props) {
   const theme = useTheme();
   const [help, setHelp] = useState(false);
   const closeHelp = useCallback(() => setHelp(false), []);
@@ -157,13 +159,16 @@ export function Home({ current, past, busy, notice, pinnedId, onNew, onOpen, onP
   );
   if (!busy && !current && past.length === 0) {
     return (
+      <EdgeBack onForward={onForward} enabled={!help}>
       <View style={styles.screen}>
         <Welcome notice={notice} onStart={onNew} onHelp={() => setHelp(true)} />
         {help && <About onClose={closeHelp} />}
       </View>
+      </EdgeBack>
     );
   }
   return (
+    <EdgeBack onForward={onForward} enabled={!busy && !help && !openedId && !doomed}>
     <View style={[styles.screen, { backgroundColor: theme.screen }]}>
       <View style={[styles.head, { backgroundColor: theme.paper, borderColor: theme.accent }]}>
         <Ink style={[receipt.title, { color: theme.accent }]}>RECEIPT CUT</Ink>
@@ -197,6 +202,7 @@ export function Home({ current, past, busy, notice, pinnedId, onNew, onOpen, onP
       {help && <About onClose={closeHelp} />}
       {doomed && <TripPopup key={doomed.id} card={doomed} onDelete={() => onDelete(doomed.id)} onClose={closePopup} />}
     </View>
+    </EdgeBack>
   );
 }
 

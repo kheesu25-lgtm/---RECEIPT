@@ -11,6 +11,8 @@ export type Cut = {
   frame?: ReceiptFrame;
   /** 상호·합계 좌표가 영수증 범위에 상대적인 경우. */
   local?: true;
+  /** 긴 영수증에서 합계가 다른 장에 있을 때 그 장의 사진 id. 이때 total은 그 사진 전체에 대한 비율이다. */
+  totalPhotoId?: string;
 };
 
 export const WHOLE: Rect = { x: 0, y: 0, w: 1, h: 1 };
@@ -134,7 +136,8 @@ export function isRect(value: unknown): value is Rect {
 export function isCut(value: unknown): value is Cut {
   if (typeof value !== 'object' || value === null) return false;
   const c = value as Record<string, unknown>;
-  return typeof c.photoId === 'string' && isRect(c.store) && isRect(c.total) && (c.frame === undefined || isReceiptFrame(c.frame));
+  return typeof c.photoId === 'string' && isRect(c.store) && isRect(c.total) && (c.frame === undefined || isReceiptFrame(c.frame)) &&
+    (c.totalPhotoId === undefined || typeof c.totalPhotoId === 'string');
 }
 
 export function isReceiptFrame(value: unknown): value is ReceiptFrame {

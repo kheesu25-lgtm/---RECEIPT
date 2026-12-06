@@ -1,0 +1,61 @@
+<div class="viz-dotted-background gacha-preview">
+  <article class="gacha-paper" aria-label="오사카 2일차 영수증 예시">
+    <header class="gacha-header">
+      <strong>RECEIPT CUT</strong>
+      <span>오사카 · DAY 02</span>
+    </header>
+    <ol class="gacha-list">
+      <li><time>10:00</time><span>오사카성 산책</span><span class="gacha-muted">완료</span></li>
+      <li><time>11:25</time><span>고양이 가챠 <small>현금</small></span><b>¥1,200</b>
+        <small class="gacha-detail">¥400 × 3회 · 흰 고양이 2개, 검은 고양이 1개</small>
+      </li>
+      <li><time>13:00</time><span>도톤보리에서 점심</span><span class="gacha-muted">완료</span></li>
+      <li><time>14:40</time><span>레트로 간판 가챠 <small>현금</small></span><b>¥1,000</b>
+        <small class="gacha-detail">¥500 × 2회 · 라멘 간판, 커피 간판</small>
+      </li>
+      <li><time>16:00</time><span>신사이바시 구경</span><span class="gacha-muted">예정</span></li>
+      <li><time>16:45</time><span>미니 빵 가챠 <small>현금</small></span><b>¥400</b>
+        <small class="gacha-detail">¥400 × 1회 · 멜론빵</small>
+      </li>
+    </ol>
+    <footer><strong>하루 소계</strong><strong>¥2,600</strong></footer>
+    <p class="gacha-rollcut" aria-label="롤컷">(@・ω・)ノ</p>
+  </article>
+</div>
+<style>
+  .gacha-preview { padding: 20px 12px; }
+  .gacha-paper {
+    --paper: light-dark(#faf8f1, #292520);
+    --ink: light-dark(#211e1a, #fff9ee);
+    --muted: light-dark(#635d53, #cdc1b3);
+    --accent: light-dark(#ab350f, #ff906a);
+    --rule: light-dark(#8d8577, #978e83);
+    position: relative;
+    box-sizing: border-box;
+    width: min(100%, 364px);
+    margin: auto;
+    background: var(--paper);
+    color: var(--ink);
+    padding: 16px;
+    font: 13px/1.4 D2Coding, 'Malgun Gothic', ui-monospace, monospace;
+    box-shadow: 0 3px 12px light-dark(#32291e22, #0006);
+  }
+  .gacha-paper::after {
+    content: '';
+    position: absolute;
+    bottom: -4px;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: repeating-conic-gradient(from 45deg at 50% 0%, transparent 0 90deg, var(--paper) 90deg 180deg) 0 0 / 8px 4px;
+  }
+  .gacha-header { display: grid; gap: 4px; text-align: center; padding-bottom: 12px; border-bottom: 1px dashed var(--rule); }
+  .gacha-header strong { color: var(--accent); font-size: 20px; }
+  .gacha-list { margin: 0; padding: 8px 0; list-style: none; display: grid; gap: 10px; }
+  .gacha-list li { display: grid; grid-template-columns: 39px minmax(0, 1fr) auto; gap: 2px 7px; align-items: baseline; }
+  .gacha-list time, .gacha-muted, .gacha-list small { color: var(--muted); font-size: 11px; }
+  .gacha-list b { text-align: right; white-space: nowrap; }
+  .gacha-list .gacha-detail { grid-column: 2 / -1; }
+  .gacha-paper footer { display: flex; justify-content: space-between; color: var(--accent); border-top: 1px dashed var(--rule); padding-top: 9px; }
+  .gacha-rollcut { margin: 12px 0 0; text-align: center; }
+</style>

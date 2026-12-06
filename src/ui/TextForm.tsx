@@ -13,24 +13,25 @@ type Props = {
   placeholder: string;
   /** 비워 두면 어떻게 보이는지 */
   hint: string;
+  multiline?: boolean;
   onSave: (text: string) => void;
 };
 
 /** 여행 제목과 일자처럼 정해진 형식 없이 적는 글 */
-export function TextForm({ value, label, placeholder, hint, onSave }: Props) {
+export function TextForm({ value, label, placeholder, hint, multiline = true, onSave }: Props) {
   const theme = useTheme();
   const [text, setText] = useState(value);
 
   return (
     <View style={styles.box}>
       <KaoInput
-        style={[styles.input, { color: theme.ink, borderColor: theme.muted }]}
+        style={[styles.input, !multiline && styles.singleLine, { color: theme.ink, borderColor: theme.muted }]}
         value={text}
         onChangeText={setText}
         accessibilityLabel={label}
         placeholder={placeholder}
         placeholderTextColor={theme.muted}
-        multiline
+        multiline={multiline}
         autoFocus
       />
       <Ink muted style={receipt.center}>{hint}</Ink>
@@ -42,4 +43,5 @@ export function TextForm({ value, label, placeholder, hint, onSave }: Props) {
 const styles = StyleSheet.create({
   box: { gap: 8 },
   input: { minHeight: 64, borderWidth: 1, padding: 8, fontFamily: mono, fontSize: 14, textAlignVertical: 'top' },
+  singleLine: { minHeight: 44, textAlignVertical: 'center' },
 });

@@ -9,7 +9,7 @@ function MiniReceipt(props: WidgetSnapshot, env?: { widgetFamily?: string }) {
   if (family === 'accessoryRectangular') {
     const rows = [['가져간 돈', props.funded], ['지출 현금', props.cashSpent ?? '—']];
     return (
-      <VStack spacing={1} modifiers={[frame({ maxWidth: Infinity, maxHeight: Infinity }), padding({ horizontal: 15, vertical: 10 }), widgetURL('receiptcut://capture')]}>
+      <VStack spacing={1} modifiers={[frame({ maxWidth: Infinity, maxHeight: Infinity }), padding({ horizontal: 15, vertical: 10 }), widgetURL('receiptcut://receipts')]}>
         <HStack spacing={0}>
           <Text modifiers={[font({ size: 9, weight: 'bold', design: 'rounded' }), lineLimit(1)]}>남은 현금</Text>
           <Spacer minLength={0} />

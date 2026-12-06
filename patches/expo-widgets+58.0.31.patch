@@ -12,13 +12,18 @@ diff --git a/node_modules/expo-widgets/android/src/main/java/expo/modules/widget
  import expo.modules.widgets.notifications.ExpoWidgetsNotificationReceiver
  
  internal const val WIDGET_INTERACTION_ACTION = "expo.modules.widgets.ACTION_WIDGET_INTERACTION"
-@@ -27,6 +29,12 @@
+@@ -27,6 +29,17 @@
  )
  
  internal fun WidgetInteraction.toGlanceAction(context: Context): Action {
-+  if (source is InteractionSource.Widget && target == "receiptcut.capture") {
++  val route = when (target) {
++    "receiptcut.capture" -> "capture"
++    "receiptcut.receipts" -> "receipts"
++    else -> null
++  }
++  if (source is InteractionSource.Widget && route != null) {
 +    return actionStartActivity(
-+      Intent(Intent.ACTION_VIEW, Uri.parse("receiptcut://capture"))
++      Intent(Intent.ACTION_VIEW, Uri.parse("receiptcut://$route"))
 +        .setComponent(ComponentName(context.packageName, "${context.packageName}.MainActivity"))
 +    )
 +  }

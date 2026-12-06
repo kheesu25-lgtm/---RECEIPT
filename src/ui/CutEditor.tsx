@@ -32,6 +32,8 @@ export type CutDraft = {
   /** 상호와 합계 자리. 범위 안의 비율이다. */
   store: Rect;
   total: Rect;
+  /** 긴 영수증에서 합계가 있는 장. 없으면 첫 사진이다. 이 사진에서는 범위 없이 사진 전체를 기준으로 오린다. */
+  totalPhotoId?: string;
 };
 
 export const newDraft = (date: string, time = ''): CutDraft => ({
@@ -45,6 +47,8 @@ const names: Record<Target | 'frame', string> = { frame: '영수증', store: '�
 
 type Props = {
   photo: Photo;
+  /** 긴 영수증에서 이어 찍은 장. 합계를 이 장에서 오릴 수 있다. */
+  pages?: readonly Photo[];
   initial: CutDraft;
   onSave: (result: CutResult) => void;
   /** 지금 정리하지 않고 사진과 잡은 범위만 갤러리에 둔다. 이미 저장한 지출을 다시 오릴 때는 없다. */
@@ -53,15 +57,21 @@ type Props = {
 };
 
 /** 1단계에서 영수증 범위를 잡고, 2단계에서 상호·합계 줄을 오리고, 3단계에서 조각을 보며 한글 표기와 금액을 확인한다. */
-export function CutEditor({ photo, initial, onSave, onKeep, onCancel }: Props) {
+export function CutEditor({ photo, pages = [], initial, onSave, onKeep, onCancel }: Props) {
   const theme = useTheme();
   const { reveal, ...inputScroll } = useInputScroll();
   // 오릴 때는 원래 색의 원본을 본다.
-  const { shown, error: photoError } = useShown(photo, 'color', 9);
+  const { shown: mainShown, error: mainError } = useShown(photo, 'color', 9);
   const [step, setStep] = useState<'frame' | 'cut' | 'check'>('frame');
   const [target, setTarget] = useState<Target>('store');
   const [draft, setDraft] = useState(initial);
   const angle = initial.frame.angle ?? 0;
+  // 합계를 다른 장에서 오리는 중이면 그 장의 사진을 쓴다.
+  const totalPage = pages.find((page) => page.id === draft.totalPhotoId);
+  const { shown: pageShown, error: pageError } = useShown(totalPage ?? photo, 'color', 9);
+  const onPage = step === 'cut' && target === 'total' && !!totalPage;
+  const shown = onPage ? pageShown : mainShown;
+  const photoError = onPage ? pageError : mainError;
   // 상호·합계 자리를 어느 범위 안의 비율로 적었는지
   const [base, setBase] = useState(initial.frame);
   // 자리를 한 번이라도 잡았으면 범위를 바꿔도 같은 곳에 남긴다.
@@ -71,11 +81,12 @@ export function CutEditor({ photo, initial, onSave, onKeep, onCancel }: Props) {
   const change = (part: Partial<CutDraft>) => setDraft((current) => ({ ...current, ...part }));
 
   // 범위를 잡을 때는 사진 전체를, 줄을 오릴 때는 영수증 범위만 남은 자리에 맞춰 보여준다.
-  const view = step === 'frame' ? WHOLE : base;
-  const ratio = shown ? 1 / rotatedCropBox(view, shown.ratio, 1, angle).height : 1;
+  const view = step === 'frame' || onPage ? WHOLE : base;
+  const viewAngle = onPage ? 0 : angle;
+  const ratio = shown ? 1 / rotatedCropBox(view, shown.ratio, 1, viewAngle).height : 1;
   const width = shown ? Math.min(area.width, area.height * ratio) : 0;
   const size = { width, height: shown ? width / ratio : 0 };
-  const crop = shown && width > 0 ? rotatedCropBox(view, shown.ratio, width, angle) : null;
+  const crop = shown && width > 0 ? rotatedCropBox(view, shown.ratio, width, viewAngle) : null;
 
   const editing: Target | 'frame' = step === 'frame' ? 'frame' : target;
   const latest = useRef({ size, editing, rect: draft[editing] });
@@ -134,10 +145,10 @@ export function CutEditor({ photo, initial, onSave, onKeep, onCancel }: Props) {
   const withAngle = (rect: Rect): ReceiptFrame => angle ? { ...rect, angle } : rect;
 
   const confirmFrame = () => {
-    if (placed && shown && base !== draft.frame) {
-      const aspect = rotatedRatio(shown.ratio, angle);
+    if (placed && mainShown && base !== draft.frame) {
+      const aspect = rotatedRatio(mainShown.ratio, angle);
       const move = (rect: Rect) => rectInFrame(framedRect(rect, base, aspect), draft.frame, aspect);
-      change({ store: move(draft.store), total: move(draft.total) });
+      change({ store: move(draft.store), ...(draft.totalPhotoId ? {} : { total: move(draft.total) }) });
     }
     setBase(draft.frame);
     setPlaced(true);
@@ -157,14 +168,14 @@ export function CutEditor({ photo, initial, onSave, onKeep, onCancel }: Props) {
       amount,
       label: draft.label.trim(),
       method: draft.method,
-      cut: { photoId: photo.id, store: draft.store, total: draft.total, local: true, ...(isWhole(base) && !angle ? {} : { frame: withAngle(base) }) },
+      cut: { photoId: photo.id, store: draft.store, total: draft.total, ...(totalPage ? { totalPhotoId: totalPage.id } : {}), local: true, ...(isWhole(base) && !angle ? {} : { frame: withAngle(base) }) },
     });
   };
 
   /** 끌어서 네모를 그리는 사진. view 범위만 보여준다. */
   const board = (label: string, keys: readonly (Target | 'frame')[]) => (
     // 단계가 바뀌어도 다른 줄의 View를 물려받지 않게 key를 둔다. 물려받으면 크기를 다시 재지 않아 사진 위가 잘린다.
-    <View key={step} style={styles.area} onLayout={(e) => setArea(e.nativeEvent.layout)}>
+    <View key={`${step}-${target}-${onPage}`} style={styles.area} onLayout={(e) => setArea(e.nativeEvent.layout)}>
       {!!photoError && <Ink style={receipt.center}>{photoError}</Ink>}
       {shown && crop && (
         <View style={size}>
@@ -245,9 +256,20 @@ export function CutEditor({ photo, initial, onSave, onKeep, onCancel }: Props) {
           <Chip label="합계 줄" selected={target === 'total'} onPress={() => setTarget('total')} />
           <Chip label="범위 다시 잡기" selected={false} onPress={() => setStep('frame')} />
         </View>
-        {board('오릴 자리', ['store', 'total'])}
+        {target === 'total' && pages.length > 0 && (
+          <View style={styles.line}>
+            <Chip label="합계: 첫 장" selected={!totalPage} onPress={() => change({ totalPhotoId: undefined, total: defaultTotal })} />
+            {pages.map((page, index) => (
+              <Chip key={page.id} label={`합계: ${index + 2}번째 장`} selected={totalPage?.id === page.id}
+                onPress={() => change({ totalPhotoId: page.id, total: defaultTotal })} />
+            ))}
+          </View>
+        )}
+        {board('오릴 자리', onPage ? ['total'] : ['store', 'total'])}
         <View style={styles.preview}>
-          <CutPiece shown={shown} rect={draft[target]} frame={base} angle={angle} maxHeight={80} />
+          {target === 'total' && totalPage
+            ? <CutPiece shown={pageShown} rect={draft.total} maxHeight={80} />
+            : <CutPiece shown={mainShown} rect={draft[target]} frame={base} angle={angle} maxHeight={80} />}
         </View>
         {nudges}
         <View style={styles.line}>
@@ -261,7 +283,9 @@ export function CutEditor({ photo, initial, onSave, onKeep, onCancel }: Props) {
   return (
     <ScrollView {...inputScroll} onLayout={reveal} style={{ backgroundColor: theme.paper }} contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
       <Ink style={receipt.center}>합계 조각</Ink>
-      <CutPiece shown={shown} rect={draft.total} frame={base} angle={angle} maxHeight={140} />
+      {totalPage
+        ? <CutPiece shown={pageShown} rect={draft.total} maxHeight={140} />
+        : <CutPiece shown={mainShown} rect={draft.total} frame={base} angle={angle} maxHeight={140} />}
       <TextInput
         style={inputStyle}
         value={draft.amount}
@@ -271,7 +295,7 @@ export function CutEditor({ photo, initial, onSave, onKeep, onCancel }: Props) {
         keyboardType="numbers-and-punctuation"
       />
       <Ink style={receipt.center}>상호 조각</Ink>
-      <CutPiece shown={shown} rect={draft.store} frame={base} angle={angle} maxHeight={140} />
+      <CutPiece shown={mainShown} rect={draft.store} frame={base} angle={angle} maxHeight={140} />
       <KaoInput
         style={inputStyle}
         value={draft.label}

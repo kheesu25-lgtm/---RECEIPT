@@ -1,28 +1,59 @@
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ROLLCUT_FACE } from '../domain/rollcut.ts';
 import type { WidgetSnapshot } from '../widget/snapshot.ts';
-import { boldFace } from './Chip.tsx';
+import { boldFace, Chip } from './Chip.tsx';
 import { Ink, styles as receipt } from './Receipt.tsx';
 import { topPad } from './safeTop.ts';
 import { useTheme } from './theme.ts';
-import { TornEdge } from './TornEdge.tsx';
 
 const SIZE = 158;
-const EDGE = 7;
+const groups = ['아이폰 홈', '아이폰 잠금화면', '갤럭시 홈', '갤럭시 잠금화면'] as const;
 
-export function WidgetPreview({ snapshot, capturing, notice, onCapture, onBack }: {
+export function WidgetPreview({ snapshot, capturing, notice, onCapture, onReceipts, onBack }: {
   snapshot: WidgetSnapshot;
   capturing: boolean;
   notice: string;
   onCapture: () => void;
+  onReceipts: () => void;
   onBack: () => void;
 }) {
   const theme = useTheme();
+  const [group, setGroup] = useState<typeof groups[number]>('아이폰 홈');
   const rows = [
     { label: '가져간 돈', value: snapshot.funded },
     { label: '지출 현금', value: snapshot.cashSpent },
   ];
+  const summary = (
+    <>
+      <View style={styles.line}>
+        <Ink maxFontSizeMultiplier={1.15} style={[styles.brand, { color: snapshot.ink }]}>남은 현금</Ink>
+        <Ink accessibilityLabel="롤컷" maxFontSizeMultiplier={1.15} style={[styles.brand, { color: snapshot.accent }]}>{ROLLCUT_FACE}</Ink>
+      </View>
+      <View style={[styles.balance, { borderColor: snapshot.ink }]}>
+        <Ink numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65} maxFontSizeMultiplier={1.15}
+          style={[styles.cash, { color: snapshot.accent }]}>{snapshot.cash}</Ink>
+      </View>
+      {rows.map(({ label, value }) => (
+        <View key={label} style={styles.line}>
+          <Ink maxFontSizeMultiplier={1.15} style={[styles.label, { color: snapshot.ink }]}>{label}</Ink>
+          <Ink numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={1.15}
+            style={[styles.value, { color: snapshot.ink }]}>{value}</Ink>
+        </View>
+      ))}
+    </>
+  );
+  const capture = (wide: boolean) => (
+    <Pressable accessibilityRole="button" accessibilityLabel="영수증 찍기" disabled={capturing} onPress={onCapture}
+      style={({ pressed }) => [styles.capture, wide && styles.wideCapture,
+        { backgroundColor: snapshot.accent, opacity: pressed || capturing ? 0.7 : 1 }]}>
+      <Ink maxFontSizeMultiplier={1.15} style={[styles.value, receipt.center, { color: snapshot.onAccent }]}>
+        {capturing ? '카메라 여는 중…' : wide ? '영수증\n찍기' : '영수증 찍기'}
+      </Ink>
+      {wide && <Ink style={{ color: snapshot.onAccent }}>📷</Ink>}
+    </Pressable>
+  );
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.screen }]}>
@@ -33,58 +64,52 @@ export function WidgetPreview({ snapshot, capturing, notice, onCapture, onBack }
       </View>
       <ScrollView contentContainerStyle={styles.content}>
         <Ink accessibilityRole="header" style={[receipt.title, { color: theme.accent }]}>위젯 미리보기</Ink>
-        <Ink muted style={receipt.center}>소형 · 홈 화면 2×2 칸</Ink>
-        <View style={styles.sample} accessibilityLabel="롤컷 미니 영수증">
-          <View style={[styles.paper, { backgroundColor: snapshot.paper }]}>
-            <View style={styles.line}>
-              <Ink maxFontSizeMultiplier={1.15} style={[styles.brand, { color: snapshot.ink }]}>남은 현금</Ink>
-              <Ink accessibilityLabel="롤컷" maxFontSizeMultiplier={1.15} style={[styles.brand, { color: snapshot.accent }]}>
-                {ROLLCUT_FACE}
-              </Ink>
-            </View>
-            <View style={[styles.balance, { borderColor: snapshot.ink }]}>
-              <Ink numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65} maxFontSizeMultiplier={1.15}
-                style={[styles.cash, { color: snapshot.accent }]}>{snapshot.cash}</Ink>
-            </View>
-            {rows.map(({ label, value }) => (
-              <View key={label} style={styles.line}>
-                <Ink maxFontSizeMultiplier={1.15} style={[styles.label, { color: snapshot.ink }]}>{label}</Ink>
-                <Ink numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={1.15}
-                  style={[styles.value, { color: snapshot.ink }]}>{value}</Ink>
-              </View>
-            ))}
-            <Pressable accessibilityRole="button" accessibilityLabel="영수증 찍기" disabled={capturing} onPress={onCapture}
-              style={({ pressed }) => [styles.capture, { backgroundColor: snapshot.accent, opacity: pressed || capturing ? 0.7 : 1 }]}>
-              <Ink maxFontSizeMultiplier={1.15} style={[styles.value, { color: snapshot.onAccent }]}>
-                {capturing ? '카메라 여는 중…' : '영수증 찍기'}
-              </Ink>
-            </Pressable>
-          </View>
-          <TornEdge width={SIZE} color={snapshot.paper} />
+        <View style={styles.groups}>
+          {groups.map((label) => <Chip key={label} label={label} selected={group === label} onPress={() => setGroup(label)} tall />)}
         </View>
-        <Ink muted style={receipt.center}>`지금 여행`으로 고정한 여행(없으면 마지막으로 연 여행)의 금액과 앱 테마가 적용돼요.</Ink>
-        <Ink muted style={[receipt.center, styles.group]}>잠금화면 · 아이폰</Ink>
-        <View style={styles.lock} accessibilityLabel="잠금화면 위젯 미리보기">
-          <View style={styles.lockRow}>
-            <View style={styles.lockRect} accessibilityLabel="잠금화면 직사각형">
-              <Ink maxFontSizeMultiplier={1.15} style={styles.lockSmallBold}>남은 현금</Ink>
-              <Ink numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1.15}
-                style={styles.lockBig}>{snapshot.cash}</Ink>
-              {rows.map(({ label, value }) => (
-                <View key={label} style={styles.line}>
-                  <Ink maxFontSizeMultiplier={1.15} style={styles.lockSmall}>{label}</Ink>
-                  <Ink numberOfLines={1} maxFontSizeMultiplier={1.15} style={styles.lockSmallBold}>{value}</Ink>
-                </View>
-              ))}
+        {(group === '아이폰 잠금화면' || group === '갤럭시 잠금화면') ? (
+          <View style={styles.lock} accessibilityLabel={`${group} 위젯 미리보기`}>
+            <View style={styles.lockRow}>
+              <Pressable style={styles.lockRect} accessibilityRole="button" accessibilityLabel="잠금화면 위젯에서 우리의 영수증 열기"
+                disabled={capturing} onPress={onReceipts}>
+                <Ink maxFontSizeMultiplier={1.15} style={styles.lockSmallBold}>남은 현금</Ink>
+                <Ink numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1.15}
+                  style={styles.lockBig}>{snapshot.cash}</Ink>
+                {rows.map(({ label, value }) => (
+                  <View key={label} style={styles.line}>
+                    <Ink maxFontSizeMultiplier={1.15} style={styles.lockSmall}>{label}</Ink>
+                    <Ink numberOfLines={1} maxFontSizeMultiplier={1.15} style={styles.lockSmallBold}>{value}</Ink>
+                  </View>
+                ))}
+              </Pressable>
+              <Pressable style={styles.lockCircle} accessibilityRole="button" accessibilityLabel="원형 위젯에서 영수증 찍기"
+                disabled={capturing} onPress={onCapture}>
+                <Ink style={styles.lockFace}>{ROLLCUT_FACE}</Ink>
+                <Ink style={styles.lockCircleText}>영수증</Ink>
+                <Ink style={styles.lockCircleText}>찍기</Ink>
+              </Pressable>
             </View>
-            <View style={styles.lockCircle} accessibilityLabel="잠금화면 원형">
-              <Ink style={styles.lockFace}>{ROLLCUT_FACE}</Ink>
-              <Ink style={styles.lockCircleText}>영수증</Ink>
-              <Ink style={styles.lockCircleText}>찍기</Ink>
-            </View>
+            <Ink style={styles.lockCaption}>왼쪽: 직사각형 · 오른쪽: 원형</Ink>
+            {group === '갤럭시 잠금화면' && <Ink style={styles.lockCaption}>지원 기기에서 Good Lock → LockStar로 추가</Ink>}
           </View>
-          <Ink style={styles.lockCaption}>왼쪽: 직사각형 · 오른쪽: 원형</Ink>
-        </View>
+        ) : (
+          <>
+            <Ink muted style={receipt.center}>소형 · 2×2</Ink>
+            <View style={[styles.sample, styles.paper, { backgroundColor: snapshot.paper }]}>
+              {summary}
+              {capture(false)}
+            </View>
+            <Ink muted style={receipt.center}>가로형 · 4×2</Ink>
+            <View style={[styles.wide, styles.paper, { backgroundColor: snapshot.paper }]}>
+              <Pressable accessibilityRole="button" accessibilityLabel="우리의 영수증 열기" disabled={capturing}
+                onPress={onReceipts} style={styles.wideSummary}>
+                {summary}
+              </Pressable>
+              {capture(true)}
+            </View>
+          </>
+        )}
+        <Ink muted style={receipt.center}>선택한 여행의 금액과 앱 테마로 미리 볼 수 있어요.</Ink>
         {!!notice && <Ink accessibilityRole="alert" style={[receipt.center, { color: theme.error }]}>{notice}</Ink>}
       </ScrollView>
     </View>
@@ -96,18 +121,21 @@ const styles = StyleSheet.create({
   header: { paddingTop: topPad(8), paddingHorizontal: 16, borderBottomWidth: 2 },
   back: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
   content: { padding: 20, gap: 12, alignItems: 'center' },
-  sample: { width: SIZE, height: SIZE, marginVertical: 12 },
-  paper: { flex: 1, height: SIZE - EDGE, paddingHorizontal: 9, paddingVertical: 7, justifyContent: 'space-between', borderTopLeftRadius: 13, borderTopRightRadius: 13 },
+  groups: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
+  sample: { width: SIZE, height: SIZE },
+  paper: { paddingHorizontal: 9, paddingVertical: 7, justifyContent: 'space-between', borderRadius: 14 },
+  wide: { flexDirection: 'row', width: '100%', maxWidth: 330, minHeight: SIZE, padding: 12, gap: 12 },
+  wideSummary: { flex: 1, minWidth: 0, justifyContent: 'space-between' },
+  wideCapture: { width: 76, alignSelf: 'stretch', marginTop: 0, padding: 5, gap: 8 },
   line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 4 },
   balance: { borderBottomWidth: 1, borderStyle: 'dashed', paddingBottom: 3 },
   brand: { ...boldFace, fontSize: 10 },
   cash: { ...boldFace, fontSize: 24, textAlign: 'left' },
   label: { fontSize: 11 },
   value: { ...boldFace, fontSize: 12, flexShrink: 1, textAlign: 'right' },
-  group: { marginTop: 12 },
-  lock: { width: 260, padding: 14, gap: 10, borderRadius: 18, backgroundColor: '#2b2d33' },
+  lock: { width: '100%', maxWidth: 284, padding: 14, gap: 10, borderRadius: 18, backgroundColor: '#2b2d33' },
   lockRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  lockRect: { width: 172, height: 76, paddingHorizontal: 15, paddingVertical: 10, gap: 1, justifyContent: 'center', borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.16)' },
+  lockRect: { flex: 1, height: 76, paddingHorizontal: 12, paddingVertical: 8, gap: 1, justifyContent: 'center', borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.16)' },
   lockCircle: { width: 76, height: 76, borderRadius: 38, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)' },
   lockBig: { ...boldFace, color: '#fff', fontSize: 20 },
   lockSmall: { color: '#fff', fontSize: 9 },

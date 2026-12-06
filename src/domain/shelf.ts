@@ -5,8 +5,8 @@ import { runWallet } from './wallet.ts';
 
 /** 지금 펼친 여행의 기록만 떼어 낸다. */
 export function recordOf(state: TripRecord): TripRecord {
-  const { events, trip, dayNames, separateCard, photoLayouts, cuts, receiptPhotos, visitPoints, inbox, inboxFrames, tapes, plans, stamps, members } = state;
-  return { events, trip, dayNames, separateCard, photoLayouts, cuts, receiptPhotos, visitPoints, inbox, inboxFrames, tapes, plans, stamps, members };
+  const { events, trip, dayNames, separateCard, photoLayouts, cuts, receiptPhotos, receiptPages, visitPoints, inbox, inboxFrames, tapes, plans, stamps, members } = state;
+  return { events, trip, dayNames, separateCard, photoLayouts, cuts, receiptPhotos, receiptPages, visitPoints, inbox, inboxFrames, tapes, plans, stamps, members };
 }
 
 const blank = recordOf(initialState);
@@ -26,7 +26,7 @@ export function tripPhotoIds(state: SavedState, allIds: readonly string[]): stri
 /** 아무것도 적거나 넣지 않은 여행 */
 export function isBlank(record: TripRecord, photoCount: number): boolean {
   const { trip } = record;
-  return photoCount === 0 && !trip.title && !trip.startDate && !trip.endDate &&
+  return photoCount === 0 && !trip.title && !trip.region && !trip.startDate && !trip.endDate &&
     record.events.length === 0 && record.plans.length === 0 && record.members.length === 0 &&
     [record.dayNames, record.cuts, record.tapes, record.stamps].every((map) => Object.keys(map).length === 0);
 }
