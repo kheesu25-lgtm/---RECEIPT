@@ -34,6 +34,11 @@
         }
       ],
       "expo-font",
+      ["expo-media-library", {
+        "photosPermission": "여행 일지에 넣을 사진을 고르기 위해 사진 보관함에 접근합니다.",
+        "savePhotosPermission": "찍은 영수증 사진을 사진 앱에도 남기기 위해 사진 보관함에 저장합니다.",
+        "granularPermissions": ["photo"]
+      }],
       ["expo-location", {
         "locationWhenInUsePermission": "영수증을 찍은 장소를 여행 동선에 표시할 때 현재 위치를 사용합니다."
       }],

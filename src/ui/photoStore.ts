@@ -2,6 +2,7 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
+import * as MediaLibrary from 'expo-media-library';
 import * as Location from 'expo-location';
 
 import { filterPng } from '../domain/pngFilter.ts';
@@ -48,6 +49,15 @@ async function capturePoint(): Promise<VisitPoint | undefined> {
   }
 }
 
+/** 찍은 영수증은 사진 앱에도 한 장 남긴다. 권한을 거절하거나 저장이 안 돼도 앱 안의 사진은 그대로 둔다. */
+async function saveToPhotos(uri: string): Promise<void> {
+  try {
+    if (!(await MediaLibrary.requestPermissionsAsync(true, ['photo'])).granted) return;
+    await MediaLibrary.Asset.create(uri);
+  } catch {
+    // 사진 앱 저장은 덤이라 실패해도 촬영은 그대로 진행한다.
+  }
+}
 export const photoStore: PhotoStore = {
   async load() {
     return photoFolder()
@@ -75,6 +85,7 @@ export const photoStore: PhotoStore = {
       const takenAt = source === 'camera' ? capturedAt : exifTime(asset.exif?.DateTimeOriginal);
       const target = new File(folder, `${newPhotoId(index, takenAt)}.${extension}`);
       await new File(asset.uri).copy(target);
+      if (source === 'camera') await saveToPhotos(target.uri);
       const point = source === 'camera' ? cameraPoint : visitPointFromExif(asset.exif);
       added.push({ ...toPhoto(target), ...(point ? { point } : {}) });
     }
