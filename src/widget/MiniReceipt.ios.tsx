@@ -14,18 +14,18 @@ function MiniReceipt(props: WidgetSnapshot, env?: { widgetFamily?: string }) {
     return (
       <VStack spacing={1} modifiers={[frame({ maxWidth: Infinity, maxHeight: Infinity }), padding({ horizontal: 15, vertical: 10 }), widgetURL('receiptcut://capture')]}>
         <HStack spacing={0}>
-          <Text modifiers={[font({ size: 9, weight: 'bold' }), lineLimit(1)]}>남은 현금</Text>
+          <Text modifiers={[font({ size: 9, weight: 'bold', design: 'rounded' }), lineLimit(1)]}>남은 현금</Text>
           <Spacer minLength={0} />
         </HStack>
         <HStack spacing={0}>
-          <Text modifiers={[font({ size: props.cash.length > 8 ? 16 : 20, design: 'monospaced', weight: 'bold' }), lineLimit(1)]}>{props.cash}</Text>
+          <Text modifiers={[font({ size: props.cash.length > 8 ? 16 : 20, design: 'rounded', weight: 'bold' }), lineLimit(1)]}>{props.cash}</Text>
           <Spacer minLength={0} />
         </HStack>
         {rows.map(([label, value]) => (
           <HStack key={label} spacing={2}>
-            <Text modifiers={[font({ size: 9 }), lineLimit(1)]}>{label}</Text>
+            <Text modifiers={[font({ size: 9, design: 'rounded' }), lineLimit(1)]}>{label}</Text>
             <Spacer minLength={0} />
-            <Text modifiers={[font({ size: 9, design: 'monospaced', weight: 'bold' }), lineLimit(1)]}>{value}</Text>
+            <Text modifiers={[font({ size: 9, design: 'rounded', weight: 'bold' }), lineLimit(1)]}>{value}</Text>
           </HStack>
         ))}
       </VStack>
@@ -34,9 +34,9 @@ function MiniReceipt(props: WidgetSnapshot, env?: { widgetFamily?: string }) {
   if (family === 'accessoryCircular') {
     return (
       <VStack spacing={1} modifiers={[frame({ maxWidth: Infinity, maxHeight: Infinity }), padding({ all: 10 }), widgetURL('receiptcut://capture')]}>
-        <Text modifiers={[font({ size: 9, design: 'monospaced' }), lineLimit(1)]}>(@・ω・)ノ</Text>
-        <Text modifiers={[font({ size: 12, weight: 'bold' }), lineLimit(1)]}>영수증</Text>
-        <Text modifiers={[font({ size: 12, weight: 'bold' }), lineLimit(1)]}>찍기</Text>
+        <Text modifiers={[font({ size: 9, design: 'rounded' }), lineLimit(1)]}>(@・ω・)ノ</Text>
+        <Text modifiers={[font({ size: 12, weight: 'bold', design: 'rounded' }), lineLimit(1)]}>영수증</Text>
+        <Text modifiers={[font({ size: 12, weight: 'bold', design: 'rounded' }), lineLimit(1)]}>찍기</Text>
       </VStack>
     );
   }
@@ -45,26 +45,26 @@ function MiniReceipt(props: WidgetSnapshot, env?: { widgetFamily?: string }) {
     <VStack spacing={4} modifiers={[frame({ maxWidth: Infinity, maxHeight: Infinity }), padding({ all: 9 }),
       containerBackground(props.paper, 'widget'), widgetURL('receiptcut://capture')]}>
       <HStack spacing={2}>
-        <Text modifiers={[font({ size: 11, weight: 'bold' }), foregroundStyle(props.ink)]}>남은 현금</Text>
+        <Text modifiers={[font({ size: 11, weight: 'bold', design: 'rounded' }), foregroundStyle(props.ink)]}>남은 현금</Text>
         <Spacer minLength={0} />
-        <Text modifiers={[font({ size: 10, design: 'monospaced' }), foregroundStyle(props.accent), lineLimit(1)]}>(@・ω・)ノ</Text>
+        <Text modifiers={[font({ size: 10, design: 'rounded' }), foregroundStyle(props.accent), lineLimit(1)]}>(@・ω・)ノ</Text>
       </HStack>
       <HStack spacing={0}>
-        <Text modifiers={[font({ size: props.cash.length > 9 ? 18 : 24, design: 'monospaced', weight: 'bold' }),
+        <Text modifiers={[font({ size: props.cash.length > 9 ? 18 : 24, design: 'rounded', weight: 'bold' }),
           foregroundStyle(props.accent), lineLimit(1)]}>{props.cash}</Text>
         <Spacer minLength={0} />
       </HStack>
-      <Text modifiers={[font({ size: 8, design: 'monospaced' }), foregroundStyle(props.ink), lineLimit(1)]}>- - - - - - - - - - - - - - - -</Text>
+      <Text modifiers={[font({ size: 8, design: 'rounded' }), foregroundStyle(props.ink), lineLimit(1)]}>- - - - - - - - - - - - - - - -</Text>
       {rows.map(([label, value]) => (
         <HStack key={label} spacing={2}>
-          <Text modifiers={[font({ size: 11 }), foregroundStyle(props.ink)]}>{label}</Text>
+          <Text modifiers={[font({ size: 11, design: 'rounded' }), foregroundStyle(props.ink)]}>{label}</Text>
           <Spacer minLength={0} />
-          <Text modifiers={[font({ size: 11, design: 'monospaced', weight: 'bold' }),
+          <Text modifiers={[font({ size: 11, design: 'rounded', weight: 'bold' }),
             foregroundStyle(props.ink), lineLimit(1)]}>{value}</Text>
         </HStack>
       ))}
       <Spacer minLength={0} />
-      <Text modifiers={[font({ size: 12, weight: 'bold' }), foregroundStyle(props.onAccent),
+      <Text modifiers={[font({ size: 12, weight: 'bold', design: 'rounded' }), foregroundStyle(props.onAccent),
         frame({ height: 30 }), frame({ maxWidth: Infinity }), background(props.accent)]}>영수증 찍기</Text>
     </VStack>
   );
