@@ -79,7 +79,7 @@ const styles = StyleSheet.create({
   back: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
   content: { padding: 20 },
   paper: { width: '100%', maxWidth: 480, alignSelf: 'center', padding: 16, gap: 8 },
-  embeddedMap: { width: '100%', height: 250, flex: 0 },
+  embeddedMap: { width: '100%', height: 340, flex: 0 },
   mapPanel: { padding: 8, gap: 8, borderWidth: 1 },
   date: { ...boldFace, paddingTop: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 5 },

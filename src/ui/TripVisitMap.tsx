@@ -1,10 +1,12 @@
 'use dom';
 
 import { useEffect, useRef, useState } from 'react';
-import { LngLatBounds, Map as MapLibre, Marker, NavigationControl, Popup } from 'maplibre-gl';
+import { AttributionControl, LngLatBounds, Map as MapLibre, Marker, NavigationControl, Popup } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 import type { VisitPoint } from '../domain/visits.ts';
+
+export const MAP_HEIGHT = 340;
 
 export type MapStop = VisitPoint & { number: number; label: string };
 
@@ -34,6 +36,7 @@ export default function TripVisitMap({ stops, accent, onAccent, dom: _dom }: {
         dragRotate: false,
         pitchWithRotate: false,
         cooperativeGestures: true,
+        attributionControl: false,
       });
     } catch {
       setStatus('failed');
@@ -42,13 +45,15 @@ export default function TripVisitMap({ stops, accent, onAccent, dom: _dom }: {
 
     const timer = setTimeout(() => setStatus('failed'), 12000);
     map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
+    // 출처 표시는 작은 (i) 단추로 접어 둬서 핀을 가리지 않게 한다. 누르면 펼쳐진다.
+    map.addControl(new AttributionControl({ compact: true }), 'bottom-left');
     map.once('load', () => {
       clearTimeout(timer);
       setStatus('ready');
       const coordinates = stops.map(({ longitude, latitude }) => [longitude, latitude] as [number, number]);
       if (coordinates.length > 1) {
         const bounds = coordinates.reduce((box, point) => box.extend(point), new LngLatBounds(coordinates[0], coordinates[0]));
-        map.fitBounds(bounds, { padding: 46, maxZoom: 16, duration: 0 });
+        map.fitBounds(bounds, { padding: 56, maxZoom: 16, duration: 0 });
         map.addSource('receipt-stops', {
           type: 'geojson',
           data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates } },
@@ -87,7 +92,7 @@ export default function TripVisitMap({ stops, accent, onAccent, dom: _dom }: {
   }, [stops, accent, onAccent]);
 
   return (
-    <div role="region" aria-label="영수증 방문 순서 지도" style={{ position: 'relative', width: '100%', height: 250, background: '#e8e7e2' }}>
+    <div role="region" aria-label="영수증 방문 순서 지도" style={{ position: 'relative', width: '100%', height: MAP_HEIGHT, background: '#e8e7e2' }}>
       <div ref={container} style={{ position: 'absolute', inset: 0 }} />
       {status !== 'ready' && (
         <div role="status" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center',
