@@ -11,12 +11,12 @@ function MiniReceipt(props: WidgetSnapshot, env?: { widgetFamily?: string }) {
   }
   if (family === 'accessoryRectangular' || family === 'accessoryCircular') {
     return (
-      <VStack spacing={1} modifiers={[frame({ maxWidth: Infinity, maxHeight: Infinity }), widgetURL('receiptcut://capture')]}>
+      <VStack spacing={0} modifiers={[frame({ maxWidth: Infinity, maxHeight: Infinity }), widgetURL('receiptcut://capture')]}>
         {family === 'accessoryRectangular' ? (
           <>
-            <Text modifiers={[font({ size: 14, weight: 'bold', design: 'monospaced' }), lineLimit(1)]}>{'남은 현금 ' + props.cash}</Text>
-            <Text modifiers={[font({ size: 10 }), lineLimit(1)]}>{'총 경비 ' + props.funded}</Text>
-            <Text modifiers={[font({ size: 10 }), lineLimit(1)]}>{'지출 현금 ' + (props.cashSpent ?? '—')}</Text>
+            <Text modifiers={[font({ size: 13, weight: 'bold', design: 'monospaced' }), lineLimit(1)]}>{'남은 현금 ' + props.cash}</Text>
+            <Text modifiers={[font({ size: 9 }), lineLimit(1)]}>{'총 경비 ' + props.funded}</Text>
+            <Text modifiers={[font({ size: 9 }), lineLimit(1)]}>{'지출 현금 ' + (props.cashSpent ?? '—')}</Text>
           </>
         ) : (
           <>
