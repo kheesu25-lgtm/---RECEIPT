@@ -3,6 +3,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 
 import { formatMoney } from '../domain/countries.ts';
 import { broughtKrw, rateNote } from '../domain/rate.ts';
+import { myShareOf } from '../domain/split.ts';
 import { daySummary, spentOf } from '../domain/trip.ts';
 import type { WalletEvent } from '../domain/types.ts';
 import { runWallet } from '../domain/wallet.ts';
@@ -38,6 +39,16 @@ export function TopBar({ days, tab, events, today, onTab, onEdit, onShare, onSet
   const spent = spentOf(daySummary(events, 'JPY', summaryDate).today);
   const wallet = runWallet(events).get('JPY');
   const money = events.filter((e) => e.kind !== 'spend');
+  // 그날의 내역: 환전·가져간 돈은 +, 쓴 돈과 다시 바꾼 돈은 −. 시각 순.
+  const ledger = events
+    .filter((e) => e.date === summaryDate && e.currency === 'JPY')
+    .sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''))
+    .map((e) => ({
+      e,
+      sign: e.kind === 'exchange' || e.kind === 'openingCash' ? 1 : -1,
+      value: e.kind === 'spend' ? myShareOf(e) : e.amount,
+    }));
+  const dayExchanged = ledger.reduce((sum, row) => sum + (row.sign > 0 ? row.value : 0), 0);
   const broughtWon = broughtKrw(events, 'JPY');
   // 위 막대의 선을 줄이려고 테두리 없이 글자만 둔다.
   const action = (label: string, onPress: () => void) => (
@@ -118,21 +129,35 @@ export function TopBar({ days, tab, events, today, onTab, onEdit, onShare, onSet
           onPress={() => setOpen((on) => !on)}
         >
           <View style={styles.summary}>
-            <View style={styles.figure}>
-              <Ink muted style={styles.caption}>{dayIndex < 0 ? '오늘 지출' : `${dayIndex + 1}일차 지출`}</Ink>
-              <Ink style={styles.amount}>{yen(spent)}</Ink>
+            <View style={styles.balanceRow}>
+              <View style={styles.balanceText}>
+                <Ink muted style={styles.caption}>남은 현금</Ink>
+                <Ink style={[styles.balance, { color: theme.accent }]}>{yen(wallet?.balance ?? 0)}</Ink>
+              </View>
+              <Ink muted style={styles.caption}>{open ? '접기 ▴' : '상세보기 ▾'}</Ink>
             </View>
-            <View style={styles.figure}>
-              <Ink muted style={styles.caption}>남은 현금</Ink>
-              <Ink style={[styles.amount, { color: theme.accent }]}>{yen(wallet?.balance ?? 0)}</Ink>
+            <View style={styles.dayRow}>
+              <Ink muted style={styles.caption}>{dayIndex < 0 ? '오늘' : `${dayIndex + 1}일차`}</Ink>
+              <Ink style={styles.dayFigure}>{`− ${yen(spent)}`}</Ink>
+              {dayExchanged > 0 && <Ink style={[styles.dayFigure, { color: theme.accent }]}>{`+ ${yen(dayExchanged)}`}</Ink>}
             </View>
-            <Ink muted style={receipt.center}>{open ? '▴' : '▾'}</Ink>
           </View>
         </Pressable>
         {open && (
           <View style={styles.detail}>
-            <Row label="누적 총지출" value={yen(wallet ? spentOf(wallet) : 0)} />
-            <Amount label="가져간 돈 합계" value={yen(wallet?.brought ?? 0)} about={broughtWon === null ? null : `원화 ${formatMoney(broughtWon, 'KRW')}`} />
+            <Ink muted style={styles.caption}>{dayIndex < 0 ? '오늘 내역' : `${dayIndex + 1}일차 내역`}</Ink>
+            {ledger.length === 0 && <Ink muted style={receipt.center}>이날 기록이 없습니다</Ink>}
+            {ledger.map(({ e, sign, value }, i) => (
+              <View key={e.id ?? i} style={styles.ledgerRow}>
+                <Ink style={styles.ledgerName}>{describe(e).replace(/^\S+\s/, '')}</Ink>
+                <Ink style={[styles.ledgerValue, sign > 0 && { color: theme.accent }]}>
+                  {`${sign > 0 ? '+' : '−'} ${yen(value)}`}
+                </Ink>
+              </View>
+            ))}
+            <View style={[styles.rule, { borderColor: theme.accent }]} />
+            <Row label="누적 총지출" value={`− ${yen(wallet ? spentOf(wallet) : 0)}`} />
+            <Amount label="가져간 돈 합계" value={`+ ${yen(wallet?.brought ?? 0)}`} about={broughtWon === null ? null : `원화 ${formatMoney(broughtWon, 'KRW')}`} />
             {!!wallet?.lentCash && <Row label="친구 몫 대신 낸 현금" value={yen(wallet.lentCash)} />}
             {!!wallet?.borrowedCash && <Row label="친구가 내 준 현금" value={yen(wallet.borrowedCash)} />}
             {money.length === 0 && <Ink muted style={receipt.center}>아직 환전·가져간 돈 기록이 없습니다</Ink>}
@@ -174,10 +199,15 @@ const styles = StyleSheet.create({
   plus: { ...boldFace, fontSize: 20, lineHeight: 24 },
   detail: { gap: 4 },
   // 이름과 금액을 한 줄에 놓아 낮추되, 줄 전체를 눌러 펼친다.
-  summary: {
-    flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 36, paddingHorizontal: 8,
-  },
-  figure: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'center', columnGap: 6 },
-  caption: { fontFamily: mono, fontSize: 11, textAlign: 'center' },
-  amount: { ...boldFace, maxWidth: '100%', fontSize: 16, textAlign: 'center' },
+  summary: { gap: 2, paddingHorizontal: 8, paddingVertical: 4 },
+  balanceRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 8 },
+  balanceText: { flexShrink: 1, gap: 0 },
+  balance: { ...boldFace, fontSize: 28, lineHeight: 34 },
+  dayRow: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
+  dayFigure: { ...boldFace, fontSize: 15 },
+  caption: { fontFamily: mono, fontSize: 11 },
+  ledgerRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
+  ledgerName: { flex: 1, minWidth: 0, fontSize: 13 },
+  ledgerValue: { ...boldFace, fontSize: 14 },
+  rule: { borderTopWidth: 1, borderStyle: 'dashed', marginVertical: 2 },
 });

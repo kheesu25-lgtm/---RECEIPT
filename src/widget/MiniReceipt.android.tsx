@@ -5,7 +5,7 @@ import { initialWidgetSnapshot, type WidgetSnapshot } from './snapshot.ts';
 
 function MiniReceipt(props: WidgetSnapshot) {
   'widget';
-  const rows = [['총 경비', props.funded], ['지출 현금', props.cashSpent ?? '—']];
+  const rows = [['가져간 돈', props.funded], ['지출 현금', props.cashSpent ?? '—']];
   return (
     <Column modifiers={[fillMaxSize(), background(props.paper), paddingAll(7)]} verticalArrangement="spaceBetween">
       <Row modifiers={[fillMaxWidth()]} horizontalArrangement="spaceBetween">

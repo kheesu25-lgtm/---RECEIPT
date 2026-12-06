@@ -10,7 +10,7 @@ function MiniReceipt(props: WidgetSnapshot, env?: { widgetFamily?: string }) {
     return <Text modifiers={[widgetURL('receiptcut://capture')]}>{'남은 현금 ' + props.cash}</Text>;
   }
   if (family === 'accessoryRectangular') {
-    const rows = [['총 경비', props.funded], ['지출 현금', props.cashSpent ?? '—']];
+    const rows = [['가져간 돈', props.funded], ['지출 현금', props.cashSpent ?? '—']];
     return (
       <VStack spacing={1} modifiers={[frame({ maxWidth: Infinity, maxHeight: Infinity }), padding({ horizontal: 15, vertical: 10 }), widgetURL('receiptcut://capture')]}>
         <HStack spacing={0}>
@@ -40,7 +40,7 @@ function MiniReceipt(props: WidgetSnapshot, env?: { widgetFamily?: string }) {
       </VStack>
     );
   }
-  const rows = [['총 경비', props.funded], ['지출 현금', props.cashSpent ?? '—']];
+  const rows = [['가져간 돈', props.funded], ['지출 현금', props.cashSpent ?? '—']];
   return (
     <VStack spacing={4} modifiers={[frame({ maxWidth: Infinity, maxHeight: Infinity }), padding({ all: 9 }),
       containerBackground(props.paper, 'widget'), widgetURL('receiptcut://capture')]}>

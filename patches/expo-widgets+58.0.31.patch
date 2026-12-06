@@ -1,7 +1,9 @@
 diff --git a/node_modules/expo-widgets/android/src/main/java/expo/modules/widgets/WidgetInteractionAction.kt b/node_modules/expo-widgets/android/src/main/java/expo/modules/widgets/WidgetInteractionAction.kt
+index b0b6479..46063a3 100644
 --- a/node_modules/expo-widgets/android/src/main/java/expo/modules/widgets/WidgetInteractionAction.kt
 +++ b/node_modules/expo-widgets/android/src/main/java/expo/modules/widgets/WidgetInteractionAction.kt
-@@ -3,8 +3,10 @@
+@@ -2,9 +2,11 @@ package expo.modules.widgets
+ 
  import android.content.Context
  import android.content.Intent
 +import android.content.ComponentName
@@ -12,7 +14,7 @@ diff --git a/node_modules/expo-widgets/android/src/main/java/expo/modules/widget
  import expo.modules.widgets.notifications.ExpoWidgetsNotificationReceiver
  
  internal const val WIDGET_INTERACTION_ACTION = "expo.modules.widgets.ACTION_WIDGET_INTERACTION"
-@@ -27,6 +29,12 @@
+@@ -27,6 +29,12 @@ internal data class WidgetInteraction(
  )
  
  internal fun WidgetInteraction.toGlanceAction(context: Context): Action {
@@ -25,3 +27,28 @@ diff --git a/node_modules/expo-widgets/android/src/main/java/expo/modules/widget
    val intent = when (source) {
      is InteractionSource.Widget -> Intent(WIDGET_INTERACTION_ACTION)
        .setComponent(widgetProviderComponentName(context, source.name))
+diff --git a/node_modules/expo-widgets/plugin/build/android/withAndroidWidgetFiles.js b/node_modules/expo-widgets/plugin/build/android/withAndroidWidgetFiles.js
+index 0fcc4a9..cbe8218 100644
+--- a/node_modules/expo-widgets/plugin/build/android/withAndroidWidgetFiles.js
++++ b/node_modules/expo-widgets/plugin/build/android/withAndroidWidgetFiles.js
+@@ -156,7 +156,7 @@ const createWidgetInfoXml = (widget)=>{
+   android:initialLayout="@layout/expo_widgets_initial_layout"
+   android:description="@string/${(0, _resourceNames.getWidgetDescriptionResourceName)(widget)}"
+   android:resizeMode="${getWidgetResizeMode(widget)}"
+-  android:widgetCategory="home_screen" />
++  android:widgetCategory="${widget.android?.widgetCategory ?? 'home_screen'}" />
+ `;
+ };
+ const getWidgetResizeMode = (widget)=>{
+diff --git a/node_modules/expo-widgets/plugin/build/types/WidgetConfig.type.d.ts b/node_modules/expo-widgets/plugin/build/types/WidgetConfig.type.d.ts
+index d617583..a690bae 100644
+--- a/node_modules/expo-widgets/plugin/build/types/WidgetConfig.type.d.ts
++++ b/node_modules/expo-widgets/plugin/build/types/WidgetConfig.type.d.ts
+@@ -27,6 +27,7 @@ export type WidgetConfig = {
+         targetCellHeight?: number;
+         resizeMode?: 'none' | 'horizontal' | 'vertical' | 'both';
+         initialLayout?: string;
++        widgetCategory?: string;
+     } | null;
+ };
+ export type WidgetParameterString = {
