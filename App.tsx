@@ -12,6 +12,7 @@ import { frameMargins, type Box } from './src/domain/frame.ts';
 import { defaultLayout, moveAnchor, type PhotoLayout } from './src/domain/layout.ts';
 import type { Plan } from './src/domain/plan.ts';
 import { addRecent, newStamp, type Stamp } from './src/domain/emoticon.ts';
+import { newRatingStamp } from './src/domain/rating.ts';
 import { intoFrame, isWhole, WHOLE, type ReceiptFrame } from './src/domain/cut.ts';
 import { pendingOf, receiptsOf } from './src/domain/receipts.ts';
 import { ROLLCUT_FACE, rollcutFaces } from './src/domain/rollcut.ts';
@@ -40,6 +41,7 @@ import { TripStages, type TripStage } from './src/ui/TripStages.tsx';
 import { TripVisits } from './src/ui/TripVisits.tsx';
 import { WidgetPreview } from './src/ui/WidgetPreview.tsx';
 import { MyEmoticons } from './src/ui/KaoInput.tsx';
+import { RatingPicker } from './src/ui/RatingPicker.tsx';
 import { PageBody, pageLists, pagePlans, type PageData } from './src/ui/pages.tsx';
 import { PhotoControls, PhotoToolbar, Placed, PlacedPhoto, PreviewPhotoWork, usePhotos } from './src/ui/Photos.tsx';
 import type { Photo, PhotoSource } from './src/ui/photoTypes.ts';
@@ -74,7 +76,7 @@ const ROLL_TOP = 20;
 const SIDE = 24;
 
 type Menu =
-  | { type: 'edit' | 'add' | 'share' | 'decor' | 'decorSettings' | 'title' | 'emoticon' | 'tripDates' }
+  | { type: 'edit' | 'add' | 'share' | 'decor' | 'decorSettings' | 'title' | 'emoticon' | 'rating' | 'tripDates' }
   | { type: 'entry'; kind: Kind; date: string; locked?: boolean }
   | { type: 'dayName'; date: string };
 
@@ -270,7 +272,7 @@ function Main({ saved: store, captureRequest }: { saved: ReturnType<typeof useSa
   const [marker, setMarker] = useState<{ color: number; at: string } | null>(null);
   const [drawing, setDrawing] = useState(false);
   const decorating = marker !== null || editingDecor ||
-    menu?.type === 'decor' || menu?.type === 'decorSettings' || menu?.type === 'emoticon';
+    menu?.type === 'decor' || menu?.type === 'decorSettings' || menu?.type === 'emoticon' || menu?.type === 'rating';
   // 방금 칠한 줄들. 최근 것부터 지울 수 있다.
   const [strokes, setStrokes] = useState<string[]>([]);
   const quiet = () => {
@@ -1426,6 +1428,21 @@ function Main({ saved: store, captureRequest }: { saved: ReturnType<typeof useSa
             />
           </Sheet>
         )}
+        {menu?.type === 'rating' && (
+          <Sheet title={`별점 · ${sectionLabel(focus, days)}`} onClose={() => setMenu(undefined)}>
+            <RatingPicker
+              onPick={(rating) => {
+                const id = `stamp-${newId()}`;
+                setStamp(id, newRatingStamp(focus, rating));
+                if (focus === 'pre') setPreChoice(true);
+                quiet();
+                setEditingDecor(true);
+                setSelectedId(id);
+                setMenu(undefined);
+              }}
+            />
+          </Sheet>
+        )}
         {menu?.type === 'title' && (
           <Sheet title="여행 제목" onClose={() => setMenu(undefined)}>
             <TextForm
@@ -1529,6 +1546,7 @@ function Main({ saved: store, captureRequest }: { saved: ReturnType<typeof useSa
               setMenu(undefined);
             }} />
             <Chip label="텍스트 이모티콘 붙이기" selected onPress={() => setMenu({ type: 'emoticon' })} />
+            <Chip label="별점 붙이기 (5점 만점)" selected onPress={() => setMenu({ type: 'rating' })} />
             <View style={styles.chips}>
               <Chip
                 label="마스킹 테이프 붙이기"
