@@ -5,7 +5,9 @@ import { ROLLCUT, rollcutFaces } from './rollcut.ts';
 export type Emoticon = { text: string; shortcut: string };
 
 /** 영수증에 넣은 이모티콘. 배치는 사진과 같아서 글 사이에 넣거나 영수증 위에 붙인다. */
-export type Stamp = { text: string; layout: PhotoLayout };
+/** tone: 별점처럼 색을 고르는 조각의 색. accent는 포인트 색, ink는 흑백(글씨색). 없으면 글씨색이다. */
+export type StampTone = 'accent' | 'ink';
+export type Stamp = { text: string; layout: PhotoLayout; tone?: StampTone };
 
 const one = (text: string, shortcut = ''): Emoticon => ({ text, shortcut });
 
@@ -95,5 +97,6 @@ export function isEmoticon(value: unknown): value is Emoticon {
 export function isStamp(value: unknown): value is Stamp {
   if (typeof value !== 'object' || value === null) return false;
   const s = value as Record<string, unknown>;
-  return typeof s.text === 'string' && !!s.text && isLayout(s.layout) && s.layout.width > 0;
+  return typeof s.text === 'string' && !!s.text && isLayout(s.layout) && s.layout.width > 0 &&
+    (s.tone === undefined || s.tone === 'accent' || s.tone === 'ink');
 }

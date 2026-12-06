@@ -1295,6 +1295,8 @@ function Main({ saved: store, captureRequest }: { saved: ReturnType<typeof useSa
           <StampToolbar
             layout={selectedStamp[1].layout}
             currentY={currentY(selectedStamp[0])}
+            tone={selectedStamp[1].tone}
+            onTone={(tone) => setStamp(selectedStamp[0], { ...selectedStamp[1], tone })}
             rating={ratingOf(selectedStamp[1].text)}
             onRate={(rating) => setStamp(selectedStamp[0], { ...selectedStamp[1], text: starsText(rating) })}
             onChange={(layout) => setStamp(selectedStamp[0], { ...selectedStamp[1], layout })}
@@ -1433,9 +1435,9 @@ function Main({ saved: store, captureRequest }: { saved: ReturnType<typeof useSa
         {menu?.type === 'rating' && (
           <Sheet title={`별점 · ${sectionLabel(focus, days)}`} onClose={() => setMenu(undefined)}>
             <RatingPicker
-              onPick={(rating) => {
+              onPick={(rating, tone) => {
                 const id = `stamp-${newId()}`;
-                setStamp(id, newRatingStamp(focus, rating));
+                setStamp(id, newRatingStamp(focus, rating, tone));
                 if (focus === 'pre') setPreChoice(true);
                 quiet();
                 setEditingDecor(true);

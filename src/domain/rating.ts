@@ -1,4 +1,4 @@
-import { newStamp, type Stamp } from './emoticon.ts';
+import { newStamp, type Stamp, type StampTone } from './emoticon.ts';
 
 /** 별점은 5점 만점이다. */
 export const MAX_STARS = 5;
@@ -21,7 +21,7 @@ export function ratingOf(text: string): number | undefined {
 }
 
 /** 별점도 이모티콘처럼 글 사이에 넣거나 영수증 위에 붙인다. */
-export function newRatingStamp(page: string, rating: number): Stamp {
+export function newRatingStamp(page: string, rating: number, tone: StampTone = 'accent'): Stamp {
   const stamp = newStamp(page, starsText(rating));
-  return { ...stamp, layout: { ...stamp.layout, width: 0.55 } };
+  return { ...stamp, tone, layout: { ...stamp.layout, width: 0.55 } };
 }

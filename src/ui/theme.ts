@@ -8,6 +8,8 @@ const PAPER = '#fbfbf8';
 const ACCENT = '#111111';
 
 export type Theme = {
+  /** 컬러·흑백·하프톤. 컬러일 때만 포인트 색을 고를 수 있는 곳에서 쓴다. */
+  mode: Mode;
   screen: string;
   paper: string;
   ink: string;
@@ -29,7 +31,7 @@ type Choice = {
 export function makeTheme({ mode, accentColor, paperColor, inkColor }: Choice): Theme {
   if (mode !== 'color') {
     return {
-      screen: '#d4d4d4', paper: '#fafafa', ink: '#111111', muted: '#666666',
+      mode, screen: '#d4d4d4', paper: '#fafafa', ink: '#111111', muted: '#666666',
       accent: '#111111', onAccent: '#ffffff', error: '#111111',
     };
   }
@@ -37,6 +39,7 @@ export function makeTheme({ mode, accentColor, paperColor, inkColor }: Choice): 
   const accent = accentColor ?? ACCENT;
   const dark = readableInk(paper) === '#ffffff';
   return {
+    mode,
     screen: SCREEN,
     paper,
     accent,

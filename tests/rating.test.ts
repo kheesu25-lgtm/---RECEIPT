@@ -32,3 +32,15 @@ test('별점은 글 사이에 넣는 이모티콘 조각으로 만들어진다',
   assert.equal(stamp.layout.page, 'day:2026-12-06');
   assert.equal(isStamp(stamp), true);
 });
+
+test('별점의 색은 포인트 색이 기본이고 흑백도 고를 수 있다', () => {
+  assert.equal(newRatingStamp('pre', 3).tone, 'accent');
+  assert.equal(newRatingStamp('pre', 3, 'ink').tone, 'ink');
+  assert.equal(isStamp({ ...newRatingStamp('pre', 3), tone: 'ink' }), true);
+});
+
+test('알 수 없는 색 값은 조각으로 인정하지 않고, 색이 없던 옛 조각은 그대로 인정한다', () => {
+  const { tone: _tone, ...legacy } = newRatingStamp('pre', 2);
+  assert.equal(isStamp(legacy), true);
+  assert.equal(isStamp({ ...legacy, tone: 'red' }), false);
+});

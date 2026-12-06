@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { emoticonGroups, fontSizeFor, stripColorEmoji, type Emoticon, type Stamp } from '../domain/emoticon.ts';
+import { emoticonGroups, fontSizeFor, stripColorEmoji, type Emoticon, type Stamp, type StampTone } from '../domain/emoticon.ts';
 import { MAX_STARS } from '../domain/rating.ts';
 import { Chip, mono } from './Chip.tsx';
 import { PlaceControls, type PlaceProps } from './Photos.tsx';
@@ -14,7 +14,9 @@ export function StampText({ stamp, baseWidth }: { stamp: Stamp; baseWidth: numbe
   const size = fontSizeFor(stamp.text, Math.max(0, stamp.layout.width * baseWidth - 6));
   // 기기 글꼴이 더 넓어도 줄이 아래로 넘어가지 않게 한다. 휴대폰은 글자를 줄여 맞춘다.
   const fit = Platform.OS === 'web' ? {} : { numberOfLines: stamp.text.split('\n').length, adjustsFontSizeToFit: true };
-  return <Ink {...fit} style={[styles.stamp, unwrapped, { fontSize: size, lineHeight: Math.round(size * 1.3) }]}>{stamp.text}</Ink>;
+  const theme = useTheme();
+  const tone = stamp.tone === 'accent' && theme.mode === 'color' ? { color: theme.accent } : null;
+  return <Ink {...fit} style={[styles.stamp, unwrapped, tone, { fontSize: size, lineHeight: Math.round(size * 1.3) }]}>{stamp.text}</Ink>;
 }
 
 const unwrapped = Platform.OS === 'web' ? ({ whiteSpace: 'pre' } as object) : null;
@@ -123,10 +125,13 @@ type ToolbarProps = PlaceProps & {
   /** 별점 조각이면 지금 점수. 있으면 점수를 바꾸는 별 줄을 보여 준다. */
   rating?: number;
   onRate?: (rating: number) => void;
+  /** 별점의 색: 포인트 색 또는 흑백 */
+  tone?: StampTone;
+  onTone?: (tone: StampTone) => void;
 };
 
 /** 선택한 이모티콘을 편집하는 화면 아래 도구 모음 */
-export function StampToolbar({ onRemove, onDone, rating, onRate, ...place }: ToolbarProps) {
+export function StampToolbar({ onRemove, onDone, rating, onRate, tone, onTone, ...place }: ToolbarProps) {
   const theme = useTheme();
   return (
     <View style={[styles.toolbar, { backgroundColor: theme.paper, borderColor: theme.accent }]}>
@@ -143,10 +148,16 @@ export function StampToolbar({ onRemove, onDone, rating, onRate, ...place }: Too
                 onPress={() => onRate(value === rating ? value - 1 : value)}
                 style={styles.rateStar}
               >
-                <Text style={[styles.rateGlyph, { color: theme.accent }]}>{value <= rating ? '★' : '☆'}</Text>
+                <Text style={[styles.rateGlyph, { color: tone === 'accent' && theme.mode === 'color' ? theme.accent : theme.ink }]}>{value <= rating ? '★' : '☆'}</Text>
               </Pressable>
             );
           })}
+        </View>
+      )}
+      {rating !== undefined && onTone && theme.mode === 'color' && (
+        <View style={styles.rate}>
+          <Chip label="포인트 색" selected={tone === 'accent'} onPress={() => onTone('accent')} />
+          <Chip label="흑백" selected={tone !== 'accent'} onPress={() => onTone('ink')} />
         </View>
       )}
       <PlaceControls {...place} sizeStep={0.05}>
