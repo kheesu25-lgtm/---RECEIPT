@@ -1,34 +1,43 @@
 <!doctype html>
-<html lang="ko"><meta charset="utf-8"><title>갤럭시 잠금화면 위젯 시안</title>
+<html lang="ko"><meta charset="utf-8"><title>안드로이드 위젯 시안 (홈·잠금화면 하나의 레이아웃)</title>
 <style>
-  body { margin: 0; padding: 24px; background: #222; font-family: sans-serif; display: flex; justify-content: center }
+  body { margin: 0; padding: 24px; background: #222; font-family: sans-serif; display: flex; gap: 28px; justify-content: center; align-items: flex-start; flex-wrap: wrap }
+  figure { margin: 0; color: #ddd; font-size: 11px; text-align: center; line-height: 1.5 }
   .phone { width: 300px; height: 560px; border-radius: 34px; border: 6px solid #000; box-sizing: border-box; background: linear-gradient(#27405e, #101b2b);
-           color: #fff; text-align: center; padding-top: 56px }
+           color: #fff; text-align: center; padding-top: 56px; margin-bottom: 8px }
   .date { font-size: 13px; opacity: .85 }
-  .clock { font-size: 74px; font-weight: 300; line-height: 1.05; margin: 4px 0 22px }
-  /* 삼성 잠금화면 위젯은 한 줄에 칸을 나눠 쓴다. 가로 2칸 + 1칸 */
-  .row { display: flex; gap: 8px; justify-content: center; padding: 0 14px }
-  .box { background: rgba(255,255,255,.18); border-radius: 20px; box-sizing: border-box; height: 84px; text-align: left }
-  .rect { width: 176px; padding: 10px 14px; display: flex; flex-direction: column; justify-content: center; gap: 1px }
-  .rect .l { font-size: 10px; font-weight: bold }
-  .rect .big { font-size: 22px; font-weight: bold; font-family: ui-monospace, Consolas, monospace }
-  .rect .r { display: flex; justify-content: space-between; font-size: 9px }
-  .circle { width: 84px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: bold; font-size: 12px; text-align: center }
-  .circle small { font-size: 9px; font-weight: normal }
-  p { font-size: 11px; opacity: .75; padding: 18px 20px; margin: 0; line-height: 1.5 }
+  .clock { font-size: 74px; font-weight: 300; line-height: 1.05; margin: 4px 0 18px }
+  .w { box-sizing: border-box; padding: 10px; background: #fbfbf8; color: #111; border-radius: 22px; text-align: left;
+       display: flex; flex-direction: column; justify-content: space-between; font-family: ui-monospace, Consolas, monospace }
+  .top { display: flex; justify-content: space-between; font: bold 12px sans-serif }
+  .top span:last-child { font: 11px sans-serif }
+  .big { font-weight: bold; font-size: 26px; line-height: 1.15 }
+  .dash { font-size: 8px; white-space: nowrap; overflow: hidden }
+  .r { display: flex; justify-content: space-between; font-size: 12px }
+  .r span { font-family: sans-serif }
+  .btn { height: 36px; background: #111; color: #fff; border-radius: 18px; display: flex; align-items: center; justify-content: center; font: bold 12px sans-serif }
+  .lock .w { width: 252px; height: 190px; margin: 0 auto }
+  .home .w { width: 150px; height: 150px; margin: 40px auto 0 }
 </style>
-<div class="phone">
-  <div class="date">12월 6일 일요일</div>
-  <div class="clock">9:41</div>
-  <div class="row">
-    <div class="box rect">
-      <div class="l">남은 현금</div>
-      <div class="big">¥38,400</div>
-      <div class="r"><span>가져간 돈</span><b>¥60,000</b></div>
-      <div class="r"><span>지출 현금</span><b>¥21,600</b></div>
+<figure class="lock">
+  <div class="phone"><div class="date">12월 6일 일요일</div><div class="clock">9:41</div>
+    <div class="w">
+      <div class="top"><span>남은 현금</span><span>(@・ω・)ノ</span></div>
+      <div><div class="big">¥38,400</div><div class="dash">- - - - - - - - - - - - - - - - - - - -</div>
+        <div class="r"><span>가져간 돈</span><b>¥60,000</b></div><div class="r"><span>지출 현금</span><b>¥21,600</b></div></div>
+      <div class="btn">영수증 찍기</div>
     </div>
-    <div class="box circle"><small>(@・ω・)ノ</small>영수증<br>찍기</div>
   </div>
-  <p>시안 · 가로 2칸(남은 현금과 두 숫자) + 1칸(영수증 찍기).<br>갤럭시가 서드파티 잠금화면 위젯을 받아 주는지, 칸 크기가 맞는지는 실기기에서 확인해야 합니다. (숫자는 예시)</p>
-</div>
+  잠금화면: 큰 칸 하나(4×3 안팎)에 같은 레이아웃
+</figure>
+<figure class="home">
+  <div class="phone"><div class="w">
+      <div class="top"><span>남은 현금</span><span>(@・ω・)ノ</span></div>
+      <div><div class="big">¥38,400</div><div class="dash">- - - - - - - - - -</div>
+        <div class="r"><span>가져간 돈</span><b>¥60,000</b></div><div class="r"><span>지출 현금</span><b>¥21,600</b></div></div>
+      <div class="btn">영수증 찍기</div>
+    </div>
+  </div>
+  홈 화면: 2×2. 커지면 세 덩어리 사이가 벌어짐<br>(실기기 확인 전, 숫자는 예시)
+</figure>
 </html>

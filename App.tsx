@@ -62,6 +62,7 @@ import { TopBar } from './src/ui/TopBar.tsx';
 import { useInputScroll } from './src/ui/useInputScroll.ts';
 import { TornEdge } from './src/ui/TornEdge.tsx';
 import { TextForm } from './src/ui/TextForm.tsx';
+import { PreSetupPage } from './src/ui/PreSetupPage.tsx';
 import { TripDatesForm } from './src/ui/TripDatesForm.tsx';
 import { useSavedState } from './src/ui/useSavedState.ts';
 import { CAPTURE_URL, widgetSnapshot } from './src/widget/snapshot.ts';
@@ -143,7 +144,7 @@ function Main({ saved: store, captureRequest }: { saved: ReturnType<typeof useSa
   // 앱을 열면 여행 목록이 먼저 보이고, 고정한 여행이 있으면 바로 메인 페이지로 간다.
   const [atHome, setAtHome] = useState(true);
   const [atStages, setAtStages] = useState(false);
-  const [stageScreen, setStageScreen] = useState<'widget' | 'visits'>();
+  const [stageScreen, setStageScreen] = useState<'widget' | 'visits' | 'pre'>();
   const [capturingFromStages, setCapturingFromStages] = useState(false);
   // 처음 보여줄 화면을 정했는지
   const [launched, setLaunched] = useState(false);
@@ -318,13 +319,12 @@ function Main({ saved: store, captureRequest }: { saved: ReturnType<typeof useSa
   };
 
   const openStage = (stage: TripStage) => {
-    if (stage === 'visits') {
-      setStageScreen('visits');
+    if (stage === 'visits' || stage === 'pre') {
+      setStageScreen(stage);
       return;
     }
     setAtStages(false);
     setStageScreen(undefined);
-    if (stage === 'pre') setPreChoice(true);
     openTab(stage === 'during' ? `day:${days.includes(now) ? now : days[0]}` : stage);
   };
 
@@ -734,9 +734,30 @@ function Main({ saved: store, captureRequest }: { saved: ReturnType<typeof useSa
     }
     celebrate();
   };
+  /** 출발일과 여행 일수를 바꾼다. 기록이나 꾸밈이 있는 날짜가 빠지면 이유를 돌려준다. */
+  const saveDates = (period: Pick<typeof trip, 'startDate' | 'endDate'>): string | undefined => {
+    const datedPages = [
+      ...Object.values(state.photoLayouts),
+      ...Object.values(state.tapes).map((tape) => tape.layout),
+      ...Object.values(state.stamps).map((stamp) => stamp.layout),
+    ].flatMap(({ page }) => page?.startsWith('day:') ? [page.slice(4)] : []);
+    const occupied = [
+      ...events.filter((event) => event.kind === 'spend' && !isPrepaid(event)).map((event) => event.date),
+      ...state.plans.filter((plan) => days.includes(plan.date)).map((plan) => plan.date),
+      ...Object.keys(state.dayNames),
+      ...datedPages,
+    ];
+    if (occupied.some((date) => date < period.startDate || date > period.endDate)) {
+      return '기록이나 꾸밈이 있는 날짜를 포함해 주세요.';
+    }
+    update((current) => ({ trip: { ...current.trip, ...period } }));
+    return undefined;
+  };
   const addPlan = (plan: Omit<Plan, 'id'>) => {
     update((current) => ({ plans: [...current.plans, { ...plan, id: newId() }] }));
-    jump(sectionFor(plan.date, events, [...planDates, plan.date]));
+    // 사전 설정에서 적을 때는 그 화면에 머문다.
+    if (tab === 'pre') setMenu(undefined);
+    else jump(sectionFor(plan.date, events, [...planDates, plan.date]));
     celebrate();
   };
 
@@ -932,7 +953,23 @@ function Main({ saved: store, captureRequest }: { saved: ReturnType<typeof useSa
   if (atStages) {
     return (
       <ThemeContext.Provider value={theme}>
-        {stageScreen === 'visits' ? (
+        {stageScreen === 'pre' ? (
+          <PreSetupPage
+            country={country}
+            days={days}
+            tripStart={trip.startDate}
+            today={now}
+            events={events}
+            plans={state.plans}
+            members={state.members}
+            myName={state.myName}
+            onBack={() => setStageScreen(undefined)}
+            onAddEvent={(event) => update(() => ({ events: [...events, { ...event, id: newId() }] }))}
+            onAddPlan={(plan) => update((current) => ({ plans: [...current.plans, { ...plan, id: newId() }] }))}
+            onRemovePlan={(plan) => update((current) => ({ plans: current.plans.filter((p) => p.id !== plan.id) }))}
+            onSaveDates={saveDates}
+          />
+        ) : stageScreen === 'visits' ? (
           <TripVisits visits={sortVisits([...visitsOf(receipts, state.visitPoints), ...manualVisitsOf(events, state.cuts, state.visitPoints)])} onBack={() => setStageScreen(undefined)} />
         ) : stageScreen === 'widget' ? (
           <WidgetPreview snapshot={widgetSnapshot(events, country.currency, theme)}
@@ -1179,19 +1216,6 @@ function Main({ saved: store, captureRequest }: { saved: ReturnType<typeof useSa
               <SettlePicker days={days} pick={pick} selection={selection} onChange={setPick} />
             </View>
           )}
-          {!preview && view === 'roll' && tab === 'pre' && (
-            <View style={[panel, styles.padded]}>
-              <Ink style={receipt.center}>여행지 · {country.name}</Ink>
-              <Row label="가져간 돈" value={formatMoney(
-                runWallet(events.filter((event) => event.kind === 'openingCash')).get(country.currency)?.brought ?? 0,
-                country.currency,
-              )} />
-              <Chip label="출발일·여행 일수 설정" selected={false} onPress={() => setMenu({ type: 'tripDates' })} />
-              <Chip label="사전 비용 기록" selected={false} onPress={() => setMenu({ type: 'entry', kind: 'prepaid', date: trip.startDate || now, locked: true })} />
-              <Chip label="가져간 돈 기록" selected={false} onPress={() => setMenu({ type: 'entry', kind: 'openingCash', date: trip.startDate || now, locked: true })} />
-            </View>
-          )}
-
           {!preview && view === 'roll' && tab !== 'pre' && tab !== 'total' && pendingPhotos.length > 0 && (
             <View style={[panel, styles.padded]}>
               <Chip
@@ -1532,21 +1556,8 @@ function Main({ saved: store, captureRequest }: { saved: ReturnType<typeof useSa
         {menu?.type === 'tripDates' && (
           <Sheet title="출발일·여행 일수" onClose={() => setMenu(undefined)}>
             <TripDatesForm start={trip.startDate || days[0]} count={days.length} onSave={(period) => {
-              const datedPages = [
-                ...Object.values(state.photoLayouts),
-                ...Object.values(state.tapes).map((tape) => tape.layout),
-                ...Object.values(state.stamps).map((stamp) => stamp.layout),
-              ].flatMap(({ page }) => page?.startsWith('day:') ? [page.slice(4)] : []);
-              const occupied = [
-                ...events.filter((event) => event.kind === 'spend' && !isPrepaid(event)).map((event) => event.date),
-                ...state.plans.filter((plan) => days.includes(plan.date)).map((plan) => plan.date),
-                ...Object.keys(state.dayNames),
-                ...datedPages,
-              ];
-              if (occupied.some((date) => date < period.startDate || date > period.endDate)) {
-                return '기록이나 꾸밈이 있는 날짜를 포함해 주세요.';
-              }
-              update((current) => ({ trip: { ...current.trip, ...period } }));
+              const problem = saveDates(period);
+              if (problem) return problem;
               openTab(tab === 'pre' ? 'pre' : `day:${now >= period.startDate && now <= period.endDate ? now : period.startDate}`);
             }} />
           </Sheet>

@@ -1,0 +1,124 @@
+import { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+
+import type { Country } from '../domain/countries.ts';
+import { formatMoney } from '../domain/countries.ts';
+import type { Plan } from '../domain/plan.ts';
+import type { Member } from '../domain/split.ts';
+import { isPrepaid, type Trip } from '../domain/trip.ts';
+import type { WalletEvent } from '../domain/types.ts';
+import { runWallet } from '../domain/wallet.ts';
+import { EntryForm, type Kind } from './EntryForm.tsx';
+import { boldFace, mono } from './Chip.tsx';
+import { PreSetup } from './PreSetup.tsx';
+import { Ink, styles as receipt } from './Receipt.tsx';
+import { topPad } from './safeTop.ts';
+import { Sheet } from './Sheet.tsx';
+import { useTheme } from './theme.ts';
+import { TripDatesForm } from './TripDatesForm.tsx';
+
+type Form = { type: 'entry'; kind: Kind; date: string } | { type: 'dates' };
+
+type Period = Pick<Trip, 'startDate' | 'endDate'>;
+
+type Props = {
+  country: Country;
+  days: readonly string[];
+  tripStart: string;
+  today: string;
+  events: readonly WalletEvent[];
+  plans: readonly Plan[];
+  members: readonly Member[];
+  myName: string;
+  onBack: () => void;
+  onAddEvent: (event: WalletEvent) => void;
+  onAddPlan: (plan: Omit<Plan, 'id'>) => void;
+  onRemovePlan: (plan: Plan) => void;
+  /** 저장하지 못하면 이유를 돌려준다. */
+  onSaveDates: (period: Period) => string | undefined;
+};
+
+/** 여행 전 단계의 새 화면. 여행지·일정·사전 비용·가져간 돈만 모아 놓았다. */
+export function PreSetupPage({
+  country, days, tripStart, today, events, plans, members, myName, onBack, onAddEvent, onAddPlan, onRemovePlan, onSaveDates,
+}: Props) {
+  const theme = useTheme();
+  const [form, setForm] = useState<Form>();
+  const prepaid = events.filter(isPrepaid);
+  const totals = [...runWallet(prepaid)].filter(([, w]) => w.prepaidSpent !== 0);
+  const prepaidText = totals.length === 0 ? formatMoney(0, country.currency) : totals.map(([c, w]) => formatMoney(w.prepaidSpent, c)).join(' · ');
+  const brought = runWallet(events.filter((e) => e.kind === 'openingCash')).get(country.currency)?.brought ?? 0;
+  const start = tripStart || today;
+
+  return (
+    <View style={[styles.screen, { backgroundColor: theme.screen }]}>
+      <View style={[styles.header, { backgroundColor: theme.paper, borderColor: theme.accent }]}>
+        <Pressable accessibilityRole="button" onPress={onBack} style={styles.back}><Ink>‹ 나의 여행</Ink></Pressable>
+        <Ink accessibilityRole="header" style={[receipt.title, { color: theme.accent }]}>사전 설정</Ink>
+        <View style={styles.summary}>
+          <View>
+            <Ink muted style={styles.caption}>사전 비용</Ink>
+            <Ink style={[styles.big, { color: theme.accent }]}>{prepaidText}</Ink>
+          </View>
+          <View style={styles.right}>
+            <Ink muted style={styles.caption}>가져간 돈</Ink>
+            <Ink style={styles.brought}>{`+ ${formatMoney(brought, country.currency)}`}</Ink>
+          </View>
+        </View>
+      </View>
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={[styles.paper, { backgroundColor: theme.paper }]}>
+          <PreSetup
+            countryName={country.name}
+            days={days}
+            plans={plans}
+            onTripDates={() => setForm({ type: 'dates' })}
+            onAddPlan={(date) => setForm({ type: 'entry', kind: 'plan', date })}
+            onRemovePlan={onRemovePlan}
+            onPrepaid={() => setForm({ type: 'entry', kind: 'prepaid', date: start })}
+            onOpeningCash={() => setForm({ type: 'entry', kind: 'openingCash', date: start })}
+          />
+        </View>
+      </ScrollView>
+      {form?.type === 'entry' && (
+        <Sheet
+          title={form.kind === 'plan' ? '일정 추가' : form.kind === 'prepaid' ? '사전 비용 기록' : '가져간 돈 기록'}
+          onClose={() => setForm(undefined)}
+        >
+          <EntryForm
+            country={country}
+            defaultDate={form.date}
+            initialKind={form.kind}
+            locked
+            members={members}
+            myName={myName}
+            onAdd={(event) => { onAddEvent(event); setForm(undefined); }}
+            onAddPlan={(plan) => { onAddPlan(plan); setForm(undefined); }}
+          />
+        </Sheet>
+      )}
+      {form?.type === 'dates' && (
+        <Sheet title="출발일·여행 일수" onClose={() => setForm(undefined)}>
+          <TripDatesForm start={tripStart || days[0]} count={days.length} onSave={(period) => {
+            const problem = onSaveDates(period);
+            if (!problem) setForm(undefined);
+            return problem;
+          }} />
+        </Sheet>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  header: { paddingTop: topPad(8), paddingHorizontal: 16, paddingBottom: 10, borderBottomWidth: 2, gap: 4 },
+  back: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
+  summary: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: 8, width: '100%', maxWidth: 440, alignSelf: 'center' },
+  right: { alignItems: 'flex-end' },
+  caption: { fontFamily: mono, fontSize: 11 },
+  big: { ...boldFace, fontSize: 28, lineHeight: 34 },
+  brought: { ...boldFace, fontSize: 16 },
+  content: { padding: 20 },
+  paper: { width: '100%', maxWidth: 480, alignSelf: 'center', padding: 16 },
+});

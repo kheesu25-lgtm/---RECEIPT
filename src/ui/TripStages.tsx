@@ -8,7 +8,7 @@ import { useTheme } from './theme.ts';
 export type TripStage = 'pre' | 'during' | 'total' | 'visits';
 
 const stages = [
-  { id: 'pre', label: '여행 전', title: '사전 설정', detail: '여행지 · 사전 비용 · 가져간 돈' },
+  { id: 'pre', label: '여행 전', title: '사전 설정', detail: '여행지 · 사전 비용 · 가져간 돈 · 일정' },
   { id: 'during', label: '여행 중', title: '우리의 영수증', detail: '일자별 일정과 지출 기록' },
   { id: 'total', label: '여행 후', title: '총 정산', detail: '여행 전체 경비와 남은 현금' },
 ] as const;
