@@ -21,6 +21,8 @@
 
 ## 웹 배포 (Render)
 
+배포 주소: <https://receipt-cut.onrender.com/>
+
 [Render](https://dashboard.render.com)에서 New → Blueprint를 고르고 이 저장소를 연결하면 `render.yaml`대로 정적 사이트가 만들어집니다. 이후 `main`에 푸시하면 다시 배포됩니다. 기록과 사진은 서버가 아니라 접속한 브라우저에 저장됩니다.
 
 ## 시작하기
