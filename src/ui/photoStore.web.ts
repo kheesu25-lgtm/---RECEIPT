@@ -1,5 +1,6 @@
 // 웹: 사진 원본은 용량이 커서 IndexedDB에 저장하고, 캔버스로 변환한다.
 import { toGrayscale, toHalftone } from '../domain/imageFilter.ts';
+import type { VisitPoint } from '../domain/visits.ts';
 import { MAX_WIDTH, newPhotoId, type BackgroundPhoto, type Photo, type PhotoSource, type PhotoStore } from './photoTypes.ts';
 
 const DB = 'travel-receipt';
@@ -48,6 +49,25 @@ function chooseFiles(source: PhotoSource): Promise<File[]> {
   });
 }
 
+/** 촬영 직후 한 번만 위치를 읽는다. 거절하거나 늦어도(3.5초) 사진은 위치 없이 저장한다. */
+function capturePoint(): Promise<VisitPoint | undefined> {
+  return new Promise((resolve) => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return resolve(undefined);
+    const timer = setTimeout(() => resolve(undefined), 3500);
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        clearTimeout(timer);
+        resolve({ latitude: coords.latitude, longitude: coords.longitude });
+      },
+      () => {
+        clearTimeout(timer);
+        resolve(undefined);
+      },
+      { timeout: 3500, maximumAge: 60000 },
+    );
+  });
+}
+
 export async function pickBackground(): Promise<BackgroundPhoto | undefined> {
   const [file] = await chooseFiles('receipt');
   if (!file) return;
@@ -72,11 +92,13 @@ export const photoStore: PhotoStore = {
 
   async add(source) {
     const added: Photo[] = [];
-    for (const [index, file] of (await chooseFiles(source)).entries()) {
+    const files = await chooseFiles(source);
+    const point = source === 'camera' && files.length > 0 ? await capturePoint() : undefined;
+    for (const [index, file] of files.entries()) {
       // 웹은 파일에 적힌 찍은 시각을 읽지 않는다. 지금 찍은 것만 알 수 있다.
       const stored = { id: newPhotoId(index, source === 'camera' ? Date.now() : null), blob: file };
       await run('readwrite', (store) => store.put(stored));
-      added.push(toPhoto(stored));
+      added.push({ ...toPhoto(stored), ...(point ? { point } : {}) });
     }
     return added;
   },
