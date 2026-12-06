@@ -5,24 +5,23 @@
 body{margin:0;background:#222;display:grid;place-items:center;min-height:100vh;font-family:-apple-system,"Apple SD Gothic Neo",sans-serif}
 .phone{width:320px;height:560px;border-radius:44px;background:linear-gradient(160deg,#3a4a6b,#18202f 70%);color:#fff;padding:54px 22px 0;box-sizing:border-box;text-align:center;box-shadow:0 0 0 8px #000}
 .date{font-size:15px;opacity:.85}
-.time{font-size:78px;font-weight:300;line-height:1;margin:2px 0 6px}
-.inline{font-size:14px;margin-bottom:10px;font-weight:600}
-.row{display:flex;gap:6px;justify-content:center;align-items:stretch}
-.w{background:rgba(255,255,255,.18);border-radius:18px;padding:8px 12px;text-align:left;display:flex;flex-direction:column;justify-content:center}
-.rect{width:auto;height:52px;gap:0;padding:3px 10px;border-radius:14px}
-.circ{width:52px;height:52px;border-radius:50%;align-items:center;text-align:center;padding:0}
-.t{font-size:11px;font-weight:700}
-.n{font:700 18px ui-monospace,Menlo,monospace;white-space:nowrap}
-.s{font-size:10px;opacity:.9}
-.c .n{font-size:12px}
-.cap{margin-top:26px;font-size:12px;opacity:.7}
-</style>
+.time{font-size:78px;font-weight:300;line-height:1;margin:2px 0 14px}
+.row{display:flex;gap:8px;justify-content:center}
+.w{background:rgba(255,255,255,.18);box-sizing:border-box;width:172px;height:76px;border-radius:20px;padding:7px 12px;text-align:left;display:flex;flex-direction:column;justify-content:space-between}
+.circ{width:76px;border-radius:50%;padding:0;align-items:center;justify-content:center;text-align:center;gap:0}
+.l{display:flex;justify-content:space-between;font-size:10px;line-height:12px;white-space:nowrap}
+.l b{font:700 10px/12px ui-monospace,Menlo,monospace}
+.t{font-size:10px;font-weight:700;line-height:12px}
+.big{font:700 23px/24px ui-monospace,Menlo,monospace;white-space:nowrap}
+.k{font:10px/12px monospace}
+.b{font-size:14px;font-weight:700;line-height:17px}
+.cap{margin-top:26px;font-size:12px;opacity:.7}</style>
 <div class="phone">
   <div class="date">12월 6일 일요일</div>
   <div class="time">9:41</div>
   <div class="row">
-    <div class="w rect"><span class="n" style="font-size:13px">남은 현금 ¥38,400</span><span class="s">총 경비 ¥60,000</span><span class="s">지출 현금 ¥21,600</span></div>
-    <div class="w circ c"><span class="s" style="font:9px monospace">(@・ω・)ノ</span><span class="t">영수증 찍기</span></div>
+    <div class="w"><div><div class="t">남은 현금</div><div class="big">¥38,400</div></div><div><div class="l"><span>총 경비</span><b>¥60,000</b></div><div class="l"><span>지출 현금</span><b>¥21,600</b></div></div></div>
+    <div class="w circ"><span class="k">(@・ω・)ノ</span><span class="b">영수증</span><span class="b">찍기</span></div>
   </div>
-  <div class="cap">왼쪽: 직사각형(숫자 전부) · 오른쪽: 원형(찍기)<br>한 줄 위젯은 시계 위에 남은 현금만 단독으로 놓아요<br>누르면 영수증 촬영이 열려요 (숫자는 예시)</div>
+  <div class="cap">왼쪽: 직사각형(172×76, 숫자 전부) · 오른쪽: 원형(76×76, 찍기)<br>한 줄 위젯은 시계 위에 남은 현금만 단독으로 놓아요 (숫자는 예시)</div>
 </div>
