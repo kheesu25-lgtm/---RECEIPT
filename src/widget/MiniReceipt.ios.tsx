@@ -14,18 +14,18 @@ function MiniReceipt(props: WidgetSnapshot, env?: { widgetFamily?: string }) {
     return (
       <VStack spacing={1} modifiers={[frame({ maxWidth: Infinity, maxHeight: Infinity }), widgetURL('receiptcut://capture')]}>
         <HStack spacing={0}>
-          <Text modifiers={[font({ size: 10, weight: 'bold' }), lineLimit(1)]}>남은 현금</Text>
+          <Text modifiers={[font({ size: 9, weight: 'bold' }), lineLimit(1)]}>남은 현금</Text>
           <Spacer minLength={0} />
         </HStack>
         <HStack spacing={0}>
-          <Text modifiers={[font({ size: props.cash.length > 8 ? 19 : 23, design: 'monospaced', weight: 'bold' }), lineLimit(1)]}>{props.cash}</Text>
+          <Text modifiers={[font({ size: props.cash.length > 8 ? 16 : 20, design: 'monospaced', weight: 'bold' }), lineLimit(1)]}>{props.cash}</Text>
           <Spacer minLength={0} />
         </HStack>
         {rows.map(([label, value]) => (
           <HStack key={label} spacing={2}>
-            <Text modifiers={[font({ size: 10 }), lineLimit(1)]}>{label}</Text>
+            <Text modifiers={[font({ size: 9 }), lineLimit(1)]}>{label}</Text>
             <Spacer minLength={0} />
-            <Text modifiers={[font({ size: 10, design: 'monospaced', weight: 'bold' }), lineLimit(1)]}>{value}</Text>
+            <Text modifiers={[font({ size: 9, design: 'monospaced', weight: 'bold' }), lineLimit(1)]}>{value}</Text>
           </HStack>
         ))}
       </VStack>
@@ -34,9 +34,9 @@ function MiniReceipt(props: WidgetSnapshot, env?: { widgetFamily?: string }) {
   if (family === 'accessoryCircular') {
     return (
       <VStack spacing={1} modifiers={[frame({ maxWidth: Infinity, maxHeight: Infinity }), widgetURL('receiptcut://capture')]}>
-        <Text modifiers={[font({ size: 10, design: 'monospaced' }), lineLimit(1)]}>(@・ω・)ノ</Text>
-        <Text modifiers={[font({ size: 14, weight: 'bold' }), lineLimit(1)]}>영수증</Text>
-        <Text modifiers={[font({ size: 14, weight: 'bold' }), lineLimit(1)]}>찍기</Text>
+        <Text modifiers={[font({ size: 9, design: 'monospaced' }), lineLimit(1)]}>(@・ω・)ノ</Text>
+        <Text modifiers={[font({ size: 12, weight: 'bold' }), lineLimit(1)]}>영수증</Text>
+        <Text modifiers={[font({ size: 12, weight: 'bold' }), lineLimit(1)]}>찍기</Text>
       </VStack>
     );
   }
