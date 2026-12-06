@@ -12,7 +12,7 @@ import { frameMargins, type Box } from './src/domain/frame.ts';
 import { defaultLayout, moveAnchor, type PhotoLayout } from './src/domain/layout.ts';
 import type { Plan } from './src/domain/plan.ts';
 import { addRecent, newStamp, type Stamp } from './src/domain/emoticon.ts';
-import { newRatingStamp } from './src/domain/rating.ts';
+import { newRatingStamp, ratingOf, starsText } from './src/domain/rating.ts';
 import { intoFrame, isWhole, WHOLE, type ReceiptFrame } from './src/domain/cut.ts';
 import { pendingOf, receiptsOf } from './src/domain/receipts.ts';
 import { ROLLCUT_FACE, rollcutFaces } from './src/domain/rollcut.ts';
@@ -1295,6 +1295,8 @@ function Main({ saved: store, captureRequest }: { saved: ReturnType<typeof useSa
           <StampToolbar
             layout={selectedStamp[1].layout}
             currentY={currentY(selectedStamp[0])}
+            rating={ratingOf(selectedStamp[1].text)}
+            onRate={(rating) => setStamp(selectedStamp[0], { ...selectedStamp[1], text: starsText(rating) })}
             onChange={(layout) => setStamp(selectedStamp[0], { ...selectedStamp[1], layout })}
             onStep={(step) => {
               const [id, stamp] = selectedStamp;

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { MAX_STARS, starsText } from '../domain/rating.ts';
 import { Chip } from './Chip.tsx';
@@ -26,7 +26,7 @@ export function RatingPicker({ onPick }: { onPick: (rating: number) => void }) {
               hitSlop={4}
               style={styles.star}
             >
-              <Ink style={[styles.glyph, { color: theme.accent }]}>{filled ? '★' : '☆'}</Ink>
+              <Text style={[styles.glyph, { color: theme.accent }]}>{filled ? '★' : '☆'}</Text>
             </Pressable>
           );
         })}

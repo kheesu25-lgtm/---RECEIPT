@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { emoticonGroups, fontSizeFor, stripColorEmoji, type Emoticon, type Stamp } from '../domain/emoticon.ts';
+import { MAX_STARS } from '../domain/rating.ts';
 import { Chip, mono } from './Chip.tsx';
 import { PlaceControls, type PlaceProps } from './Photos.tsx';
 import { Ink, styles as receipt } from './Receipt.tsx';
@@ -116,15 +117,40 @@ export function EmoticonPicker({ mine, favorites, recent, onPick, onFavorite, on
   );
 }
 
-type ToolbarProps = PlaceProps & { onRemove: () => void; onDone: () => void };
+type ToolbarProps = PlaceProps & {
+  onRemove: () => void;
+  onDone: () => void;
+  /** 별점 조각이면 지금 점수. 있으면 점수를 바꾸는 별 줄을 보여 준다. */
+  rating?: number;
+  onRate?: (rating: number) => void;
+};
 
 /** 선택한 이모티콘을 편집하는 화면 아래 도구 모음 */
-export function StampToolbar({ onRemove, onDone, ...place }: ToolbarProps) {
+export function StampToolbar({ onRemove, onDone, rating, onRate, ...place }: ToolbarProps) {
   const theme = useTheme();
   return (
     <View style={[styles.toolbar, { backgroundColor: theme.paper, borderColor: theme.accent }]}>
+      {rating !== undefined && onRate && (
+        <View style={styles.rate}>
+          {Array.from({ length: MAX_STARS }, (_, index) => {
+            const value = index + 1;
+            return (
+              <Pressable
+                key={value}
+                accessibilityRole="button"
+                accessibilityLabel={`별 ${value}개로 바꾸기`}
+                accessibilityState={{ selected: value === rating }}
+                onPress={() => onRate(value === rating ? value - 1 : value)}
+                style={styles.rateStar}
+              >
+                <Text style={[styles.rateGlyph, { color: theme.accent }]}>{value <= rating ? '★' : '☆'}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
       <PlaceControls {...place} sizeStep={0.05}>
-        <Chip label="이모티콘 떼기" selected={false} onPress={onRemove} />
+        <Chip label={rating !== undefined ? '별점 떼기' : '이모티콘 떼기'} selected={false} onPress={onRemove} />
         <Chip label="완료" selected onPress={onDone} />
       </PlaceControls>
       <Ink muted style={receipt.center}>
@@ -145,4 +171,7 @@ const styles = StyleSheet.create({
   input: { borderWidth: 1, padding: 10, fontFamily: mono, fontSize: 14 },
   art: { minHeight: 72, textAlignVertical: 'top' },
   toolbar: { borderTopWidth: 2, padding: 10, gap: 6 },
+  rate: { flexDirection: 'row', justifyContent: 'center', gap: 2 },
+  rateStar: { minWidth: 44, minHeight: 40, alignItems: 'center', justifyContent: 'center' },
+  rateGlyph: { fontSize: 26, lineHeight: 32 },
 });
