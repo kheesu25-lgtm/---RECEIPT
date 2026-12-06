@@ -1,8 +1,11 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { formatMoney } from '../domain/countries.ts';
 import { sortPlans, type Plan } from '../domain/plan.ts';
+import { isPrepaid } from '../domain/trip.ts';
+import type { WalletEvent } from '../domain/types.ts';
 import { boldFace, Chip, mono } from './Chip.tsx';
-import { Ink, styles as receipt } from './Receipt.tsx';
+import { describe, Ink, styles as receipt } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
 
 type Props = {
@@ -14,22 +17,42 @@ type Props = {
   onRemovePlan: (plan: Plan) => void;
   onPrepaid: () => void;
   onOpeningCash: () => void;
+  onExchange: () => void;
+  events: readonly WalletEvent[];
+  onRemoveEvent: (event: WalletEvent) => void;
 };
 
 /** 사전 설정 화면의 본문. 위 막대에 사전 비용이 있고, 여기서는 일차별 일정을 등록한다. */
-export function PreSetup({ countryName, days, plans, onTripDates, onAddPlan, onRemovePlan, onPrepaid, onOpeningCash }: Props) {
+export function PreSetup({ countryName, days, plans, onTripDates, onAddPlan, onRemovePlan, onPrepaid, onOpeningCash, onExchange, events, onRemoveEvent }: Props) {
   const theme = useTheme();
+  const prepaid = events.filter(isPrepaid);
+  // 가져간 돈은 집에서 챙긴 현금과 출발 전에 환전한 돈을 나눠 보인다.
+  const opening = events.filter((e) => e.kind === 'openingCash');
+  const exchanged = events.filter((e) => e.kind === 'exchange' && e.date < (days[0] ?? ''));
+  // 일정처럼 한 줄에 날짜·내용·금액을 놓고 지울 수 있게 한다.
+  const ledgerRow = (e: WalletEvent, i: number, plus: boolean) => (
+    <View key={e.id ?? i} style={styles.plan}>
+      <Ink style={styles.time}>{e.date.slice(5)}</Ink>
+      <Ink style={styles.planTitle}>{!plus ? describe(e).replace(/^\S+\s/, '') : e.kind === 'exchange' ? `환전 (${formatMoney(e.krw, 'KRW')})` : '가져간 현금'}</Ink>
+      <Ink style={[styles.amount, plus && { color: theme.accent }]}>{`${plus ? '+' : '−'} ${formatMoney(e.amount, e.currency)}`}</Ink>
+      <Pressable accessibilityRole="button" accessibilityLabel={`삭제 ${plus ? '가져간 돈' : describe(e)}`} hitSlop={8} onPress={() => onRemoveEvent(e)}>
+        <Ink muted style={styles.remove}>삭제</Ink>
+      </Pressable>
+    </View>
+  );
   return (
     <View style={styles.box}>
       <Ink muted style={styles.heading}>여행지</Ink>
       <Ink style={receipt.center}>{countryName}</Ink>
       <Chip label="출발일·여행 일수 설정" selected={false} onPress={onTripDates} />
 
-      <Ink muted style={styles.heading}>일정 (일차별)</Ink>
+      <View style={[styles.section, { borderColor: theme.muted }]}>
+        <Ink muted style={styles.heading}>일정 (일차별)</Ink>
+      </View>
       {days.map((date, i) => {
         const day = sortPlans(plans.filter((p) => p.date === date));
         return (
-          <View key={date} style={[styles.day, { borderColor: theme.muted }]}>
+          <View key={date} style={styles.day}>
             <View style={styles.dayHead}>
               <Ink style={styles.dayTitle}>{`${i + 1}일차`}</Ink>
               <Ink muted style={styles.date}>{date}</Ink>
@@ -54,18 +77,29 @@ export function PreSetup({ countryName, days, plans, onTripDates, onAddPlan, onR
         );
       })}
 
-      <Ink muted style={styles.heading}>사전 비용</Ink>
-      <Chip label="사전 비용 기록" selected={false} onPress={onPrepaid} />
-      <Ink muted style={styles.heading}>가져간 돈</Ink>
-      <Chip label="가져간 돈 기록" selected={false} onPress={onOpeningCash} />
+      <View style={[styles.section, { borderColor: theme.muted }]}>
+        <Ink muted style={styles.heading}>사전 비용</Ink>
+        {prepaid.length === 0 && <Ink muted style={styles.empty}>아직 사전 비용이 없습니다</Ink>}
+        {prepaid.map((e, i) => ledgerRow(e, i, false))}
+        <Chip label="사전 비용 기록" selected={false} onPress={onPrepaid} />
+      </View>
+      <View style={[styles.section, { borderColor: theme.muted }]}>
+        <Ink muted style={styles.heading}>가져간 돈</Ink>
+        {opening.length + exchanged.length === 0 && <Ink muted style={styles.empty}>아직 가져간 돈이 없습니다</Ink>}
+        {opening.map((e, i) => ledgerRow(e, i, true))}
+        {exchanged.map((e, i) => ledgerRow(e, i, true))}
+        <Chip label="가져간 현금 기록" selected={false} onPress={onOpeningCash} />
+        <Chip label="환전 기록" selected={false} onPress={onExchange} />
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   box: { gap: 8 },
-  heading: { fontFamily: mono, fontSize: 11, marginTop: 4 },
-  day: { borderTopWidth: 1, borderStyle: 'dashed', paddingTop: 6, gap: 6 },
+  heading: { ...boldFace, fontSize: 17, marginTop: 4 },
+  section: { borderTopWidth: 1, borderStyle: 'dashed', paddingTop: 14, marginTop: 18, gap: 8 },
+  day: { paddingTop: 6, gap: 6 },
   dayHead: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   dayTitle: { ...boldFace, fontSize: 15 },
   date: { fontFamily: mono, fontSize: 11 },
@@ -73,5 +107,6 @@ const styles = StyleSheet.create({
   plan: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   time: { fontFamily: mono, fontSize: 12, minWidth: 44 },
   planTitle: { flex: 1, minWidth: 0, fontSize: 14 },
+  amount: { ...boldFace, fontSize: 14 },
   remove: { fontFamily: mono, fontSize: 11 },
 });

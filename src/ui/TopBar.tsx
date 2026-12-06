@@ -53,7 +53,7 @@ export function TopBar({ days, tab, events, today, onTab, onEdit, onShare, onSet
   const prepaidEvents = events.filter(isPrepaid);
   const prepaidTotals = [...runWallet(prepaidEvents)].filter(([, w]) => w.prepaidSpent !== 0);
   const prepaidText = prepaidTotals.length === 0 ? yen(0) : prepaidTotals.map(([c, w]) => formatMoney(w.prepaidSpent, c)).join(' · ');
-  const openingCash = events.filter((e) => e.kind === 'openingCash');
+  const openingCash = events.filter((e) => e.kind === 'openingCash' || (e.kind === 'exchange' && e.date < (days[0] ?? '')));
   const dayExchanged =ledger.reduce((sum, row) => sum + (row.sign > 0 ? row.value : 0), 0);
   const broughtWon = broughtKrw(events, 'JPY');
   // 위 막대의 선을 줄이려고 테두리 없이 글자만 둔다.

@@ -65,7 +65,7 @@ import { TextForm } from './src/ui/TextForm.tsx';
 import { PreSetupPage } from './src/ui/PreSetupPage.tsx';
 import { TripDatesForm } from './src/ui/TripDatesForm.tsx';
 import { useSavedState } from './src/ui/useSavedState.ts';
-import { CAPTURE_URL, widgetSnapshot } from './src/widget/snapshot.ts';
+import { CAPTURE_URL, RECEIPTS_URL, widgetSnapshot } from './src/widget/snapshot.ts';
 import { syncWidget } from './src/widget/syncWidget';
 
 // 1차는 일본 여행만 지원한다. 다른 나라의 통화 규칙은 countries.ts에 남겨 두었다.
@@ -85,14 +85,18 @@ export default function App() {
   const saved = useSavedState();
   // 켤 때마다 시작 화면을 덮어 둔다. 그 아래에서 앱은 평소대로 준비한다.
   const [starting, setStarting] = useState(true);
-  const [captureRequest, setCaptureRequest] = useState(0);
+  /** 위젯에서 앱을 연 요청. kind가 capture면 카메라, receipts면 우리의 영수증 화면. */
+  const [widgetRequest, setWidgetRequest] = useState<{ id: number; kind: 'capture' | 'receipts' }>({ id: 0, kind: 'capture' });
   useEffect(() => {
     if (Platform.OS === 'web') return;
     let active = true;
     const open = (url: string | null | undefined) => {
-      if (!active || (url !== CAPTURE_URL && url !== `${CAPTURE_URL}/`)) return;
+      if (!active) return;
+      const kind = url === CAPTURE_URL || url === `${CAPTURE_URL}/` ? 'capture'
+        : url === RECEIPTS_URL || url === `${RECEIPTS_URL}/` ? 'receipts' : undefined;
+      if (!kind) return;
       setStarting(false);
-      setCaptureRequest((request) => request + 1);
+      setWidgetRequest((request) => ({ id: request.id + 1, kind }));
     };
     const subscription = Linking.addEventListener('url', ({ url }) => open(url));
     void Linking.getInitialURL().then(open).catch(() => {});
@@ -103,7 +107,7 @@ export default function App() {
       <ThemeContext.Provider value={makeTheme(saved.state)}>
         <ScrollStyle />
       </ThemeContext.Provider>
-      <Main saved={saved} captureRequest={captureRequest} />
+      <Main saved={saved} widgetRequest={widgetRequest} />
       {starting && saved.ready && (
         <ThemeContext.Provider value={makeTheme(saved.state)}>
           <Splash onDone={() => setStarting(false)} />
@@ -113,7 +117,7 @@ export default function App() {
   );
 }
 
-function Main({ saved: store, captureRequest }: { saved: ReturnType<typeof useSavedState>; captureRequest: number }) {
+function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSavedState>; widgetRequest: { id: number; kind: 'capture' | 'receipts' } }) {
   const { state, update, ready, notice } = store;
   const { mode, dotCell, events, trip } = state;
   const setMode = (next: Mode) => update(() => ({ mode: next }));
@@ -595,16 +599,17 @@ function Main({ saved: store, captureRequest }: { saved: ReturnType<typeof useSa
   };
   const handledCapture = useRef(0);
   useEffect(() => {
-    if (!ready || !launched || !photosLoaded || captureRequest === handledCapture.current) return;
+    if (!ready || !launched || !photosLoaded || widgetRequest.id === handledCapture.current) return;
     if (widgetTripId !== state.tripId) {
       enter(openTrip(state, widgetTripId, allIds));
       return;
     }
-    handledCapture.current = captureRequest;
+    handledCapture.current = widgetRequest.id;
     setAtHome(false);
     setAtStages(true);
-    void captureFromStages();
-  }, [ready, launched, photosLoaded, captureRequest, state.tripId, widgetTripId]);
+    if (widgetRequest.kind === 'receipts') openStage('during');
+    else void captureFromStages();
+  }, [ready, launched, photosLoaded, widgetRequest, state.tripId, widgetTripId]);
   /** 영수증 사진을 지금 정리하지 않고 모아 둔다. */
   const keepReceipts = async (source: PhotoSource) => {
     setMenu(undefined);
@@ -967,6 +972,7 @@ function Main({ saved: store, captureRequest }: { saved: ReturnType<typeof useSa
             onAddEvent={(event) => update(() => ({ events: [...events, { ...event, id: newId() }] }))}
             onAddPlan={(plan) => update((current) => ({ plans: [...current.plans, { ...plan, id: newId() }] }))}
             onRemovePlan={(plan) => update((current) => ({ plans: current.plans.filter((p) => p.id !== plan.id) }))}
+            onRemoveEvent={(event) => update((current) => ({ events: current.events.filter((item) => item !== event) }))}
             onSaveDates={saveDates}
           />
         ) : stageScreen === 'visits' ? (

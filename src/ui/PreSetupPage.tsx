@@ -34,21 +34,29 @@ type Props = {
   onAddEvent: (event: WalletEvent) => void;
   onAddPlan: (plan: Omit<Plan, 'id'>) => void;
   onRemovePlan: (plan: Plan) => void;
+  onRemoveEvent: (event: WalletEvent) => void;
   /** 저장하지 못하면 이유를 돌려준다. */
   onSaveDates: (period: Period) => string | undefined;
 };
 
 /** 여행 전 단계의 새 화면. 여행지·일정·사전 비용·가져간 돈만 모아 놓았다. */
 export function PreSetupPage({
-  country, days, tripStart, today, events, plans, members, myName, onBack, onAddEvent, onAddPlan, onRemovePlan, onSaveDates,
+  country, days, tripStart, today, events, plans, members, myName, onBack, onAddEvent, onAddPlan, onRemovePlan, onRemoveEvent, onSaveDates,
 }: Props) {
   const theme = useTheme();
   const [form, setForm] = useState<Form>();
   const prepaid = events.filter(isPrepaid);
   const totals = [...runWallet(prepaid)].filter(([, w]) => w.prepaidSpent !== 0);
   const prepaidText = totals.length === 0 ? formatMoney(0, country.currency) : totals.map(([c, w]) => formatMoney(w.prepaidSpent, c)).join(' · ');
-  const brought = runWallet(events.filter((e) => e.kind === 'openingCash')).get(country.currency)?.brought ?? 0;
+  const brought = runWallet(events.filter((e) => e.kind === 'openingCash' || (e.kind === 'exchange' && e.date < (days[0] ?? '')))).get(country.currency)?.brought ?? 0;
   const start = tripStart || today;
+  // 출발 전 환전은 출발일 전에 한 것으로 넣는다. 오늘이 출발 전이면 오늘, 아니면 출발 전날.
+  const beforeStart = (() => {
+    if (today < start) return today;
+    const d = new Date(`${start}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - 1);
+    return d.toISOString().slice(0, 10);
+  })();
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.screen }]}>
@@ -75,14 +83,17 @@ export function PreSetupPage({
             onTripDates={() => setForm({ type: 'dates' })}
             onAddPlan={(date) => setForm({ type: 'entry', kind: 'plan', date })}
             onRemovePlan={onRemovePlan}
+            events={events}
+            onRemoveEvent={onRemoveEvent}
             onPrepaid={() => setForm({ type: 'entry', kind: 'prepaid', date: start })}
             onOpeningCash={() => setForm({ type: 'entry', kind: 'openingCash', date: start })}
+            onExchange={() => setForm({ type: 'entry', kind: 'exchange', date: beforeStart })}
           />
         </View>
       </ScrollView>
       {form?.type === 'entry' && (
         <Sheet
-          title={form.kind === 'plan' ? '일정 추가' : form.kind === 'prepaid' ? '사전 비용 기록' : '가져간 돈 기록'}
+          title={form.kind === 'plan' ? '일정 추가' : form.kind === 'prepaid' ? '사전 비용 기록' : form.kind === 'exchange' ? '환전 기록' : '가져간 현금 기록'}
           onClose={() => setForm(undefined)}
         >
           <EntryForm

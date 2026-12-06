@@ -62,10 +62,9 @@ export function WidgetPreview({ snapshot, capturing, notice, onCapture, onBack }
           </View>
           <TornEdge width={SIZE} color={snapshot.paper} />
         </View>
-        <Ink muted style={receipt.center}>선택한 여행의 금액과 앱 테마가 적용돼요.</Ink>
+        <Ink muted style={receipt.center}>`지금 여행`으로 고정한 여행(없으면 마지막으로 연 여행)의 금액과 앱 테마가 적용돼요.</Ink>
         <Ink muted style={[receipt.center, styles.group]}>잠금화면 · 아이폰</Ink>
         <View style={styles.lock} accessibilityLabel="잠금화면 위젯 미리보기">
-          <Ink maxFontSizeMultiplier={1.15} style={styles.lockInline}>{'남은 현금 ' + snapshot.cash}</Ink>
           <View style={styles.lockRow}>
             <View style={styles.lockRect} accessibilityLabel="잠금화면 직사각형">
               <Ink maxFontSizeMultiplier={1.15} style={styles.lockSmallBold}>남은 현금</Ink>
@@ -84,7 +83,7 @@ export function WidgetPreview({ snapshot, capturing, notice, onCapture, onBack }
               <Ink style={styles.lockCircleText}>찍기</Ink>
             </View>
           </View>
-          <Ink style={styles.lockCaption}>위: 한 줄 · 아래: 직사각형, 원형</Ink>
+          <Ink style={styles.lockCaption}>왼쪽: 직사각형 · 오른쪽: 원형</Ink>
         </View>
         {!!notice && <Ink accessibilityRole="alert" style={[receipt.center, { color: theme.error }]}>{notice}</Ink>}
       </ScrollView>
@@ -107,7 +106,6 @@ const styles = StyleSheet.create({
   value: { ...boldFace, fontSize: 12, flexShrink: 1, textAlign: 'right' },
   group: { marginTop: 12 },
   lock: { width: 260, padding: 14, gap: 10, borderRadius: 18, backgroundColor: '#2b2d33' },
-  lockInline: { ...boldFace, color: '#fff', fontSize: 12, textAlign: 'center' },
   lockRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   lockRect: { width: 172, height: 76, paddingHorizontal: 15, paddingVertical: 10, gap: 1, justifyContent: 'center', borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.16)' },
   lockCircle: { width: 76, height: 76, borderRadius: 38, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)' },
@@ -117,5 +115,5 @@ const styles = StyleSheet.create({
   lockFace: { color: '#fff', fontSize: 9 },
   lockCircleText: { ...boldFace, color: '#fff', fontSize: 12 },
   lockCaption: { color: 'rgba(255,255,255,0.6)', fontSize: 10, textAlign: 'center' },
-  capture: { minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 3, marginTop: 3 },
+  capture: { minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 10, marginTop: 3 },
 });

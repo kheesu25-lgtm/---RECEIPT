@@ -5,6 +5,7 @@ import { runWallet } from '../domain/wallet.ts';
 import type { Theme } from '../ui/theme.ts';
 
 export const CAPTURE_URL = 'receiptcut://capture';
+export const RECEIPTS_URL = 'receiptcut://receipts';
 
 export type WidgetSnapshot = Pick<Theme, 'paper' | 'ink' | 'accent' | 'onAccent'> & {
   funded: string;
