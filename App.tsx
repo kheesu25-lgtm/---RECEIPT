@@ -635,6 +635,63 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
       setCapturingFromStages(false);
     }
   };
+  /** 길게 찍기: 첫 장을 찍은 뒤 이어서 여러 장을 찍는다. 이어 찍은 장은 첫 사진의 이어진 장으로 원본 그대로 보관한다. */
+  const [shoot, setShoot] = useState<'page' | 'stages'>();
+  const [longRun, setLongRun] = useState<{ photo: Photo; date?: string; count: number; from: 'page' | 'stages' }>();
+  const [longBusy, setLongBusy] = useState(false);
+  const startLong = async (from: 'page' | 'stages') => {
+    setShoot(undefined);
+    const date = from === 'stages' ? (days.includes(now) ? now : days[0]) : undefined;
+    const [photo] = await addToPage(from === 'stages' ? `day:${date}` : focus, 'camera');
+    if (photo) setLongRun({ photo, date, count: 1, from });
+  };
+  const longNext = async () => {
+    if (!longRun || longBusy) return;
+    setLongBusy(true);
+    try {
+      const added = await addPhotos('camera');
+      if (!added.length) return;
+      const id = longRun.photo.id;
+      update((current) => ({
+        receiptPhotos: { ...current.receiptPhotos, [id]: [...(current.receiptPhotos[id] ?? []), ...added.map((p) => p.id)] },
+        receiptPages: { ...current.receiptPages, [id]: [...(current.receiptPages[id] ?? []), ...added.map((p) => p.id)] },
+      }));
+      setLongRun({ ...longRun, count: longRun.count + added.length });
+    } finally {
+      setLongBusy(false);
+    }
+  };
+  const longDone = () => {
+    if (!longRun || longBusy) return;
+    const run = longRun;
+    setLongRun(undefined);
+    if (run.from === 'stages') openStage('during');
+    startCut(run.photo, run.date);
+  };
+  const shootSheets = (
+    <>
+      {shoot && (
+        <Sheet title="영수증 찍기" onClose={() => setShoot(undefined)}>
+          <Chip label="한 장 찍기" selected onPress={() => {
+            const from = shoot;
+            setShoot(undefined);
+            if (from === 'stages') void captureFromStages();
+            else void captureReceipt('camera');
+          }} />
+          <Chip label="길게 찍기 (여러 장)" selected={false} onPress={() => { void startLong(shoot); }} />
+          <Ink muted style={receipt.center}>길게 찍기는 한 장에 안 담기는 긴 영수증을 위에서 아래로 이어서 여러 장 찍어요. 원본은 줄이지 않고 그대로 보관해요.</Ink>
+        </Sheet>
+      )}
+      {longRun && (
+        <Sheet title={`길게 찍기 · ${longRun.count}장 찍었어요`} onClose={longDone}>
+          <Ink muted style={receipt.center}>다음 장은 앞 사진과 위아래가 조금 겹치게 찍어 주세요.</Ink>
+          {!!photoError && <Ink style={receipt.center}>{photoError}</Ink>}
+          <Chip label={longBusy ? '카메라 여는 중…' : '다음 장 찍기'} selected onPress={() => { void longNext(); }} />
+          <Chip label="다 찍었어요 (오리기로)" selected={false} onPress={longDone} />
+        </Sheet>
+      )}
+    </>
+  );
   const handledCapture = useRef(0);
   useEffect(() => {
     if (!ready || !launched || !photosLoaded || widgetRequest.id === handledCapture.current) return;
@@ -722,17 +779,13 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
       });
       return true;
     },
-    onAdd: async (source: 'camera' | 'photos' = 'photos') => {
-      const added = await addPhotos(source);
+    onAdd: async () => {
+      const added = await addPhotos('photos');
       if (added.length) update((current) => ({
         receiptPhotos: {
           ...current.receiptPhotos,
           [originalId]: [...(current.receiptPhotos[originalId] ?? []), ...added.map((photo) => photo.id)],
         },
-        ...(source === 'camera' ? { receiptPages: {
-          ...current.receiptPages,
-          [originalId]: [...(current.receiptPages[originalId] ?? []), ...added.map((photo) => photo.id)],
-        } } : {}),
       }));
     },
     onToggleMain: event?.id ? (photo: Photo, attached: boolean) => {
@@ -1059,10 +1112,11 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
         ) : <TripStages title={trip.title} destination={destination}
           period={trip.startDate ? `${trip.startDate} ~ ${trip.endDate}` : ''}
           capturing={capturingFromStages} notice={photoError}
-          onBack={backFromStage} onOpen={openStage} onCapture={captureFromStages}
+          onBack={backFromStage} onOpen={openStage} onCapture={() => setShoot('stages')}
           onPreviewWidget={() => { setForwardScreens([]); setStageScreen('widget'); }} />}
         <StatusBar style="dark" />
         </EdgeBack>
+        {shootSheets}
       </ThemeContext.Provider>
     );
   }
@@ -1466,7 +1520,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
               setGallery(true);
             }}
             waiting={pendingPhotos.length}
-            onCapture={() => captureReceipt('camera')}
+            onCapture={() => setShoot('page')}
           />
         )}
 
@@ -1593,9 +1647,10 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
             />
           </Sheet>
         )}
+        {shootSheets}
         {menu?.type === 'add' && (
           <Sheet title={`기록 · ${suggested}`} onClose={() => setMenu(undefined)}>
-            <Chip label="영수증 찍기" selected onPress={() => captureReceipt('camera')} />
+            <Chip label="영수증 찍기" selected onPress={() => { setMenu(undefined); setShoot('page'); }} />
             <Chip label="휴대폰 사진에서 영수증 오리기" selected={false} onPress={() => captureReceipt('receipt')} />
             <Chip label="영수증 불러오기 (나중에 정리)" selected={false} onPress={() => keepReceipts('photos')} />
             <Chip label="지출·사전비용·가져간 돈·환전 입력" selected={false} onPress={() => setMenu({ type: 'entry', kind: focus === 'pre' ? 'prepaid' : 'spend', date: suggested })} />

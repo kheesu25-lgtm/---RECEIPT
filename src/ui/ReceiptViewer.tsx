@@ -20,8 +20,7 @@ type Props = {
   archive?: {
     photos: readonly { photo: Photo; attached: boolean; /** 긴 영수증의 이어진 장 */ page?: boolean }[];
     error: string;
-    /** 'camera'면 카메라로 이어 찍는다. 긴 영수증을 여러 장으로 남길 때 쓴다. */
-    onAdd: (source?: 'camera') => Promise<void>;
+    onAdd: () => Promise<void>;
     onRemove: (photo: Photo) => Promise<boolean>;
     onToggleMain?: (photo: Photo, attached: boolean) => void;
   };
@@ -102,11 +101,11 @@ export function ReceiptViewer({ photo, frame, title, actions, archive, onClose }
       <Ink style={styles.buttonText}>{label}</Ink>
     </Pressable>
   );
-  const add = async (source?: 'camera') => {
+  const add = async () => {
     if (!archive || picking) return;
     setPicking(true);
     try {
-      await archive.onAdd(source);
+      await archive.onAdd();
     } finally {
       setPicking(false);
     }
@@ -137,9 +136,7 @@ export function ReceiptViewer({ photo, frame, title, actions, archive, onClose }
               {pages.some((page) => page.id === item.id) && <Ink muted style={receipt.center}>{`이어진 장 ${pages.findIndex((page) => page.id === item.id) + 2}/${pages.length + 1}`}</Ink>}
             </Pressable>
           ))}
-          <Chip label={picking ? '사진 보관 중…' : '+ 사진 붙이기'} selected onPress={() => { void add(); }} tall />
-          <Chip label={picking ? '사진 보관 중…' : '+ 이어서 찍기 (긴 영수증)'} selected={false} onPress={() => { void add('camera'); }} tall />
-          <Ink muted style={receipt.center}>영수증이 한 장에 안 담기면 앞 사진과 위아래가 조금 겹치게 이어서 찍어 두세요. 원본은 줄이지 않고 그대로 보관해요.</Ink>
+          <Chip label={picking ? '사진 보관 중…' : '+ 사진 붙이기'} selected onPress={add} tall />
         </ScrollView>
       </Animated.View>}
       <Animated.View pointerEvents={!back && !flipping ? 'auto' : 'none'}
