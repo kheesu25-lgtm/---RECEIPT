@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><title>안드로이드 위젯 시안</title>
+<style>
+  body { margin: 0; padding: 24px; background: #c9c9c4; font-family: sans-serif; display: flex; gap: 28px; align-items: flex-start; flex-wrap: wrap }
+  figure { margin: 0; text-align: center; font-size: 12px; color: #333 }
+  /* 갤럭시 홈 2×2 칸: 130×135dp 이상. MiniReceipt.android.tsx와 같은 값 */
+  .w { width: 150px; height: 150px; box-sizing: border-box; padding: 7px; background: #fbfbf8; color: #111; border-radius: 22px;
+       display: flex; flex-direction: column; justify-content: space-between; font-family: ui-monospace, Consolas, monospace; text-align: left }
+  .top { display: flex; justify-content: space-between; font: bold 11px sans-serif }
+  .top span:last-child { font: 10px sans-serif; color: #111; font-weight: normal }
+  .big { font-weight: bold; font-size: 23px; line-height: 1.15 }
+  .dash { font-size: 8px; white-space: nowrap; overflow: hidden }
+  .r { display: flex; justify-content: space-between; font-size: 11px }
+  .r b { font-family: ui-monospace, Consolas, monospace }
+  .btn { height: 32px; background: #111; color: #fff; border-radius: 16px; display: flex; align-items: center; justify-content: center; font: bold 11px sans-serif }
+</style>
+<figure>
+  <div class="w">
+    <div class="top"><span>남은 현금</span><span>(@・ω・)ノ</span></div>
+    <div>
+      <div class="big">¥38,400</div>
+      <div class="dash">- - - - - - - - - - - - - -</div>
+      <div class="r"><span style="font-family:sans-serif">가져간 돈</span><b>¥60,000</b></div>
+      <div class="r"><span style="font-family:sans-serif">지출 현금</span><b>¥21,600</b></div>
+    </div>
+    <div class="btn">영수증 찍기</div>
+  </div>
+  <p>안드로이드 홈 2×2<br>(갤럭시 잠금화면 등록은 시험 중, 같은 모양)</p>
+</figure>
+</html>
