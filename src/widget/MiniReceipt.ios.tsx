@@ -12,7 +12,7 @@ function MiniReceipt(props: WidgetSnapshot, env?: { widgetFamily?: string }) {
   if (family === 'accessoryRectangular') {
     const rows = [['총 경비', props.funded], ['지출 현금', props.cashSpent ?? '—']];
     return (
-      <VStack spacing={1} modifiers={[frame({ maxWidth: Infinity, maxHeight: Infinity }), widgetURL('receiptcut://capture')]}>
+      <VStack spacing={1} modifiers={[frame({ maxWidth: Infinity, maxHeight: Infinity }), padding({ all: 10 }), widgetURL('receiptcut://capture')]}>
         <HStack spacing={0}>
           <Text modifiers={[font({ size: 9, weight: 'bold' }), lineLimit(1)]}>남은 현금</Text>
           <Spacer minLength={0} />
@@ -33,7 +33,7 @@ function MiniReceipt(props: WidgetSnapshot, env?: { widgetFamily?: string }) {
   }
   if (family === 'accessoryCircular') {
     return (
-      <VStack spacing={1} modifiers={[frame({ maxWidth: Infinity, maxHeight: Infinity }), widgetURL('receiptcut://capture')]}>
+      <VStack spacing={1} modifiers={[frame({ maxWidth: Infinity, maxHeight: Infinity }), padding({ all: 10 }), widgetURL('receiptcut://capture')]}>
         <Text modifiers={[font({ size: 9, design: 'monospaced' }), lineLimit(1)]}>(@・ω・)ノ</Text>
         <Text modifiers={[font({ size: 12, weight: 'bold' }), lineLimit(1)]}>영수증</Text>
         <Text modifiers={[font({ size: 12, weight: 'bold' }), lineLimit(1)]}>찍기</Text>
