@@ -209,7 +209,7 @@
 
 ## 웹 시험 배포 (2026-12-05)
 
-v1.0에 앞서 웹 버전을 Render 정적 사이트(<https://receipt-cut.onrender.com/>)로 올려 휴대폰 브라우저에서 시험한다. 설치용 앱과 비행기 모드 사용은 v1.0 범위로 남는다. 조건은 PRD의 `웹 배포`에 있다.
+v1.0에 앞서 웹 버전을 Render 정적 사이트(<https://receipt-cut-migs.onrender.com/>, 처음에는 receipt-cut.onrender.com)로 올려 휴대폰 브라우저에서 시험한다. 설치용 앱과 비행기 모드 사용은 v1.0 범위로 남는다. 조건은 PRD의 `웹 배포`에 있다.
 
 - `render.yaml`: `main`의 커밋을 `npx expo export --platform web`으로 빌드해 `dist`를 올린다. 처음 열 때 글꼴을 포함해 약 10MB를 받는다.
 - `public/index.html`: 한국어 설정과 아이폰 `홈 화면에 추가`용 메타 태그.
