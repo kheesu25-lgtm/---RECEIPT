@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { WHOLE } from '../src/domain/cut.ts';
 import type { Receipt } from '../src/domain/receipts.ts';
-import { eventPointKey, manualVisitsOf, sortVisits, visitPointFromExif, visitsByDate, visitsOf } from '../src/domain/visits.ts';
+import { eventPointKey, manualVisitsOf, sortVisits, unplacedSpendsOf, visitPointFromExif, visitsByDate, visitsOf } from '../src/domain/visits.ts';
 
 test('동선은 입력한 시각을 우선하고 촬영 시각과 위치도 표시한다', () => {
   const captured = new Date(2026, 11, 6, 10, 15).getTime();
@@ -51,5 +51,8 @@ test('직접 적은 지출은 위치를 등록한 것만 동선에 올리고 사
   const visits = manualVisitsOf(events, { c: {} }, points);
   assert.deepEqual(visits.map((visit) => [visit.id, visit.label, visit.time]), [['a', '편의점', '09:00']]);
   assert.equal(visits[0].point, point);
+  assert.equal(visits[0].pointKey, eventPointKey('a'));
+  // 위치가 없는 직접 입력 지출은 동선 밖 목록으로, 위치를 등록할 키와 함께 준다.
+  assert.deepEqual(unplacedSpendsOf(events, { c: {} }, points).map((v) => [v.id, v.pointKey, v.off]), [['b', eventPointKey('b'), true]]);
   assert.deepEqual(sortVisits([{ id: 'x', date: '2026-12-06', label: 'x' }, { id: 'y', date: '2026-12-06', time: '08:00', label: 'y' }]).map((v) => v.id), ['y', 'x']);
 });

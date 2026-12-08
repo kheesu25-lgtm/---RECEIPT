@@ -18,6 +18,8 @@ import type { Photo } from './photoTypes.ts';
 import { Ink, styles as receipt } from './Receipt.tsx';
 import { topPad } from './safeTop.ts';
 import { useTheme } from './theme.ts';
+import { TopicChips } from './TopicChips.tsx';
+import type { SpendTopic } from '../domain/topics.ts';
 
 export type CutDraft = {
   date: string;
@@ -27,6 +29,8 @@ export type CutDraft = {
   amount: string;
   label: string;
   method: 'cash' | 'card';
+  /** 지출 항목. 고르지 않았으면 없다. */
+  topic?: SpendTopic;
   /** 사진에서 영수증이 있는 범위 */
   frame: ReceiptFrame;
   /** 상호와 합계 자리. 범위 안의 비율이다. */
@@ -42,7 +46,7 @@ export const newDraft = (date: string, time = ''): CutDraft => ({
   date, time, amount: '', label: '', method: 'cash', frame: WHOLE, store: defaultStore, total: defaultTotal, items: [],
 });
 
-export type CutResult = { date: string; time: string; amount: number; label: string; method: 'cash' | 'card'; cut: Cut };
+export type CutResult = { date: string; time: string; amount: number; label: string; method: 'cash' | 'card'; topic?: SpendTopic; cut: Cut };
 
 type Target = 'store' | 'total' | 'item';
 const names: Record<Target | 'frame', string> = { frame: '영수증', store: '상호', total: '합계', item: '품목' };
@@ -189,6 +193,7 @@ export function CutEditor({ photo, pages = [], initial, onSave, onKeep, onBack, 
       amount,
       label: draft.label.trim(),
       method: draft.method,
+      topic: draft.topic,
       cut: { photoId: photo.id, store: draft.store, total: draft.total, ...(draft.items.length ? { items: draft.items } : {}), ...(totalPage ? { totalPhotoId: totalPage.id } : {}), local: true, ...(isWhole(base) && !angle ? {} : { frame: withAngle(base) }) },
     });
   };
@@ -397,6 +402,7 @@ export function CutEditor({ photo, pages = [], initial, onSave, onKeep, onBack, 
         <Chip label="현금" selected={draft.method === 'cash'} onPress={() => change({ method: 'cash' })} />
         <Chip label="카드" selected={draft.method === 'card'} onPress={() => change({ method: 'card' })} />
       </View>
+      <TopicChips value={draft.topic} onChange={(topic) => change({ topic })} />
       {!!error && <Ink style={[receipt.center, { color: theme.error }]}>{error}</Ink>}
       <Chip label="영수증 저장" selected onPress={save} />
       <View style={styles.line}>

@@ -6,6 +6,7 @@ import { isLayout, type PhotoLayout } from './layout.ts';
 import { isPlan, parseTime, type Plan } from './plan.ts';
 import { isMember, isSplit, type Member } from './split.ts';
 import { isTape, type Tape } from './tape.ts';
+import { isSpendTopic } from './topics.ts';
 import { isDate, type Trip } from './trip.ts';
 import type { WalletEvent } from './types.ts';
 import { isVisitPoint, type VisitPoint } from './visits.ts';
@@ -154,6 +155,7 @@ function tidy(event: WalletEvent): WalletEvent {
   delete next.planId;
   if ('split' in next && !isSplit(next.split)) delete next.split;
   if ('settled' in next && (typeof next.settled !== 'boolean' || !('split' in next))) delete next.settled;
+  if ('topic' in next && !(event.kind === 'spend' && isSpendTopic(next.topic))) delete next.topic;
   if ('billed' in next && !(typeof next.billed === 'number' && Number.isInteger(next.billed) && next.billed > 0)) delete next.billed;
   if ('rate' in next && !(typeof next.rate === 'number' && Number.isFinite(next.rate) && next.rate > 0)) delete next.rate;
   if (event.kind === 'spend' && event.gacha !== undefined) {

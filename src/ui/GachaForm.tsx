@@ -36,10 +36,10 @@ export function GachaForm({ country, date, onSave, editing, onEdit }: {
     if (old && onEdit) {
       const clock = parseTime(timeText);
       if (clock === null) return setTimeError(true);
-      return onEdit({ kind: 'spend', date: old.date, currency: old.currency, method, amount: total, memo: name.trim() || '가챠',
+      return onEdit({ kind: 'spend', date: old.date, currency: old.currency, method, amount: total, memo: name.trim() || '가챠', topic: old.topic ?? 'shopping',
         gacha: { unitPrice, count: quantity, ...(result.trim() ? { result: result.trim() } : {}) } }, clock);
     }
-    onSave({ kind: 'spend', date, currency: country.currency, method, amount: total, memo: name.trim() || '가챠',
+    onSave({ kind: 'spend', date, currency: country.currency, method, amount: total, memo: name.trim() || '가챠', topic: 'shopping',
       gacha: { unitPrice, count: quantity, ...(result.trim() ? { result: result.trim() } : {}) } }, photo);
   };
 

@@ -1,27 +1,45 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { visitsByDate, type visitsOf } from '../domain/visits.ts';
+import { visitsByDate, type Visit as VisitItem, type VisitPoint } from '../domain/visits.ts';
 import { boldFace, Chip } from './Chip.tsx';
 import { EdgeBack } from './EdgeBack.tsx';
 import { Ink, Rule, styles as receipt } from './Receipt.tsx';
 import { topPad } from './safeTop.ts';
 import { useTheme } from './theme.ts';
 import TripVisitMap from './TripVisitMap.tsx';
+import { PointEditor } from './PointEditor.tsx';
 
-type Visit = ReturnType<typeof visitsOf>[number];
-type DayVisit = Visit & { number: number };
+type DayVisit = VisitItem & { number: number };
 
 /** 하루의 방문 목록과 그날만의 지도. 지도는 일자마다 따로 열고 접는다. */
-function DayVisits({ date, dayLabel, items, showMap, onToggleMap, onOpen }: {
+function DayVisits({ date, dayLabel, items: all, showMap, onToggleMap, onOpen, onSetPoint, mapStart }: {
   date: string;
   dayLabel: string;
   items: readonly DayVisit[];
   showMap: boolean;
   onToggleMap: () => void;
   onOpen: (latitude: number, longitude: number) => Promise<void>;
+  onSetPoint: (key: string, point: VisitPoint | undefined) => void;
+  mapStart?: VisitPoint;
 }) {
   const theme = useTheme();
+  // 동선에 오른 방문만 번호를 매기고, 위치가 없는 직접 입력 지출은 아래에 따로 둔다.
+  const items = useMemo(() => all.filter((v) => !v.off).map((v, i) => ({ ...v, number: i + 1 })), [all]);
+  const offRoute = all.filter((v) => v.off);
+  // 위치를 고치고 있는 방문의 id
+  const [editing, setEditing] = useState<string>();
+  const editor = (visit: VisitItem) => visit.pointKey && editing === visit.id && (
+    <PointEditor point={visit.point} start={visit.point ?? items.find((v) => v.point)?.point ?? mapStart}
+      onSave={(point) => { onSetPoint(visit.pointKey!, point); setEditing(undefined); }}
+      onClose={() => setEditing(undefined)} />
+  );
+  const pointButton = (visit: VisitItem) => visit.pointKey && (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${visit.label} 위치 ${visit.point ? '수정' : '등록'}`} style={styles.map}
+      onPress={() => setEditing(editing === visit.id ? undefined : visit.id)}>
+      <Ink style={{ color: theme.accent }}>{visit.point ? '위치 수정' : '위치 등록'}</Ink>
+    </Pressable>
+  );
   const stops = useMemo(() => items.flatMap(({ label, point, number }) => (point ? [{ ...point, label, number }] : [])), [items]);
   return (
     <View style={styles.day}>
@@ -43,7 +61,8 @@ function DayVisits({ date, dayLabel, items, showMap, onToggleMap, onOpen }: {
       {items.map((visit) => {
         const point = visit.point;
         return (
-          <View key={visit.id} style={styles.row}>
+          <View key={visit.id} style={styles.item}>
+          <View style={styles.row}>
             <Ink style={{ color: theme.accent }}>{String(visit.number).padStart(2, '0')}</Ink>
             <View style={styles.place}>
               <Ink style={styles.title}>{visit.label}</Ink>
@@ -55,14 +74,42 @@ function DayVisits({ date, dayLabel, items, showMap, onToggleMap, onOpen }: {
                 <Ink style={{ color: theme.accent }}>지도</Ink>
               </Pressable>
             )}
+            {pointButton(visit)}
+          </View>
+          {!point && !editor(visit) && <Ink muted style={styles.note}>위치가 없어 지도에 찍히지 않아요.</Ink>}
+          {editor(visit)}
           </View>
         );
       })}
+      {offRoute.length > 0 && (
+        <>
+          <Rule />
+          <Ink style={styles.title}>동선에 없는 직접 입력 지출</Ink>
+          <Ink muted>위치를 등록하면 동선과 지도에 올라가요.</Ink>
+          {offRoute.map((visit) => (
+            <View key={visit.id} style={styles.item}>
+              <View style={styles.row}>
+                <View style={styles.place}>
+                  <Ink>{visit.label}</Ink>
+                  <Ink muted>{visit.time ?? '시각 미기록'}</Ink>
+                </View>
+                {pointButton(visit)}
+              </View>
+              {editor(visit)}
+            </View>
+          ))}
+        </>
+      )}
     </View>
   );
 }
 
-export function TripVisits({ visits, onBack }: { visits: ReturnType<typeof visitsOf>; onBack: () => void }) {
+export function TripVisits({ visits, onBack, onSetPoint, mapStart }: {
+  visits: readonly VisitItem[];
+  onBack: () => void;
+  onSetPoint: (key: string, point: VisitPoint | undefined) => void;
+  mapStart?: VisitPoint;
+}) {
   const theme = useTheme();
   const [error, setError] = useState('');
   /** 한 곳을 구글 지도에서 연다. 목록의 `지도` 링크와 지도 핀의 단추가 함께 쓴다. */
@@ -101,7 +148,7 @@ export function TripVisits({ visits, onBack }: { visits: ReturnType<typeof visit
           )}
           {current && <DayVisits key={current.date} date={current.date} dayLabel={`${dayNumber(current.date)}일차`}
             items={current.items} showMap={showMap} onToggleMap={() => setMapDate(showMap ? undefined : current.date)}
-            onOpen={openInMaps} />}
+            onOpen={openInMaps} onSetPoint={onSetPoint} mapStart={mapStart} />}
           {!!error && <Ink accessibilityRole="alert" style={{ color: theme.error }}>{error}</Ink>}
         </View>
       </ScrollView>
@@ -121,6 +168,8 @@ const styles = StyleSheet.create({
   embeddedMap: { width: '100%', height: 340, flex: 0 },
   mapPanel: { padding: 8, gap: 8, borderWidth: 1 },
   date: { ...boldFace, paddingTop: 6 },
+  item: { gap: 4 },
+  note: { fontSize: 12, paddingLeft: 30 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 5 },
   place: { flex: 1, gap: 2 },
   title: { ...boldFace, fontSize: 15 },

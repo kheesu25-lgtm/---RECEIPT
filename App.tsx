@@ -25,7 +25,7 @@ import {
 } from './src/domain/trip.ts';
 import { myShareOf, splitNote } from './src/domain/split.ts';
 import type { WalletEvent } from './src/domain/types.ts';
-import { eventPointKey, manualVisitsOf, sortVisits, visitsOf, type VisitPoint } from './src/domain/visits.ts';
+import { eventPointKey, manualVisitsOf, sortVisits, unplacedSpendsOf, visitsOf, type VisitPoint } from './src/domain/visits.ts';
 import { runWallet } from './src/domain/wallet.ts';
 import { boldFace, Chip } from './src/ui/Chip.tsx';
 import { ColorPicker } from './src/ui/ColorPicker.tsx';
@@ -78,8 +78,8 @@ const country = countries[0];
 
 /** 스크롤 내용 위쪽에서 영수증 종이가 시작하는 곳까지의 거리 */
 const ROLL_TOP = 20;
-/** 영수증 구역의 좌우 여백 */
-const SIDE = 24;
+/** 영수증 구역의 좌우 여백. 본문 글자 한 칸(8)만큼 안쪽으로 들였다(2026-12-08, 24 → 32). */
+const SIDE = 32;
 
 type Menu =
   | { type: 'edit' | 'add' | 'share' | 'decor' | 'decorSettings' | 'title' | 'emoticon' | 'rating' | 'tripDates' }
@@ -613,7 +613,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
   const [undo, setUndo] = useState<{ label: string; tripId: string; restore: (current: SavedState) => Partial<SavedState> }>();
   useEffect(() => {
     if (!undo) return;
-    const timer = setTimeout(() => setUndo(undefined), 7000);
+    const timer = setTimeout(() => setUndo(undefined), 5000);
     return () => clearTimeout(timer);
   }, [undo]);
   const offerUndo = (label: string, restore: (current: SavedState) => Partial<SavedState>) =>
@@ -748,7 +748,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
         ...newDraft(event?.date ?? target.date ?? suggested),
         frame: WHOLE,
         ...(event && event.kind === 'spend'
-          ? { time: event.time ?? '', amount: String(event.amount), label: event.memo ?? '', method: event.method }
+          ? { time: event.time ?? '', amount: String(event.amount), label: event.memo ?? '', method: event.method, topic: event.topic }
           : {}),
       },
     });
@@ -845,7 +845,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
       photo,
       eventId: event.id,
       draft: {
-        date: event.date, time: event.time ?? '', amount: String(event.amount), label: event.memo ?? '', method: event.method,
+        date: event.date, time: event.time ?? '', amount: String(event.amount), label: event.memo ?? '', method: event.method, topic: event.topic,
         frame: cut.frame ?? WHOLE,
         store: cut.local ? cut.store : intoFrame(cut.store, cut.frame ?? WHOLE),
         total: cut.totalPhotoId || cut.local ? cut.total : intoFrame(cut.total, cut.frame ?? WHOLE),
@@ -925,9 +925,9 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
     } : undefined,
   });
 
-  const saveCut = ({ date, time, amount, label, method, cut }: CutResult) => {
+  const saveCut = ({ date, time, amount, label, method, topic, cut }: CutResult) => {
     const id = editing?.eventId ?? newId();
-    const fields = { date, time: time || undefined, amount, method, memo: label || undefined };
+    const fields = { date, time: time || undefined, amount, method, memo: label || undefined, topic };
     const next: WalletEvent[] = editing?.eventId
       ? events.map((e) => (e.id === id && e.kind === 'spend' ? { ...e, ...fields } : e))
       : [...events, { id, kind: 'spend', currency: country.currency, ...fields }];
@@ -1032,6 +1032,10 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
             const applied = edit.rate ?? e.rate ?? (e.krw * rateUnit(e.currency)) / e.amount;
             const { rate: _rate, ...others } = next;
             next = { ...others, krw: wonOf(next.amount, applied, next.currency), ...(edit.rate !== undefined ? { rate: edit.rate } : e.rate !== undefined ? { rate: e.rate } : {}) };
+          }
+          if (edit.topic !== undefined && next.kind === 'spend') {
+            const { topic: _topic, ...others } = next;
+            next = (edit.topic ? { ...others, topic: edit.topic } : others) as WalletEvent;
           }
           if (edit.name !== undefined && next.kind === 'spend') {
             const { memo: _memo, ...others } = next;
@@ -1322,7 +1326,13 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
           <TripSettlement currency={country.currency} dataFor={dataFor} actions={actionsFor(() => [], true)}
             onBack={backFromStage} onShare={() => openPreview('total')} />
         ) : stageScreen === 'visits' ? (
-          <TripVisits visits={sortVisits([...visitsOf(receipts, state.visitPoints), ...manualVisitsOf(events, state.cuts, state.visitPoints)])} onBack={backFromStage} />
+          <TripVisits
+            visits={sortVisits([...visitsOf(receipts, state.visitPoints), ...manualVisitsOf(events, state.cuts, state.visitPoints), ...unplacedSpendsOf(events, state.cuts, state.visitPoints)])}
+            mapStart={Object.values(state.visitPoints)[0]}
+            onSetPoint={(key, point) => update((current) => ({
+              visitPoints: point ? { ...current.visitPoints, [key]: point } : without(current.visitPoints, key),
+            }))}
+            onBack={backFromStage} />
         ) : stageScreen === 'widget' ? (
           <WidgetPreview snapshot={widgetSnapshot(events, country.currency, theme)}
             capturing={capturingFromStages} notice={photoError}
@@ -1907,6 +1917,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
                 time={plan?.time ?? event?.time ?? ''}
                 name={plan ? { value: plan.title, label: '일정 내용', required: true } : spend ? { value: spend.memo ?? '', label: '상호·이름', required: false } : undefined}
                 amount={event && editable ? { value: event.amount, currency: event.currency } : undefined}
+                topic={spend && !spend.prepaid ? { value: spend.topic } : undefined}
                 rate={exchange ? { value: String(Number(((exchange.rate ?? (exchange.krw * rateUnit(exchange.currency)) / exchange.amount)).toFixed(2))), currency: exchange.currency } : undefined}
                 onSave={(edit) => { saveRow(plan ? { plan } : { event: event! }, edit); setMenu(undefined); }}
               />
@@ -2165,9 +2176,9 @@ const styles = StyleSheet.create({
   padded: { padding: 16, gap: 8 },
   // 붙인 사진이 위아래 도구 상자 위로 보이도록 앞에 둔다.
   editFrame: { width: '100%', alignItems: 'center', paddingVertical: 8, zIndex: 1 },
-  head: { paddingTop: 24, paddingHorizontal: 24, gap: 8 },
+  head: { paddingTop: 24, paddingHorizontal: SIDE, gap: 8 },
   section: { paddingHorizontal: SIDE, paddingBottom: 8, gap: 8 },
-  foot: { paddingHorizontal: 24, paddingBottom: 24, gap: 8 },
+  foot: { paddingHorizontal: SIDE, paddingBottom: 24, gap: 8 },
   bar: { borderTopWidth: 2, padding: 10, gap: 6 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
   /** 꾸미기 메뉴의 같은 크기 네모 2×2 */

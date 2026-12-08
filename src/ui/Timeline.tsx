@@ -162,7 +162,8 @@ export function EventRow({ event, actions, dated, timed }: {
       {gacha && (
         <View style={[styles.gachaLine, timed && styles.afterTime]}>
           <Ink muted style={[receipt.about, styles.gachaDetail]}>
-            {`${formatMoney(gacha.unitPrice, event.currency)} × ${gacha.count}회${gacha.result ? ` · ${gacha.result}` : ''}`}
+            {/* 이름 줄보다 한 칸 들여 쓴다. 고정폭 글꼴이라 빈칸 하나가 정확히 한 칸이다. */}
+            {` ${formatMoney(gacha.unitPrice, event.currency)} × ${gacha.count}회${gacha.result ? ` · ${gacha.result}` : ''}`}
           </Ink>
           <About text={about} />
         </View>
@@ -200,10 +201,11 @@ export function PlanRow({ plan, actions, date, timed }: {
       />
       {open && !actions.readOnly && (
         <View pointerEvents={actions.locked ? 'none' : 'auto'} aria-hidden={actions.locked} style={[styles.panel, { borderColor: theme.muted }]} {...keepOpen}>
-          <View style={styles.chips}>
-            <Chip label={plan.done ? '예정으로 바꾸기' : '완료로 표시'} selected={false} onPress={() => actions.onToggleDone(plan)} />
+          {/* 세 단추를 한 줄에 둔다. 글자는 짧게, 화면 읽기에는 원래 이름을 읽어 준다. */}
+          <View style={[styles.chips, styles.oneLine]}>
+            <Chip label={plan.done ? '예정으로' : '완료'} accessibilityLabel={plan.done ? '예정으로 바꾸기' : '완료로 표시'} selected={false} onPress={() => actions.onToggleDone(plan)} />
             <Chip label="수정" selected={false} onPress={() => { close(); actions.onEditPlan(plan); }} />
-            <Chip label="일정 삭제" selected={false} onPress={() => actions.onRemovePlan(plan)} />
+            <Chip label="삭제" accessibilityLabel="일정 삭제" selected={false} onPress={() => actions.onRemovePlan(plan)} />
           </View>
         </View>
       )}
@@ -292,4 +294,5 @@ const styles = StyleSheet.create({
   invisible: { opacity: 0 },
   panel: { borderWidth: 1, borderStyle: 'dashed', padding: 8, gap: 6 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
+  oneLine: { flexWrap: 'nowrap' },
 });

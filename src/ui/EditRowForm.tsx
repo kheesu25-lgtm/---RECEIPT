@@ -4,12 +4,14 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import { parseAmount } from '../domain/countries.ts';
 import { parseRate, rateUnit } from '../domain/rate.ts';
 import { parseTime } from '../domain/plan.ts';
+import type { SpendTopic } from '../domain/topics.ts';
+import { TopicChips } from './TopicChips.tsx';
 import { Chip, mono } from './Chip.tsx';
 import { KaoInput } from './KaoInput.tsx';
 import { Ink, styles as receipt } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
 
-export type RowEdit = { name?: string; amount?: number; /** 바꾼 환율(외화 단위당 원). 그대로 두면 없다. */ rate?: number; time: string };
+export type RowEdit = { name?: string; amount?: number; /** 바꾼 환율(외화 단위당 원). 그대로 두면 없다. */ rate?: number; /** 항목을 고칠 수 있는 줄이면 고른 항목, 풀었으면 null */ topic?: SpendTopic | null; time: string };
 
 type Props = {
   /** 있으면 이름(상호·일정 내용)을 고칠 수 있다. */
@@ -18,18 +20,21 @@ type Props = {
   amount?: { value: number; currency: string };
   /** 있으면 환율을 고칠 수 있다. value는 지금 적용된 환율 글자. */
   rate?: { value: string; currency: string };
+  /** 있으면 지출 항목을 고칠 수 있다. value는 지금 항목. */
+  topic?: { value?: SpendTopic };
   /** 지금 정해 둔 시각 'HH:MM'. 없으면 빈 글자 */
   time: string;
   onSave: (edit: RowEdit) => void;
 };
 
 /** 줄의 이름·금액·시각을 고친다. 시각은 비우고 저장하면 지운다. */
-export function EditRowForm({ name, amount, rate, time, onSave }: Props) {
+export function EditRowForm({ name, amount, rate, topic, time, onSave }: Props) {
   const theme = useTheme();
   const [nameText, setNameText] = useState(name?.value ?? '');
   const [amountText, setAmountText] = useState(amount ? String(amount.value) : '');
   const [rateText, setRateText] = useState(rate?.value ?? '');
   const [timeText, setTimeText] = useState(time);
+  const [topicValue, setTopicValue] = useState(topic?.value);
   const [error, setError] = useState('');
   const input = [styles.input, { color: theme.ink, borderColor: theme.muted }];
   const change = (set: (text: string) => void) => (text: string) => { set(text); setError(''); };
@@ -53,6 +58,7 @@ export function EditRowForm({ name, amount, rate, time, onSave }: Props) {
       if (typed === null) return setError('환율을 숫자로 입력하세요 (소수 넷째 자리까지)');
       edit.rate = typed;
     }
+    if (topic) edit.topic = topicValue ?? null;
     onSave(edit);
   };
 
@@ -102,6 +108,7 @@ export function EditRowForm({ name, amount, rate, time, onSave }: Props) {
           keyboardType="numbers-and-punctuation"
         />
       )}
+      {topic && <TopicChips value={topicValue} onChange={setTopicValue} />}
       {!!error && <Ink style={[receipt.center, { color: theme.error }]}>{error}</Ink>}
       <Chip label="저장" selected onPress={save} />
     </View>

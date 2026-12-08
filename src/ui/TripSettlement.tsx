@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { formatMoney } from '../domain/countries.ts';
 import { dayItems, dayLabel } from '../domain/roll.ts';
 import { myShareOf } from '../domain/split.ts';
+import { topicLabel, topicTotals } from '../domain/topics.ts';
 import { daySummary, spentOf } from '../domain/trip.ts';
 import { PageBody, type PageData } from './pages.tsx';
 import { Ink, Row, Rule, styles as receipt } from './Receipt.tsx';
@@ -19,6 +20,8 @@ export function TripSettlement({ currency, dataFor, actions, onBack, onShare }: 
 }) {
   const theme = useTheme();
   const total = dataFor('total');
+  const topics = topicTotals(total.events, currency);
+  const topicSum = topics.reduce((sum, t) => sum + t.amount, 0);
   const body = (data: PageData) => (
     <PageBody {...data} withPending settlement
       entries={(events) => events.map((event) => (
@@ -49,6 +52,30 @@ export function TripSettlement({ currency, dataFor, actions, onBack, onShare }: 
       </View>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={[styles.paper, { backgroundColor: theme.paper }]}>{body(total)}</View>
+        {topics.length > 0 && (
+          <View style={[styles.paper, { backgroundColor: theme.paper }]}>
+            {sectionTitle('항목별 지출')}
+            <Ink muted style={receipt.center}>여행 중 지출(사전 비용 제외), 내 몫 기준</Ink>
+            <Rule />
+            {topics.map((t) => {
+              const ratio = topicSum > 0 ? Math.max(0, t.amount / topicSum) : 0;
+              return (
+                <View key={t.topic} style={styles.topic} accessibilityLabel={`${topicLabel(t.topic)} ${formatMoney(t.amount, currency)}, ${Math.round(ratio * 100)}%, ${t.count}건`}>
+                  <Row label={`${topicLabel(t.topic)} · ${t.count}건`} value={formatMoney(t.amount, currency)} />
+                  <View style={styles.barRow}>
+                    <View style={[styles.track, { borderColor: theme.muted }]}>
+                      <View style={[styles.bar, { width: `${Math.round(ratio * 100)}%`, backgroundColor: t.topic === 'none' ? theme.muted : theme.accent }]} />
+                    </View>
+                    <Ink muted style={styles.percent}>{Math.round(ratio * 100)}%</Ink>
+                  </View>
+                </View>
+              );
+            })}
+            {topics.some((t) => t.topic === 'none') && (
+              <Ink muted style={receipt.center}>미분류는 영수증 줄의 이름을 눌러 수정에서 항목을 고를 수 있어요.</Ink>
+            )}
+          </View>
+        )}
         <View style={[styles.paper, { backgroundColor: theme.paper }]}>
           {sectionTitle('사전 비용')}
           <Rule />
@@ -90,4 +117,9 @@ const styles = StyleSheet.create({
   content: { padding: 20, gap: 14 },
   paper: { width: '100%', maxWidth: 480, alignSelf: 'center', padding: 16, gap: 7 },
   day: { gap: 6 },
+  topic: { gap: 2 },
+  barRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  track: { flex: 1, height: 8, borderWidth: 1 },
+  bar: { height: '100%' },
+  percent: { width: 40, textAlign: 'right', fontSize: 12 },
 });

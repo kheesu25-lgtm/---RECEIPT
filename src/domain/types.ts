@@ -1,3 +1,5 @@
+import type { SpendTopic } from './topics.ts';
+
 type WalletEntry = {
   /** 사진을 끼워 넣을 자리를 가리킬 때 쓴다. */
   id?: string;
@@ -31,6 +33,8 @@ export type WalletEvent =
       /** 나눈 돈을 주고받아 정산을 마쳤는지. 마치면 현금에 반영한다. */
       settled?: boolean;
       gacha?: Gacha;
+      /** 여행 중 지출의 항목(식비·교통 등). 고르지 않았으면 없다. */
+      topic?: SpendTopic;
       /** 카드사가 청구한 원화. 나눠 냈어도 전체 금액이다. */
       billed?: number;
     });

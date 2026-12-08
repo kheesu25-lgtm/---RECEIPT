@@ -31,7 +31,13 @@ export function visitsByDate<T extends { date: string }>(visits: readonly T[]): 
   return days;
 }
 
-export type Visit = { id: string; date: string; time?: string; label: string; point?: VisitPoint };
+export type Visit = {
+  id: string; date: string; time?: string; label: string; point?: VisitPoint;
+  /** 위치를 저장하는 키. 영수증은 사진 id, 직접 입력 지출은 eventPointKey다. */
+  pointKey?: string;
+  /** 위치가 없어 아직 동선에 올리지 않은 직접 입력 지출 */
+  off?: true;
+};
 
 /** 사진이 없는 직접 입력 지출의 위치는 사진 위치와 섞이지 않도록 이 키로 저장한다. */
 export const eventPointKey = (eventId: string) => `event:${eventId}`;
@@ -43,7 +49,15 @@ export function manualVisitsOf(events: readonly WalletEvent[], cuts: Readonly<Re
   return events.flatMap((event) => {
     const point = event.kind === 'spend' && event.id ? points[eventPointKey(event.id)] : undefined;
     if (event.kind !== 'spend' || !event.id || event.prepaid || cuts[event.id] || !point) return [];
-    return [{ id: event.id, date: event.date, time: event.time || undefined, label: event.memo?.trim() || '직접 입력 지출', point }];
+    return [{ id: event.id, date: event.date, time: event.time || undefined, label: event.memo?.trim() || '직접 입력 지출', point, pointKey: eventPointKey(event.id) }];
+  });
+}
+
+/** 위치가 없어 동선에 오르지 않은 직접 입력 지출. 동선 보기에서 위치를 등록하면 동선에 오른다. */
+export function unplacedSpendsOf(events: readonly WalletEvent[], cuts: Readonly<Record<string, unknown>>, points: Readonly<Record<string, VisitPoint>>): Visit[] {
+  return events.flatMap((event) => {
+    if (event.kind !== 'spend' || !event.id || event.prepaid || cuts[event.id] || points[eventPointKey(event.id)]) return [];
+    return [{ id: event.id, date: event.date, time: event.time || undefined, label: event.memo?.trim() || '직접 입력 지출', pointKey: eventPointKey(event.id), off: true as const }];
   });
 }
 
@@ -53,6 +67,6 @@ export function visitsOf(receipts: readonly Receipt[], points: Readonly<Record<s
   return receipts.map(({ event, cut }) => {
     const stamp = photoStamp(cut.photoId);
     const time = event.time || (stamp?.endsWith('찍음') ? stamp.slice(11, 16) : undefined);
-    return { id: event.id, date: event.date, time, label: event.memo?.trim() || '영수증', point: points[cut.photoId] };
+    return { id: event.id, date: event.date, time, label: event.memo?.trim() || '영수증', point: points[cut.photoId], pointKey: cut.photoId };
   }).sort(byTime);
 }
