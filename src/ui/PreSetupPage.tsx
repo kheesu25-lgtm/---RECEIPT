@@ -6,9 +6,11 @@ import { formatMoney } from '../domain/countries.ts';
 import type { Plan } from '../domain/plan.ts';
 import type { PackItem } from '../domain/saved.ts';
 import type { Member } from '../domain/split.ts';
+import { rateUnit } from '../domain/rate.ts';
 import { isPrepaid, type Trip } from '../domain/trip.ts';
 import type { WalletEvent } from '../domain/types.ts';
 import { runWallet } from '../domain/wallet.ts';
+import { EditRowForm, type RowEdit } from './EditRowForm.tsx';
 import { EntryForm, type Kind } from './EntryForm.tsx';
 import { EdgeBack } from './EdgeBack.tsx';
 import { boldFace, mono } from './Chip.tsx';
@@ -20,7 +22,7 @@ import { Sheet } from './Sheet.tsx';
 import { TextForm } from './TextForm.tsx';import { useTheme } from './theme.ts';
 import { TripDatesForm } from './TripDatesForm.tsx';
 
-type Form = { type: 'entry'; kind: Kind; date: string } | { type: 'dates' } | { type: 'region' };
+type Form = { type: 'entry'; kind: Kind; date: string } | { type: 'edit'; plan?: Plan; event?: WalletEvent } | { type: 'dates' } | { type: 'region' };
 
 type Period = Pick<Trip, 'startDate' | 'endDate'>;
 
@@ -45,6 +47,7 @@ type Props = {
   onAddPlan: (plan: Omit<Plan, 'id'>) => void;
   onRemovePlan: (plan: Plan) => void;
   onRemoveEvent: (event: WalletEvent) => void;
+  onSaveRow: (target: { plan: Plan } | { event: WalletEvent }, edit: RowEdit) => void;
   /** 저장하지 못하면 이유를 돌려준다. */
   onSaveDates: (period: Period) => string | undefined;
 };
@@ -52,7 +55,7 @@ type Props = {
 /** 여행 전 단계의 새 화면. 여행지·일정·사전 비용·가져간 돈만 모아 놓았다. */
 export function PreSetupPage({
   country, destination, region, days, tripStart, today, events, plans, members, myName, packing, onAddPacking, onTogglePacking, onRemovePacking, onBack, onSaveRegion,
-  onAddEvent, onAddPlan, onRemovePlan, onRemoveEvent, onSaveDates,
+  onAddEvent, onAddPlan, onRemovePlan, onRemoveEvent, onSaveRow, onSaveDates,
 }: Props) {
   const theme = useTheme();
   const [form, setForm] = useState<Form>();
@@ -99,6 +102,8 @@ export function PreSetupPage({
             onRemovePlan={onRemovePlan}
             events={events}
             onRemoveEvent={onRemoveEvent}
+            onEditPlan={(plan) => setForm({ type: 'edit', plan })}
+            onEditEvent={(event) => setForm({ type: 'edit', event })}
             onPrepaid={() => setForm({ type: 'entry', kind: 'prepaid', date: start })}
             onOpeningCash={() => setForm({ type: 'entry', kind: 'openingCash', date: start })}
             onExchange={() => setForm({ type: 'entry', kind: 'exchange', date: beforeStart })}
@@ -127,6 +132,18 @@ export function PreSetupPage({
             myName={myName}
             onAdd={(event) => { onAddEvent(event); setForm(undefined); }}
             onAddPlan={(plan) => { onAddPlan(plan); setForm(undefined); }}
+          />
+        </Sheet>
+      )}
+      {form?.type === 'edit' && (
+        <Sheet title={form.plan ? '일정 수정' : form.event?.kind === 'openingCash' ? '가져간 현금 수정' : form.event?.kind === 'exchange' ? '환전 수정' : '사전 비용 수정'} onClose={() => setForm(undefined)}>
+          <EditRowForm
+            time={form.plan?.time ?? form.event?.time ?? ''}
+            date={form.event ? { value: form.event.date } : undefined}
+            name={form.plan ? { value: form.plan.title, label: '일정 내용', required: true } : form.event?.kind === 'spend' ? { value: form.event.memo ?? '', label: '상호·이름', required: false } : undefined}
+            amount={form.event ? { value: form.event.amount, currency: form.event.currency } : undefined}
+            rate={form.event?.kind === 'exchange' ? { value: String(Number((form.event.rate ?? (form.event.krw * rateUnit(form.event.currency)) / form.event.amount).toFixed(2))), currency: form.event.currency } : undefined}
+            onSave={(edit) => { onSaveRow(form.plan ? { plan: form.plan } : { event: form.event! }, edit); setForm(undefined); }}
           />
         </Sheet>
       )}

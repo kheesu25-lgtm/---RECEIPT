@@ -56,6 +56,7 @@ import { SocialCropScreen, type SocialSource } from './src/ui/SocialCropScreen.t
 import { chosenOf, defaultPick, SettlePicker } from './src/ui/SettlePicker.tsx';
 import { ScrollStyle } from './src/ui/ScrollStyle.tsx';
 import { Sheet } from './src/ui/Sheet.tsx';
+import { Loading } from './src/ui/Loading.tsx';
 import { Splash } from './src/ui/Splash.tsx';
 import { stickerChoices } from './src/ui/stickerChoices.tsx';
 import { StickerScreen } from './src/ui/StickerScreen.tsx';
@@ -649,11 +650,15 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
     const { [id]: _removed, ...rest } = items;
     return rest;
   };
-  /** 합친 사진을 확정할 때: 원본(첫 장·이어진 장·뒷면 사진)을 합친 사진의 뒷면 보관으로 옮긴다. */
+  /**
+   * 합친 사진을 확정할 때: 원래 있던 뒷면 사진(메뉴판 등)만 합친 사진의 뒷면으로 옮긴다.
+   * 합치기에 쓴 원본(첫 장·이어진 장)은 뒷면에 남기지 않는다(2026-12-10). 파일은 discardOriginals가 지운다.
+   */
   const adoptMerged = (current: typeof state, mergedId: string, { firstId, originals }: { firstId: string; originals: string[] }) => {
-    const related = [...originals, ...(current.receiptPhotos[firstId] ?? []).filter((id) => !originals.includes(id))];
+    const related = (current.receiptPhotos[firstId] ?? []).filter((id) => !originals.includes(id));
+    const rest = without(current.receiptPhotos, firstId);
     return {
-      receiptPhotos: { ...without(current.receiptPhotos, firstId), [mergedId]: related },
+      receiptPhotos: related.length ? { ...rest, [mergedId]: related } : rest,
       receiptPages: without(current.receiptPages, firstId),
       photoLayouts: Object.fromEntries(Object.entries(current.photoLayouts).filter(([id]) => !originals.includes(id))),
       inbox: current.inbox.filter((id) => !originals.includes(id)),
@@ -662,6 +667,13 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
         ? { ...without(current.visitPoints, firstId), [mergedId]: current.visitPoints[firstId] }
         : current.visitPoints,
     };
+  };
+  /** 합치기에 쓴 원본 사진 파일을 지운다. 합친 사진이 확정된 뒤에만 부른다. */
+  const discardOriginals = ({ originals }: { originals: string[] }) => {
+    for (const id of originals) {
+      const photo = photos.find((item) => item.id === id);
+      if (photo) void removePhoto(photo);
+    }
   };
   /** 지금 정리하지 않고 갤러리에 둔다. */
   const keepForLater = (photoId: string, frame: ReceiptFrame) => {
@@ -674,6 +686,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
         inboxFrames: isWhole(frame) && !frame.angle ? without(current.inboxFrames, photoId) : { ...current.inboxFrames, [photoId]: frame },
       };
     });
+    if (merged) discardOriginals(merged);
     setEditing(undefined);
     setGallery(true);
     jump(view === 'now' ? 'now' : focus);
@@ -948,7 +961,10 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
       visitPoints: { ...current.visitPoints, ...pointsOf(editing ? [editing.photo] : []) },
     }));
     const merged = editing?.merged;
-    if (merged) update((current) => adoptMerged(current, cut.photoId, merged));
+    if (merged) {
+      update((current) => adoptMerged(current, cut.photoId, merged));
+      discardOriginals(merged);
+    }
     setEditing(undefined);
     jump(target);
     celebrate();
@@ -1026,6 +1042,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
           if (e !== target.event && (target.event.id === undefined || e.id !== target.event.id)) return e;
           const { time: _time, ...rest } = e as WalletEvent & { time?: string };
           let next = (edit.time ? { ...rest, time: edit.time } : rest) as WalletEvent;
+          if (edit.date) next = { ...next, date: edit.date };
           if (edit.amount !== undefined) next = { ...next, amount: edit.amount };
           if (next.kind === 'exchange' && e.kind === 'exchange' && (edit.rate !== undefined || (edit.amount !== undefined && edit.amount !== e.amount))) {
             // 환율을 고치면 그 환율로, 금액만 고치면 지금 적용된 환율 그대로 낸 원화를 다시 계산한다.
@@ -1165,7 +1182,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
 
   // 저장한 내용을 읽기 전에 입력하면 덮어써질 수 있어 잠시 기다린다.
   // 고정한 여행으로 갈 때는 목록이 잠깐 보이지 않게 정할 때까지 기다린다.
-  if (!ready || (!launched && pinnedTrip(state))) return <View style={[styles.screen, { backgroundColor: theme.screen }]} />;
+  if (!ready || (!launched && pinnedTrip(state))) return <Loading screen={theme.screen} paper={theme.paper} ink={theme.ink} />;
 
   const hasPre = () => {
     const data = dataFor('pre');
@@ -1320,6 +1337,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
             onAddPlan={(plan) => update((current) => ({ plans: [...current.plans, { ...plan, id: newId() }] }))}
             onRemovePlan={removePlan}
             onRemoveEvent={removeEvent}
+            onSaveRow={saveRow}
             onSaveDates={saveDates}
           />
         ) : stageScreen === 'total' ? (

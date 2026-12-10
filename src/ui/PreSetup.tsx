@@ -22,26 +22,42 @@ type Props = {
   onExchange: () => void;
   events: readonly WalletEvent[];
   onRemoveEvent: (event: WalletEvent) => void;
+  onEditPlan: (plan: Plan) => void;
+  onEditEvent: (event: WalletEvent) => void;
 };
 
 /** 사전 설정 화면의 본문. 위 막대에 사전 비용이 있고, 여기서는 일차별 일정을 등록한다. */
-export function PreSetup({ destination, region, onRegion, days, plans, onTripDates, onAddPlan, onRemovePlan, onPrepaid, onOpeningCash, onExchange, events, onRemoveEvent }: Props) {
+export function PreSetup({ destination, region, onRegion, days, plans, onTripDates, onAddPlan, onRemovePlan, onPrepaid, onOpeningCash, onExchange, events, onRemoveEvent, onEditPlan, onEditEvent }: Props) {
   const theme = useTheme();
   const prepaid = events.filter(isPrepaid);
   // 가져간 돈은 집에서 챙긴 현금과 출발 전에 환전한 돈을 나눠 보인다.
   const opening = events.filter((e) => e.kind === 'openingCash');
   const exchanged = events.filter((e) => e.kind === 'exchange' && e.date < (days[0] ?? ''));
   // 일정처럼 한 줄에 날짜·내용·금액을 놓고 지울 수 있게 한다.
-  const ledgerRow = (e: WalletEvent, i: number, plus: boolean) => (
+  const ledgerRow = (e: WalletEvent, i: number, plus: boolean) => {
+    // 사전 비용·가져간 현금·출발 전 환전 모두 이름을 눌러 고친다.
+    const editable = true;
+    return (
     <View key={e.id ?? i} style={styles.plan}>
       <Ink style={styles.time}>{e.date.slice(5)}</Ink>
-      <Ink style={styles.planTitle}>{!plus ? describe(e).replace(/^\S+\s/, '') : e.kind === 'exchange' ? `환전 (${formatMoney(e.krw, 'KRW')})` : '가져간 현금'}</Ink>
+      {/* 영수증처럼 이름을 누르면 고친다. 가져간 돈 줄은 고치지 않는다. */}
+      <Pressable
+        accessibilityRole={editable ? 'button' : undefined}
+        accessibilityLabel={editable ? `수정 ${plus ? (e.kind === 'exchange' ? '환전' : '가져간 현금') : describe(e)}` : undefined}
+        disabled={!editable}
+        onPress={() => onEditEvent(e)}
+        style={styles.planTitle}
+      >
+        <Ink style={styles.titleText}>{!plus ? describe(e).replace(/^\S+\s/, '') : e.kind === 'exchange' ? `환전 (${formatMoney(e.krw, 'KRW')})` : '가져간 현금'}</Ink>
+      </Pressable>
       <Ink style={[styles.amount, plus && { color: theme.accent }]}>{`${plus ? '+' : '−'} ${formatMoney(e.amount, e.currency)}`}</Ink>
+
       <Pressable accessibilityRole="button" accessibilityLabel={`삭제 ${plus ? '가져간 돈' : describe(e)}`} hitSlop={8} onPress={() => onRemoveEvent(e)}>
         <Ink muted style={styles.remove}>삭제</Ink>
       </Pressable>
     </View>
   );
+  };
   return (
     <View style={styles.box}>
       <Ink muted style={styles.heading}>여행지</Ink>
@@ -64,7 +80,9 @@ export function PreSetup({ destination, region, onRegion, days, plans, onTripDat
             {day.map((plan) => (
               <View key={plan.id} style={styles.plan}>
                 <Ink style={styles.time}>{plan.time || '--:--'}</Ink>
-                <Ink style={styles.planTitle}>{plan.title}</Ink>
+                <Pressable accessibilityRole="button" accessibilityLabel={`일정 수정 ${plan.title}`} onPress={() => onEditPlan(plan)} style={styles.planTitle}>
+                  <Ink style={styles.titleText}>{plan.title}</Ink>
+                </Pressable>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={`일정 삭제 ${plan.title}`}
@@ -109,7 +127,8 @@ const styles = StyleSheet.create({
   empty: { fontSize: 12 },
   plan: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   time: { fontFamily: mono, fontSize: 12, minWidth: 44 },
-  planTitle: { flex: 1, minWidth: 0, fontSize: 14 },
+  planTitle: { flex: 1, minWidth: 0 },
+  titleText: { fontSize: 14 },
   amount: { ...boldFace, fontSize: 14 },
   remove: { fontFamily: mono, fontSize: 11 },
 });

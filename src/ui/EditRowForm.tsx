@@ -4,6 +4,7 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import { parseAmount } from '../domain/countries.ts';
 import { parseRate, rateUnit } from '../domain/rate.ts';
 import { parseTime } from '../domain/plan.ts';
+import { isDate } from '../domain/trip.ts';
 import type { SpendTopic } from '../domain/topics.ts';
 import { TopicChips } from './TopicChips.tsx';
 import { Chip, mono } from './Chip.tsx';
@@ -11,9 +12,11 @@ import { KaoInput } from './KaoInput.tsx';
 import { Ink, styles as receipt } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
 
-export type RowEdit = { name?: string; amount?: number; /** 바꾼 환율(외화 단위당 원). 그대로 두면 없다. */ rate?: number; /** 항목을 고칠 수 있는 줄이면 고른 항목, 풀었으면 null */ topic?: SpendTopic | null; time: string };
+export type RowEdit = { /** 바꾼 날짜 'YYYY-MM-DD'. 날짜를 고칠 수 없는 줄이면 없다. */ date?: string; name?: string; amount?: number; /** 바꾼 환율(외화 단위당 원). 그대로 두면 없다. */ rate?: number; /** 항목을 고칠 수 있는 줄이면 고른 항목, 풀었으면 null */ topic?: SpendTopic | null; time: string };
 
 type Props = {
+  /** 있으면 날짜를 고칠 수 있다. value는 지금 날짜 'YYYY-MM-DD'. */
+  date?: { value: string };
   /** 있으면 이름(상호·일정 내용)을 고칠 수 있다. */
   name?: { value: string; label: string; required: boolean };
   /** 있으면 금액을 고칠 수 있다. */
@@ -28,12 +31,13 @@ type Props = {
 };
 
 /** 줄의 이름·금액·시각을 고친다. 시각은 비우고 저장하면 지운다. */
-export function EditRowForm({ name, amount, rate, topic, time, onSave }: Props) {
+export function EditRowForm({ date, name, amount, rate, topic, time, onSave }: Props) {
   const theme = useTheme();
   const [nameText, setNameText] = useState(name?.value ?? '');
   const [amountText, setAmountText] = useState(amount ? String(amount.value) : '');
   const [rateText, setRateText] = useState(rate?.value ?? '');
   const [timeText, setTimeText] = useState(time);
+  const [dateText, setDateText] = useState(date?.value ?? '');
   const [topicValue, setTopicValue] = useState(topic?.value);
   const [error, setError] = useState('');
   const input = [styles.input, { color: theme.ink, borderColor: theme.muted }];
@@ -43,6 +47,11 @@ export function EditRowForm({ name, amount, rate, topic, time, onSave }: Props) 
     const clock = parseTime(timeText);
     if (clock === null) return setError('시각은 09:30처럼 적어 주세요.');
     const edit: RowEdit = { time: clock };
+    if (date) {
+      const day = dateText.trim();
+      if (!isDate(day)) return setError('날짜는 2026-12-20처럼 적어 주세요.');
+      edit.date = day;
+    }
     if (name) {
       const next = nameText.trim();
       if (name.required && !next) return setError(`${name.label}을 적어 주세요.`);
@@ -76,12 +85,24 @@ export function EditRowForm({ name, amount, rate, topic, time, onSave }: Props) 
         onSubmitEditing={save}
         autoFocus
       />
+      {date && (
+        <TextInput
+          style={input}
+          value={dateText}
+          onChangeText={change(setDateText)}
+          accessibilityLabel="날짜"
+          placeholder="날짜 (예: 2026-12-20)"
+          placeholderTextColor={theme.muted}
+          keyboardType="numbers-and-punctuation"
+        />
+      )}
       {name && (
         <KaoInput
           style={input}
           value={nameText}
           onChangeText={change(setNameText)}
           accessibilityLabel={name.label}
+          noHints={name.label === '일정 내용'}
           placeholder={name.label}
           placeholderTextColor={theme.muted}
         />

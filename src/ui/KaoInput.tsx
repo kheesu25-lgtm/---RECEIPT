@@ -10,12 +10,13 @@ import { useTheme } from './theme.ts';
 /** 내가 등록한 이모티콘. 단축어를 찾을 때 쓴다. */
 export const MyEmoticons = createContext<readonly Emoticon[]>([]);
 
-type Props = TextInputProps & { value: string; onChangeText: (text: string) => void };
+type Props = TextInputProps & { value: string; onChangeText: (text: string) => void; /** true면 단축어 제안 단추를 보이지 않는다. */ noHints?: boolean };
 
 /** 글을 적는 칸. 컬러 이모지는 빼고, 단축어를 적으면 이모티콘으로 바꾸는 단추를 보여준다. */
-export function KaoInput({ value, onChangeText, ...props }: Props) {
+export function KaoInput({ value, onChangeText, noHints, ...props }: Props) {
   const theme = useTheme();
-  const found = findShortcuts(value, useContext(MyEmoticons));
+  const mine = useContext(MyEmoticons);
+  const found = noHints ? [] : findShortcuts(value, mine);
   const [removed, setRemoved] = useState(false);
 
   return (

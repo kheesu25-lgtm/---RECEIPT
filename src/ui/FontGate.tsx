@@ -1,6 +1,6 @@
 import { useFonts } from 'expo-font';
 import type { ReactNode } from 'react';
-import { View } from 'react-native';
+import { Loading } from './Loading.tsx';
 
 import { boldFace, mono } from './Chip.tsx';
 import { JAPANESE, JAPANESE_BOLD } from './japaneseFace.tsx';
@@ -13,6 +13,6 @@ export function FontGate({ children }: { children: ReactNode }) {
     [JAPANESE]: require('../../assets/fonts/BIZUDGothic-Regular.ttf'),
     [JAPANESE_BOLD]: require('../../assets/fonts/BIZUDGothic-Bold.ttf'),
   });
-  if (!loaded && !error) return <View style={{ flex: 1 }} />;
+  if (!loaded && !error) return <Loading />;
   return children;
 }

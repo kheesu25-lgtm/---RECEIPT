@@ -8,6 +8,8 @@ import { Ink, Rule, styles as receipt } from './Receipt.tsx';
 import { topPad } from './safeTop.ts';
 import { useTheme } from './theme.ts';
 import TripVisitMap from './TripVisitMap.tsx';
+// 확장자를 빼야 웹에서 mapImage.web.ts가 선택된다.
+import { shareMapImage } from './mapImage';
 import { PointEditor } from './PointEditor.tsx';
 
 type DayVisit = VisitItem & { number: number };
@@ -41,6 +43,9 @@ function DayVisits({ date, dayLabel, items: all, showMap, onToggleMap, onOpen, o
     </Pressable>
   );
   const stops = useMemo(() => items.flatMap(({ label, point, number }) => (point ? [{ ...point, label, number }] : [])), [items]);
+  // 지도 그림 저장을 시킨 횟수
+  const [saveSignal, setSaveSignal] = useState(0);
+  const sendImage = useCallback((dataUri: string) => shareMapImage(dataUri, `receipt-cut-map-${date}`), [date]);
   return (
     <View style={styles.day}>
       <Rule />
@@ -50,8 +55,15 @@ function DayVisits({ date, dayLabel, items: all, showMap, onToggleMap, onOpen, o
           onPress={onToggleMap} tall />
         {showMap && (
           <>
-            <TripVisitMap stops={stops} accent={theme.accent} onAccent={theme.onAccent} onOpen={onOpen}
+            <TripVisitMap stops={stops} accent={theme.accent} onAccent={theme.onAccent} paper={theme.paper} ink={theme.ink} onOpen={onOpen}
+              title={`${dayLabel} · ${date}`} saveSignal={saveSignal} onImage={sendImage}
               dom={{ style: styles.embeddedMap, scrollEnabled: false }} />
+            {stops.length > 0 && (
+              <>
+                <Chip label="지도를 이미지로 저장·공유" selected={false} onPress={() => setSaveSignal((n) => n + 1)} />
+                <Ink muted style={receipt.center}>이미지에는 방문한 위치가 그대로 보여요. 올리기 전에 확인하세요.</Ink>
+              </>
+            )}
             <Ink muted style={receipt.center}>{stops.length === 0
               ? '이 날은 위치가 저장된 영수증이 없어요.'
               : '점선은 이 날 위치가 저장된 영수증의 방문 순서예요.'}</Ink>

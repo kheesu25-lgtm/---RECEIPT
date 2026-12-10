@@ -226,7 +226,7 @@ export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind 
         />
       )}
       {activeKind === 'plan' ? (
-        <KaoInput style={inputStyle} value={memo} onChangeText={setMemo} accessibilityLabel="일정 내용" placeholder="일정 (예: 오사카성)" />
+        <KaoInput style={inputStyle} value={memo} onChangeText={setMemo} accessibilityLabel="일정 내용" placeholder="일정 (예: 오사카성)" noHints />
       ) : (
         <TextInput
           style={inputStyle}
