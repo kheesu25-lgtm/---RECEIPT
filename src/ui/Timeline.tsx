@@ -39,6 +39,15 @@ import { useTheme } from './theme.ts';
 /** 날짜를 뺀 기록 이름 */
 const titleOf = (event: WalletEvent) => describe(event).slice(event.date.length + 1);
 
+/** 환전 줄은 이름만 두고, 이름 밑 한 줄에 낸 돈은 왼쪽, 적용 환율은 오른쪽에 둔다. */
+const exchangeName = (event: WalletEvent) => (event.kind === 'exchange' ? '환전' : '재환전');
+/** 외화 1단위당 원. 엔이면 `환율 9.3`처럼 적는다. */
+const exchangeRate = (event: Extract<WalletEvent, { kind: 'exchange' | 'reexchange' }>) =>
+  `환율 ${Number(((event.krw / event.amount)).toFixed(2))}`;
+
+const exchangePaid = (event: Extract<WalletEvent, { kind: 'exchange' | 'reexchange' }>) =>
+  `${event.kind === 'exchange' ? '낸 돈' : '받은 돈'} ${formatMoney(event.krw, 'KRW')}`;
+
 export type TimelineActions = {
   readOnly: boolean;
   locked?: boolean;
@@ -128,6 +137,7 @@ export function EventRow({ event, actions, dated, timed }: {
   const receiptCut = actions.receiptCut(event);
   const about = receiptCut ? null : actions.about(event);
   const gacha = event.kind === 'spend' ? event.gacha : undefined;
+  const rateLine = event.kind === 'exchange' || event.kind === 'reexchange';
 
   return (
     <>
@@ -136,7 +146,7 @@ export function EventRow({ event, actions, dated, timed }: {
           // 시각을 아무도 적지 않았으면 칸을 없애 이름을 종이 왼쪽에 붙인다.
           time={timed ? (event.time ?? '') : undefined}
           // 사전비용 구역에는 여러 날의 기록이 모여 날짜를 함께 적는다.
-          name={dated ? describe(event) : titleOf(event)}
+          name={rateLine ? (dated ? `${event.date} ${exchangeName(event)}` : exchangeName(event)) : dated ? describe(event) : titleOf(event)}
           value={formatMoney(myShareOf(event), event.currency)}
           // 이름을 누르면 이름·금액·시각을 고칠 수 있다.
           onPress={canTime ? toggle : undefined}
@@ -170,7 +180,14 @@ export function EventRow({ event, actions, dated, timed }: {
       )}
       {canBill(event) && !actions.readOnly
         ? <BillRow event={event} about={gacha ? null : about} locked={actions.locked} onBill={(won) => actions.onBill(event, won)} />
-        : !gacha && <About text={about} />}
+        : !gacha && (rateLine
+          // 환전·가져간 돈의 적용 환율은 이름 바로 밑에 왼쪽으로 붙인다.
+          ? <View style={[styles.gachaLine, timed && styles.afterTime]}><View style={styles.paidBox}>
+            {/* 날짜가 이름 앞에 붙는 구역에서는 이름과 같은 글자로 날짜 폭만큼 투명하게 비워 `환전` 글자 시작선에 맞춘다. */}
+            {dated && <Ink style={[receipt.text, styles.invisible]}>{`${event.date}\u00A0`}</Ink>}
+            <Ink muted style={receipt.about}>{exchangePaid(event)}</Ink>
+          </View>{!!about && <Ink muted style={[receipt.about, styles.rateText]}>{exchangeRate(event)}</Ink>}</View>
+          : <About text={about} />)}
       <Shared text={actions.splitNote(event)} />
       {actions.eventPhotos(event)}
     </>
@@ -285,6 +302,8 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', gap: COLUMN_GAP, alignItems: 'flex-start', marginRight: -18 },
   time: { width: TIME_WIDTH },
   gachaLine: { flexDirection: 'row', alignItems: 'flex-start', gap: COLUMN_GAP },
+  paidBox: { flexShrink: 0, flexDirection: 'row', alignItems: 'baseline' },
+  rateText: { flex: 1, minWidth: 0, textAlign: 'right' },
   gachaDetail: { flex: 1, minWidth: 0, textAlign: 'left' },
   afterTime: { marginLeft: TIME_WIDTH + COLUMN_GAP },
   name: { flex: 1, minWidth: 0 },

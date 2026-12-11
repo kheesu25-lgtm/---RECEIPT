@@ -39,8 +39,10 @@ export function rateNote(event: WalletEvent): string | null {
   const krw = recordedKrw(event);
   if (krw === null || event.kind === 'spend') return null;
   const typed = event.kind === 'reexchange' ? undefined : event.rate;
-  const rate = formatRate(typed ?? (krw * rateUnit(event.currency)) / event.amount, event.currency);
-  return event.kind === 'openingCash' ? `원화 ${formatMoney(krw, 'KRW')}\n${rate}` : `적용 환율 ${rate}`;
+  // 영수증에는 외화 1단위당 원으로 짧게 적는다(엔이면 100엔당 930원 → `환율 9.3`).
+  const perUnit = (typed ?? (krw * rateUnit(event.currency)) / event.amount) / rateUnit(event.currency);
+  const rate = `환율 ${Number(perUnit.toFixed(2))}`;
+  return event.kind === 'openingCash' ? `원화 ${formatMoney(krw, 'KRW')}\n${rate}` : rate;
 }
 
 /** 가져간 돈을 원화로 합친 값. 원화를 알 수 없는 기록이 하나라도 있으면 null */
