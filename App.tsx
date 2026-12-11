@@ -64,6 +64,7 @@ import { Splash } from './src/ui/Splash.tsx';
 import { stickerChoices } from './src/ui/stickerChoices.tsx';
 import { StickerScreen } from './src/ui/StickerScreen.tsx';
 import { ScheduleShare } from './src/ui/ScheduleShare.tsx';
+import { StoreCutImage } from './src/ui/StoreCutImage.tsx';
 import { ExpenseShare } from './src/ui/ExpenseShare.tsx';
 import { ShareDateScreen } from './src/ui/ShareDateScreen.tsx';
 import { COMPACT_RECEIPT_MAX_WIDTH } from './src/ui/compactReceipt.ts';
@@ -1344,7 +1345,8 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
   if (menu?.type === 'scheduleShare') {
     return (
       <ThemeContext.Provider value={theme}>
-        <ScheduleShare plans={state.plans} days={days} dayNames={state.dayNames} date={shareDay}
+        <ScheduleShare plans={state.plans} days={days}
+          pieces={receipts.map(({ event }) => ({ id: event.id, date: event.date, time: event.time ?? '', name: receiptTitle(event.memo) }))} dayNames={state.dayNames} date={shareDay}
           tripTitle={trip.title} onClose={() => setMenu({ type: 'share' })} />
       </ThemeContext.Provider>
     );
@@ -1513,10 +1515,11 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
 
   const section = (id: string, index: number) => {
     const data = dataFor(id);
-    const own = scheduleReceipt ? [] : photosOn(id);
-    const tapes = scheduleReceipt ? [] : tapesOn(id);
+    // 일정 영수증에도 꾸미기로 붙인 사진·테이프·이모티콘을 그대로 보인다.
+    const own = photosOn(id);
+    const tapes = tapesOn(id);
     const anchors = anchorsOn(id);
-    const stamps = scheduleReceipt ? [] : stampsOn(id);
+    const stamps = stampsOn(id);
     const inlineAt = (layout: PhotoLayout, anchor: string) => layout.placement === 'inline' && anchorOf(layout, anchors) === anchor;
     // 글 사이에 넣은 사진과 이모티콘
     const photosAt = (anchor: string) => [
@@ -1529,8 +1532,13 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
     const date = id.startsWith('day:') ? id.slice(4) : '';
     const scheduleContent = () => {
       const items = dayItems(events, state.plans, date, country.currency).filter((item) =>
-        item.kind === 'plan' || (item.event.kind === 'spend' && !!item.event.memo?.trim()));
-      return date ? timelineRows(items, actions, (event, timed) => <StoreNameRow event={event} timed={timed} />)
+        item.kind === 'plan' || (item.event.kind === 'spend' && (!!item.event.memo?.trim() || !!(item.event.id && state.cuts[item.event.id]))));
+      return date ? timelineRows(items, actions, (event, timed) => {
+        // 오려 둔 영수증이 있으면 상호 조각을 이름 아래에 함께 보인다.
+        const cut = event.id ? state.cuts[event.id] : undefined;
+        const original = cut && photos.find((p) => p.id === cut.photoId);
+        return <StoreNameRow event={event} timed={timed} piece={cut && original ? <StoreCutImage photo={original} cut={cut} mode={mode} /> : undefined} />;
+      })
         : pagePlans(data).map((plan) => <PlanRow key={plan.id} plan={plan} actions={actions} date={plan.date.slice(5)} />);
     };
     // 아래로 삐져나온 사진이 다음 구역에 가리지 않도록 위 구역을 앞에 둔다.

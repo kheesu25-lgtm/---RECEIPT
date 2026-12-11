@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { BackHandler, ScrollView, StyleSheet, View } from 'react-native';
 
-import { sortPlans, type Plan } from '../domain/plan.ts';
+import type { Plan } from '../domain/plan.ts';
 import { dayText } from '../domain/trip.ts';
 import { Barcode } from './Barcode.tsx';
 import { Chip } from './Chip.tsx';
@@ -14,8 +14,12 @@ import { topPad } from './safeTop.ts';
 import { useTheme } from './theme.ts';
 import { TornEdge } from './TornEdge.tsx';
 
+/** 오려 둔 영수증 한 장. 일정 사이에 시각 순으로 끼워 넣는다. */
+export type SchedulePiece = { id: string; date: string; time: string; name: string };
+
 type Props = {
   plans: readonly Plan[];
+  pieces?: readonly SchedulePiece[];
   days: readonly string[];
   dayNames: Readonly<Record<string, string>>;
   date: string;
@@ -23,7 +27,8 @@ type Props = {
   onClose: () => void;
 };
 
-type Section = { date: string; label: string; plans: Plan[] };
+type Row = { id: string; time: string; text: string; done: boolean; receipt: boolean };
+type Section = { date: string; label: string; rows: Row[] };
 const PLAN_GAP = 6;
 const STICKER_PLAN_GAP = 4;
 
@@ -47,15 +52,15 @@ function SchedulePaper({ title, tripTitle, sections, sticker = false }: {
           <View key={section.date} style={styles.section}>
             {sectionIndex > 0 && <Rule />}
             <Ink style={[receipt.bold, sticker && styles.smallDate, { color: theme.accent }]}>{section.label}</Ink>
-            {!section.plans.length && <Ink muted style={receipt.center}>아직 일정이 없어요.</Ink>}
+            {!section.rows.length && <Ink muted style={receipt.center}>아직 일정이 없어요.</Ink>}
             <View style={[styles.timeline, { gap: planGap }, sticker && styles.smallTimeline]}>
-              {section.plans.map((plan, index) => (
-                <View key={plan.id} style={styles.plan}
-                  accessibilityLabel={`${plan.time ? `${plan.time} ` : ''}${plan.title} ${plan.done ? '완료' : '예정'}`}>
-                  <ScheduleGutter dot done={!!plan.done} above={index > 0}
-                    below={index < section.plans.length - 1} gap={planGap} />
-                  <Ink muted style={[receipt.text, receipt.small, styles.time, sticker && styles.smallTime]}>{plan.time || '·'}</Ink>
-                  <Ink style={[receipt.text, sticker && receipt.small, styles.name]}>{plan.title}</Ink>
+              {section.rows.map((row, index) => (
+                <View key={row.id} style={styles.plan}
+                  accessibilityLabel={`${row.time ? `${row.time} ` : ''}${row.receipt ? '영수증 ' : ''}${row.text} ${row.done ? '완료' : '예정'}`}>
+                  <ScheduleGutter dot done={row.done} above={index > 0}
+                    below={index < section.rows.length - 1} gap={planGap} />
+                  <Ink muted style={[receipt.text, receipt.small, styles.time, sticker && styles.smallTime]}>{row.time || '·'}</Ink>
+                  <Ink style={[receipt.text, sticker && receipt.small, styles.name]}>{row.receipt ? `▤ ${row.text}` : row.text}</Ink>
                 </View>
               ))}
             </View>
@@ -68,7 +73,7 @@ function SchedulePaper({ title, tripTitle, sections, sticker = false }: {
   );
 }
 
-export function ScheduleShare({ plans, days, dayNames, date, tripTitle, onClose }: Props) {
+export function ScheduleShare({ plans, pieces = [], days, dayNames, date, tripTitle, onClose }: Props) {
   const theme = useTheme();
   const [picked, setPicked] = useState(() => new Set([date]));
   const [preview, setPreview] = useState(false);
@@ -88,7 +93,7 @@ export function ScheduleShare({ plans, days, dayNames, date, tripTitle, onClose 
     return () => listener.remove();
   }, [back]);
 
-  const dates = [...new Set([...days, ...plans.map((plan) => plan.date)])].sort();
+  const dates = [...new Set([...days, ...plans.map((plan) => plan.date), ...pieces.map((piece) => piece.date)])].sort();
   const selectedDates = dates.filter((day) => picked.has(day));
   const allSelected = selectedDates.length === dates.length && dates.length > 0;
   const title = selectedDates.length === 1 ? '하루 일정' : allSelected ? '전체 일정' : '선택한 일정';
@@ -97,12 +102,18 @@ export function ScheduleShare({ plans, days, dayNames, date, tripTitle, onClose 
     const label = dayText(dayNames, days, day);
     return dayNames[day] ? `${label} · ${day}` : label;
   };
-  const groups = new Map(selectedDates.map((day) => [day, [] as Plan[]]));
-  for (const plan of sortPlans(plans)) groups.get(plan.date)?.push(plan);
-  const sections = [...groups].map(([day, dailyPlans]) => ({
+  // 일정과 오린 영수증을 한 줄 목록으로 합쳐 시각 순으로 늘어놓는다. 시각이 없는 것은 뒤에 둔다.
+  const groups = new Map(selectedDates.map((day) => [day, [] as Row[]]));
+  const rows: (Row & { date: string })[] = [
+    ...plans.map((plan) => ({ id: plan.id, date: plan.date, time: plan.time, text: plan.title, done: !!plan.done, receipt: false })),
+    ...pieces.map((piece) => ({ id: `receipt:${piece.id}`, date: piece.date, time: piece.time, text: piece.name, done: true, receipt: true })),
+  ];
+  rows.sort((a, b) => `${a.date} ${a.time || '99:99'}`.localeCompare(`${b.date} ${b.time || '99:99'}`));
+  for (const row of rows) groups.get(row.date)?.push(row);
+  const sections = [...groups].map(([day, dailyRows]) => ({
     date: day,
     label: dateLabel(day),
-    plans: dailyPlans,
+    rows: dailyRows,
   }));
   const save = async () => {
     if (saving) return;

@@ -268,9 +268,16 @@ export function ScheduleGutter({ dot, done, above, below, gap = 12 }: {
   );
 }
 /** 하루의 일정과 기록. 줄마다 왼쪽 여백에 일정 점과 선을 그리려고 한 줄씩 감싼다. */
-export function StoreNameRow({ event, timed }: { event: WalletEvent; timed: boolean }) {
-  return event.kind === 'spend' && event.memo?.trim()
-    ? <Line name={event.memo.trim()} time={timed ? event.time ?? '' : undefined} readOnly />
+export function StoreNameRow({ event, timed, piece }: { event: WalletEvent; timed: boolean; piece?: ReactNode }) {
+  // 이름을 안 적었어도 오려 둔 상호 조각이 있으면 보인다.
+  const name = event.kind === 'spend' ? event.memo?.trim() || (piece ? '영수증' : '') : '';
+  return name
+    ? (
+      <View style={styles.storeRow}>
+        <Line name={name} time={timed ? event.time ?? '' : undefined} readOnly />
+        {piece}
+      </View>
+    )
     : null;
 }
 
@@ -301,6 +308,7 @@ export function timelineRows(items: readonly Item[], actions: TimelineActions, r
   });
 }
 const styles = StyleSheet.create({
+  storeRow: { flex: 1, minWidth: 0, gap: 2 },
   row: { gap: 8 },
   // 상위 구역의 간격(8)에 더해 기록 사이만 12로 띄운다.
   betweenRows: { marginTop: 4 },
