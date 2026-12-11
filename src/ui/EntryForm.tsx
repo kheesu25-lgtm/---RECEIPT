@@ -58,6 +58,7 @@ export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind 
   const [rate, setRate] = useState('');
   const [memo, setMemo] = useState('');
   const [topic, setTopic] = useState<SpendTopic>();
+  const [taxFree, setTaxFree] = useState(false);
   const [error, setError] = useState('');
   const [point, setPoint] = useState<VisitPoint>();
   const [picking, setPicking] = useState(false);
@@ -147,7 +148,7 @@ export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind 
       if (rated && rate.trim() && typed === null) return setError(badRate);
       onAdd({ ...entry, kind: 'openingCash', ...(typed ? { rate: typed } : {}) });
     } else {
-      onAdd({ ...entry, kind: 'spend', method, memo: memo.trim() || undefined, ...(topic ? { topic } : {}), ...shared }, point);
+      onAdd({ ...entry, kind: 'spend', method, memo: memo.trim() || undefined, ...(topic ? { topic } : {}), ...(taxFree ? { taxFree: true } : {}), ...shared }, point);
     }
 
     setTime('');
@@ -156,6 +157,7 @@ export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind 
     setRate('');
     setMemo('');
     setTopic(undefined);
+    setTaxFree(false);
     setSharing(null);
     setError('');
     setPoint(undefined);
@@ -268,6 +270,7 @@ export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind 
         </>
       )}
       {activeKind === 'spend' && <TopicChips value={topic} onChange={setTopic} />}
+      {activeKind === 'spend' && <View style={styles.chips}><Chip label={taxFree ? '면세 영수증 ✓' : '면세 영수증'} selected={taxFree} onPress={() => setTaxFree((on) => !on)} /></View>}
       {activeKind === 'spend' && (
         <>
           <Text style={[styles.hint, { color: theme.ink }]}>동선 위치 (선택)</Text>

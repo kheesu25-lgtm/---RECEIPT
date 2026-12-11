@@ -1,24 +1,39 @@
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { formatMoney } from '../domain/countries.ts';
 import { dayItems, dayLabel } from '../domain/roll.ts';
+import type { Memory } from '../domain/saved.ts';
+import { buildStatement, toCsv, toHtml } from '../domain/statement.ts';
+import { toXlsx } from '../domain/xlsx.ts';
 import { myShareOf } from '../domain/split.ts';
 import { topicLabel, topicTotals } from '../domain/topics.ts';
-import { daySummary, spentOf } from '../domain/trip.ts';
+import { daySummary, spentOf, type Trip } from '../domain/trip.ts';
+import type { WalletEvent } from '../domain/types.ts';
+import { exportBytes, exportPdf } from './exportFile';
 import { PageBody, type PageData } from './pages.tsx';
 import { Ink, Row, Rule, styles as receipt } from './Receipt.tsx';
 import { topPad } from './safeTop.ts';
 import { useTheme } from './theme.ts';
 import { EventRow, PlanRow, timelineRows, type TimelineActions } from './Timeline.tsx';
+import { TripWrapUp } from './TripWrapUp.tsx';
 
-export function TripSettlement({ currency, dataFor, actions, onBack, onShare }: {
+export function TripSettlement({ currency, events, trip, dayNames, memories, dataFor, actions, onBack, onShare, onAddMemory, onRemoveMemory, onSaveReview }: {
   currency: string;
+  events: readonly WalletEvent[];
+  trip: Trip;
+  dayNames: Readonly<Record<string, string>>;
+  memories: readonly Memory[];
+  onAddMemory: (text: string) => void;
+  onRemoveMemory: (id: string) => void;
+  onSaveReview: (review: string, rating: number) => void;
   dataFor: (page: string) => PageData;
   actions: TimelineActions;
   onBack: () => void;
   onShare: () => void;
 }) {
   const theme = useTheme();
+  const [note, setNote] = useState('');
   const total = dataFor('total');
   const topics = topicTotals(total.events, currency);
   const topicSum = topics.reduce((sum, t) => sum + t.amount, 0);
@@ -38,6 +53,23 @@ export function TripSettlement({ currency, dataFor, actions, onBack, onShare }: 
   const signedAmount = (amount: number) => {
     const value = formatMoney(Math.abs(amount), currency);
     return amount === 0 ? value : `${amount > 0 ? '+' : '−'} ${value}`;
+  };
+
+  const taxFree = events
+    .flatMap((e) => (e.kind === 'spend' && e.taxFree && !e.prepaid && e.currency === currency ? [e] : []))
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? '').localeCompare(b.time ?? ''));
+  const exportStatement = async (format: 'pdf' | 'xlsx' | 'csv') => {
+    setNote('만드는 중…');
+    try {
+      const statement = buildStatement({ events, trip, currency, dayNames, memories });
+      const name = `receipt-cut-statement-${trip.startDate || 'trip'}`;
+      if (format === 'pdf') await exportPdf(name, toHtml(statement));
+      else if (format === 'csv') await exportBytes(`${name}.csv`, new TextEncoder().encode(toCsv(statement)), 'text/csv', 'public.comma-separated-values-text');
+      else await exportBytes(`${name}.xlsx`, toXlsx(statement.sheets), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'org.openxmlformats.spreadsheetml.sheet');
+      setNote(format === 'pdf' ? '인쇄 창에서 PDF로 저장을 고르세요' : `${name}.${format}을(를) 만들었어요. 브라우저의 다운로드 폴더를 확인하세요`);
+    } catch (error) {
+      setNote(error instanceof Error ? error.message : '내보내지 못했어요');
+    }
   };
 
   return (
@@ -104,6 +136,9 @@ export function TripSettlement({ currency, dataFor, actions, onBack, onShare }: 
             );
           })}
         </View>
+        <TripWrapUp currency={currency} taxFree={taxFree} memories={memories} review={trip.review ?? ''} rating={trip.rating ?? 0}
+          onAddMemory={onAddMemory} onRemoveMemory={onRemoveMemory} onSaveReview={onSaveReview}
+          onExport={(format) => { void exportStatement(format); }} note={note} />
       </ScrollView>
     </View>
   );

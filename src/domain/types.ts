@@ -37,6 +37,8 @@ export type WalletEvent =
       topic?: SpendTopic;
       /** 카드사가 청구한 원화. 나눠 냈어도 전체 금액이다. */
       billed?: number;
+      /** 면세(택스 리펀드) 영수증이 있는 지출. 여행 중 지출에만 붙인다. */
+      taxFree?: boolean;
     });
 
 export type WalletState = {

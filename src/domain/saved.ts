@@ -7,7 +7,8 @@ import { isPlan, parseTime, type Plan } from './plan.ts';
 import { isMember, isSplit, type Member } from './split.ts';
 import { isTape, type Tape } from './tape.ts';
 import { isSpendTopic } from './topics.ts';
-import { isDate, type Trip } from './trip.ts';
+import { MAX_STARS } from './rating.ts';
+import { isDate, MAX_REVIEW, type Trip } from './trip.ts';
 import type { WalletEvent } from './types.ts';
 import { isVisitPoint, type VisitPoint } from './visits.ts';
 import { runWallet } from './wallet.ts';
@@ -72,6 +73,19 @@ export type TripRecord = {
   members: Member[];
   /** 사전 설정의 준비물 체크리스트. 적은 순서대로 둔다. */
   packing: PackItem[];
+  /** 추억 품목. 경비에는 더하지 않는다. */
+  memories: Memory[];
+};
+
+/** 추억 품목 한 줄. 예: 라멘 3그릇 */
+export type Memory = { id: string; text: string };
+export const MAX_MEMORIES = 100;
+export const MAX_MEMORY_TEXT = 40;
+
+const isMemory = (value: unknown): value is Memory => {
+  if (typeof value !== 'object' || value === null) return false;
+  const m = value as Record<string, unknown>;
+  return typeof m.id === 'string' && !!m.id && typeof m.text === 'string' && !!m.text.trim() && m.text.length <= MAX_MEMORY_TEXT;
 };
 
 /** 준비물 한 줄 */
@@ -113,6 +127,7 @@ export const initialState: SavedState = {
   stamps: {},
   members: [],
   packing: [],
+  memories: [],
   myName: '',
   myEmoticons: [],
   favorites: [],
@@ -156,7 +171,8 @@ function tidy(event: WalletEvent): WalletEvent {
   if ('split' in next && !isSplit(next.split)) delete next.split;
   if ('settled' in next && (typeof next.settled !== 'boolean' || !('split' in next))) delete next.settled;
   if ('topic' in next && !(event.kind === 'spend' && isSpendTopic(next.topic))) delete next.topic;
-  if ('billed' in next && !(typeof next.billed === 'number' && Number.isInteger(next.billed) && next.billed > 0)) delete next.billed;
+  if ('taxFree' in next && !(event.kind === 'spend' && !event.prepaid && next.taxFree === true)) delete next.taxFree;
+  if ('billed' in next &&!(typeof next.billed === 'number' && Number.isInteger(next.billed) && next.billed > 0)) delete next.billed;
   if ('rate' in next && !(typeof next.rate === 'number' && Number.isFinite(next.rate) && next.rate > 0)) delete next.rate;
   if (event.kind === 'spend' && event.gacha !== undefined) {
     const gacha = event.gacha;
@@ -183,6 +199,8 @@ function readRecord(data: any): TripRecord | null {
       endDate: isDate(String(data.trip?.endDate)) ? data.trip.endDate : '',
       ...(typeof title === 'string' && title ? { title } : {}),
       ...(region ? { region } : {}),
+      ...(typeof data.trip?.review === 'string' && data.trip.review.trim() ? { review: data.trip.review.trim().slice(0, MAX_REVIEW) } : {}),
+      ...(Number.isInteger(data.trip?.rating) && data.trip.rating >= 1 && data.trip.rating <= MAX_STARS ? { rating: data.trip.rating } : {}),
     },
     dayNames: Object.fromEntries(
       Object.entries(data.dayNames ?? {}).filter((entry): entry is [string, string] => typeof entry[1] === 'string' && !!entry[1]),
@@ -220,6 +238,7 @@ function readRecord(data: any): TripRecord | null {
     plans: Array.isArray(data.plans) ? data.plans.filter(isPlan) : [],
     members: Array.isArray(data.members) ? data.members.filter(isMember) : [],
     packing: Array.isArray(data.packing) ? data.packing.filter(isPackItem).slice(0, MAX_PACKING) : [],
+    memories: Array.isArray(data.memories) ? data.memories.filter(isMemory).slice(0, MAX_MEMORIES) : [],
     stamps: Object.fromEntries(
       Object.entries(data.stamps ?? {}).filter((entry): entry is [string, Stamp] => isStamp(entry[1])),
     ),

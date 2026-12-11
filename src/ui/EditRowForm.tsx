@@ -12,7 +12,7 @@ import { KaoInput } from './KaoInput.tsx';
 import { Ink, styles as receipt } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
 
-export type RowEdit = { /** 바꾼 날짜 'YYYY-MM-DD'. 날짜를 고칠 수 없는 줄이면 없다. */ date?: string; name?: string; amount?: number; /** 바꾼 환율(외화 단위당 원). 그대로 두면 없다. */ rate?: number; /** 항목을 고칠 수 있는 줄이면 고른 항목, 풀었으면 null */ topic?: SpendTopic | null; time: string };
+export type RowEdit = { /** 바꾼 날짜 'YYYY-MM-DD'. 날짜를 고칠 수 없는 줄이면 없다. */ date?: string; name?: string; amount?: number; /** 바꾼 환율(외화 단위당 원). 그대로 두면 없다. */ rate?: number; /** 항목을 고칠 수 있는 줄이면 고른 항목, 풀었으면 null */ topic?: SpendTopic | null; /** 면세 표시를 켰는지 */ taxFree?: boolean; /** 바꾼 결제 방법 */ method?: 'cash' | 'card'; time: string };
 
 type Props = {
   /** 있으면 날짜를 고칠 수 있다. value는 지금 날짜 'YYYY-MM-DD'. */
@@ -25,13 +25,19 @@ type Props = {
   rate?: { value: string; currency: string };
   /** 있으면 지출 항목을 고칠 수 있다. value는 지금 항목. */
   topic?: { value?: SpendTopic };
+  /** 있으면 면세 표시를 고칠 수 있다. */
+  taxFree?: { value: boolean };
+  /** 있으면 결제 방법(현금·카드)을 고칠 수 있다. */
+  method?: { value: 'cash' | 'card' };
+  /** true면 동선 위치는 동선 보기에서 고친다고 안내한다. */
+  placeHint?: boolean;
   /** 지금 정해 둔 시각 'HH:MM'. 없으면 빈 글자 */
   time: string;
   onSave: (edit: RowEdit) => void;
 };
 
 /** 줄의 이름·금액·시각을 고친다. 시각은 비우고 저장하면 지운다. */
-export function EditRowForm({ date, name, amount, rate, topic, time, onSave }: Props) {
+export function EditRowForm({ date, name, amount, rate, topic, taxFree, method, placeHint, time, onSave }: Props) {
   const theme = useTheme();
   const [nameText, setNameText] = useState(name?.value ?? '');
   const [amountText, setAmountText] = useState(amount ? String(amount.value) : '');
@@ -39,6 +45,8 @@ export function EditRowForm({ date, name, amount, rate, topic, time, onSave }: P
   const [timeText, setTimeText] = useState(time);
   const [dateText, setDateText] = useState(date?.value ?? '');
   const [topicValue, setTopicValue] = useState(topic?.value);
+  const [methodValue, setMethodValue] = useState(method?.value ?? 'cash');
+  const [taxFreeValue, setTaxFreeValue] = useState(taxFree?.value ?? false);
   const [error, setError] = useState('');
   const input = [styles.input, { color: theme.ink, borderColor: theme.muted }];
   const change = (set: (text: string) => void) => (text: string) => { set(text); setError(''); };
@@ -68,6 +76,8 @@ export function EditRowForm({ date, name, amount, rate, topic, time, onSave }: P
       edit.rate = typed;
     }
     if (topic) edit.topic = topicValue ?? null;
+    if (taxFree) edit.taxFree = taxFreeValue;
+    if (method) edit.method = methodValue;
     onSave(edit);
   };
 
@@ -129,7 +139,15 @@ export function EditRowForm({ date, name, amount, rate, topic, time, onSave }: P
           keyboardType="numbers-and-punctuation"
         />
       )}
+      {method && (
+        <View style={styles.chips}>
+          <Chip label="현금" selected={methodValue === 'cash'} onPress={() => setMethodValue('cash')} />
+          <Chip label="카드" selected={methodValue === 'card'} onPress={() => setMethodValue('card')} />
+        </View>
+      )}
       {topic && <TopicChips value={topicValue} onChange={setTopicValue} />}
+      {taxFree && <Chip label={taxFreeValue ? '면세 영수증 ✓' : '면세 영수증'} selected={taxFreeValue} onPress={() => setTaxFreeValue((on) => !on)} />}
+      {placeHint && <Ink muted>동선 위치는 '동선 보기'에서 고쳐요</Ink>}
       {!!error && <Ink style={[receipt.center, { color: theme.error }]}>{error}</Ink>}
       <Chip label="저장" selected onPress={save} />
     </View>
@@ -138,5 +156,6 @@ export function EditRowForm({ date, name, amount, rate, topic, time, onSave }: P
 
 const styles = StyleSheet.create({
   box: { gap: 8 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   input: { minHeight: 44, borderWidth: 1, paddingHorizontal: 10, fontFamily: mono, fontSize: 14 },
 });

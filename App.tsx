@@ -17,7 +17,7 @@ import { defaultPageTotal, intoFrame, isWhole, WHOLE, type ReceiptFrame } from '
 import { pendingOf, receiptsOf } from './src/domain/receipts.ts';
 import { ROLLCUT_FACE, rollcutFaces } from './src/domain/rollcut.ts';
 import { dayLabel, sectionLabel, startSection } from './src/domain/roll.ts';
-import { MAX_PACKING, type Mode, type SavedState } from './src/domain/saved.ts';
+import { MAX_MEMORIES, MAX_PACKING, type Mode, type SavedState } from './src/domain/saved.ts';
 import { dropTrip, listTrips, openTrip, pinnedTrip, startTrip, tripPhotoIds } from './src/domain/shelf.ts';
 import { newTape, type Tape } from './src/domain/tape.ts';
 import {
@@ -1054,6 +1054,11 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
             const { topic: _topic, ...others } = next;
             next = (edit.topic ? { ...others, topic: edit.topic } : others) as WalletEvent;
           }
+          if (edit.method !== undefined && next.kind === 'spend') next = { ...next, method: edit.method };
+          if (edit.taxFree !== undefined && next.kind === 'spend') {
+            const { taxFree: _taxFree, ...others } = next;
+            next = (edit.taxFree ? { ...others, taxFree: true } : others) as WalletEvent;
+          }
           if (edit.name !== undefined && next.kind === 'spend') {
             const { memo: _memo, ...others } = next;
             next = (edit.name ? { ...others, memo: edit.name } : others) as WalletEvent;
@@ -1343,8 +1348,15 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
             onSaveDates={saveDates}
           />
         ) : stageScreen === 'total' ? (
-          <TripSettlement currency={country.currency} dataFor={dataFor} actions={actionsFor(() => [], true)}
-            onBack={backFromStage} onShare={() => openPreview('total')} />
+          <TripSettlement currency={country.currency} events={events} trip={trip} dayNames={state.dayNames} memories={state.memories}
+            dataFor={dataFor} actions={actionsFor(() => [], true)}
+            onBack={backFromStage} onShare={() => openPreview('total')}
+            onAddMemory={(text) => update((current) => current.memories.length >= MAX_MEMORIES ? {} : { memories: [...current.memories, { id: newId(), text }] })}
+            onRemoveMemory={(id) => update((current) => ({ memories: current.memories.filter((m) => m.id !== id) }))}
+            onSaveReview={(review, rating) => update((current) => {
+              const { review: _review, rating: _rating, ...rest } = current.trip;
+              return { trip: { ...rest, ...(review ? { review } : {}), ...(rating ? { rating } : {}) } };
+            })} />
         ) : stageScreen === 'visits' ? (
           <TripVisits
             visits={sortVisits([...visitsOf(receipts, state.visitPoints), ...manualVisitsOf(events, state.cuts, state.visitPoints), ...unplacedSpendsOf(events, state.cuts, state.visitPoints)])}
@@ -1938,7 +1950,9 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
                 name={plan ? { value: plan.title, label: '일정 내용', required: true } : spend ? { value: spend.memo ?? '', label: '상호·이름', required: false } : undefined}
                 amount={event && editable ? { value: event.amount, currency: event.currency } : undefined}
                 topic={spend && !spend.prepaid ? { value: spend.topic } : undefined}
-                rate={exchange ? { value: String(Number(((exchange.rate ?? (exchange.krw * rateUnit(exchange.currency)) / exchange.amount)).toFixed(2))), currency: exchange.currency } : undefined}
+                taxFree={spend && !spend.prepaid ? { value: !!spend.taxFree } : undefined}
+                method={spend ? { value: spend.method } : undefined}
+                placeHint={!!spend && !spend.prepaid}
                 onSave={(edit) => { saveRow(plan ? { plan } : { event: event! }, edit); setMenu(undefined); }}
               />
             </Sheet>
