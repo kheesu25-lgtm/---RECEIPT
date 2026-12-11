@@ -1812,14 +1812,6 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
         {menu?.type === 'edit' && (
           <Sheet title="여행 편집" onClose={() => setMenu(undefined)}>
             <Chip
-              label={pendingPhotos.length ? `영수증 갤러리 (정리할 것 ${pendingPhotos.length}장)` : `영수증 갤러리 (${receipts.length}장)`}
-              selected={false}
-              onPress={() => {
-                quiet();
-                setMenu(undefined);
-                setGallery(true);
-              }}
-            />            <Chip
               label={state.members.length ? `친구와 나눠 내기 (${state.members.length}명)` : '친구 추가 · 나눠 내기'}
               selected={false}
               onPress={() => {
@@ -1829,7 +1821,6 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
               }}
             />
             <Chip label={trip.title ? '여행 제목 바꾸기' : '여행 제목 적기'} selected={false} onPress={() => setMenu({ type: 'title' })} />
-            <Chip label="출발일·여행 일수" selected={false} onPress={() => setMenu({ type: 'tripDates' })} />
             {!!focusDate && (
               <Chip
                 label={`${dayLabel(days, focusDate)} 일자 적기`}
