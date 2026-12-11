@@ -744,6 +744,22 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
     if (pages.length) setMerging({ photos: [run.photo, ...pages], date: run.date });
     else startCut(run.photo, run.date, undefined, true);
   };
+  /** 긴 영수증을 휴대폰 사진 여러 장에서 가져온다. 첫 사진에 나머지를 이어진 장으로 보관하고 이어 붙이기로 간다. */
+  const importLong = async () => {
+    setMenu(undefined);
+    const added = await addToPage(focus);
+    if (added.length === 0) return;
+    const [first, ...pages] = added;
+    if (pages.length === 0) {
+      startCut(first, undefined, undefined, true);
+      return;
+    }
+    update((current) => ({
+      receiptPhotos: { ...current.receiptPhotos, [first.id]: [...(current.receiptPhotos[first.id] ?? []), ...pages.map((p) => p.id)] },
+      receiptPages: { ...current.receiptPages, [first.id]: [...(current.receiptPages[first.id] ?? []), ...pages.map((p) => p.id)] },
+    }));
+    setMerging({ photos: added });
+  };
   const mergeReceipt = async (dataUri: string) => {
     const target = merging;
     if (!target) return undefined;
@@ -1959,7 +1975,9 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
         {menu?.type === 'import' && (
           <Sheet title="영수증 사진에서 가져오기" onClose={() => setMenu(undefined)}>
             <Chip label="바로 영수증 오리기" selected onPress={() => captureReceipt('receipt')} />
+            <Chip label="긴 영수증 (여러 장 이어 붙이기)" selected={false} onPress={() => { void importLong(); }} />
             <Chip label="나중에 정리 (사진만 불러오기)" selected={false} onPress={() => keepReceipts('photos')} />
+            <Ink muted style={receipt.center}>긴 영수증은 사진을 위에서 아래 순서로 여러 장 골라 주세요. 하나로 이어 붙여요.</Ink>
           </Sheet>
         )}
         {menu?.type === 'add' && (
