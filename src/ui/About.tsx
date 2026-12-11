@@ -139,7 +139,8 @@ export function About({ onClose }: { onClose: () => void }) {
             </View>
           ))}
           <Rule />
-          <Ink muted style={receipt.center}>여행 기록과 사진은 사용 중인 기기에 저장돼요. 앱 내 백업은 아직 지원하지 않아요.</Ink>
+          <Ink muted style={receipt.center}>여행 기록과 사진은 사용 중인 기기에 저장돼요.</Ink>
+          <Body text="여행 목록의 **여행 백업·복원**에서 전체 여행과 원본 사진을 ZIP 파일로 저장해요. 다른 기기나 브라우저에서는 **백업에서 복원**을 눌러 기존 여행 목록에 추가할 수 있어요." />
           <Ink muted style={receipt.center}>{'글꼴 D2Coding © NAVER Corporation\nBIZ UDGothic © The BIZ UDGothic Project Authors\nSIL Open Font License 1.1'}</Ink>
           <Ink style={receipt.center}>{ROLLCUT_FACE}</Ink>
         </View>

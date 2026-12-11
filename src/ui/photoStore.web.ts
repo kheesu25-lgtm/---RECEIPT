@@ -97,6 +97,18 @@ export async function saveDataToGallery(dataUri: string): Promise<boolean> {
   return true;
 }
 export const photoStore: PhotoStore = {
+  async readBytes(photo) {
+    const stored: Stored | undefined = await run('readonly', (store) => store.get(photo.id));
+    if (!stored) throw new Error('백업할 사진을 찾을 수 없습니다.');
+    return new Uint8Array(await stored.blob.arrayBuffer());
+  },
+
+  async restoreBytes(id, bytes) {
+    const stored = { id, blob: new Blob([bytes as BlobPart]) };
+    await run('readwrite', (store) => store.add(stored));
+    return toPhoto(stored);
+  },
+
   async load() {
     return (await run<Stored[]>('readonly', (store) => store.getAll())).map(toPhoto);
   },

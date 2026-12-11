@@ -7,7 +7,7 @@ import type { Memory } from '../domain/saved.ts';
 import { buildStatement, toCsv, toHtml } from '../domain/statement.ts';
 import { toXlsx } from '../domain/xlsx.ts';
 import { myShareOf } from '../domain/split.ts';
-import { topicLabel, topicTotals } from '../domain/topics.ts';
+import { topicLabel, topicTotals, topicWayText } from '../domain/topics.ts';
 import { daySummary, spentOf, type Trip } from '../domain/trip.ts';
 import type { WalletEvent } from '../domain/types.ts';
 import { exportBytes, exportPdf } from './exportFile';
@@ -63,10 +63,10 @@ export function TripSettlement({ currency, events, trip, dayNames, memories, dat
     try {
       const statement = buildStatement({ events, trip, currency, dayNames, memories });
       const name = `receipt-cut-statement-${trip.startDate || 'trip'}`;
-      if (format === 'pdf') await exportPdf(name, toHtml(statement));
+      if (format === 'pdf') await exportPdf(name, toHtml(statement), statement);
       else if (format === 'csv') await exportBytes(`${name}.csv`, new TextEncoder().encode(toCsv(statement)), 'text/csv', 'public.comma-separated-values-text');
       else await exportBytes(`${name}.xlsx`, toXlsx(statement.sheets), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'org.openxmlformats.spreadsheetml.sheet');
-      setNote(format === 'pdf' ? '인쇄 창에서 PDF로 저장을 고르세요' : `${name}.${format}을(를) 만들었어요. 브라우저의 다운로드 폴더를 확인하세요`);
+      setNote(format === 'pdf' ? `${name}.pdf를 만들었어요. 브라우저의 다운로드 폴더를 확인하세요` : `${name}.${format}을(를) 만들었어요. 브라우저의 다운로드 폴더를 확인하세요`);
     } catch (error) {
       setNote(error instanceof Error ? error.message : '내보내지 못했어요');
     }
@@ -94,6 +94,7 @@ export function TripSettlement({ currency, events, trip, dayNames, memories, dat
               return (
                 <View key={t.topic} style={styles.topic} accessibilityLabel={`${topicLabel(t.topic)} ${formatMoney(t.amount, currency)}, ${Math.round(ratio * 100)}%, ${t.count}건`}>
                   <Row label={`${topicLabel(t.topic)} · ${t.count}건`} value={formatMoney(t.amount, currency)} />
+                  <Ink muted style={styles.way}>{topicWayText(t, currency)}</Ink>
                   <View style={styles.barRow}>
                     <View style={[styles.track, { borderColor: theme.muted }]}>
                       <View style={[styles.bar, { width: `${Math.round(ratio * 100)}%`, backgroundColor: t.topic === 'none' ? theme.muted : theme.accent }]} />
@@ -153,6 +154,7 @@ const styles = StyleSheet.create({
   paper: { width: '100%', maxWidth: 480, alignSelf: 'center', padding: 16, gap: 7 },
   day: { gap: 6 },
   topic: { gap: 2 },
+  way: { fontSize: 12 },
   barRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   track: { flex: 1, height: 8, borderWidth: 1 },
   bar: { height: '100%' },

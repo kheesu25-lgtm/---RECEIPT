@@ -67,7 +67,7 @@ export function usePhotos() {
     }
   };
 
-  return { photos, loaded, error, add, addImage, remove };
+  return { photos, loaded, error, add, addImage, remove, append };
 }
 
 /** 내보내기 전에 미리보기의 사진 변환이 끝날 때까지 기다린다. */

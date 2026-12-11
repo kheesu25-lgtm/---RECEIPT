@@ -15,6 +15,8 @@ type Props = {
   /** 영수증 범위. 없으면 사진 전체를 보여준다. */
   frame?: ReceiptFrame;
   title: string;
+  /** 갤러리의 정리할 영수증에서 앞면에 이어 찍기 도구를 보여 준다. */
+  continueFromFront?: boolean;
   /** 닫기 앞에 놓는 단추 */
   actions: readonly { label: string; onPress: () => void }[];
   archive?: {
@@ -42,7 +44,7 @@ function ReceiptPage({ photo, number, total }: { photo: Photo; number: number; t
 }
 
 /** 오려 붙인 영수증의 원본 사진을 통째로 보는 창 */
-export function ReceiptViewer({ photo, frame, title, actions, archive, onClose }: Props) {
+export function ReceiptViewer({ photo, frame, title, continueFromFront, actions, archive, onClose }: Props) {
   const theme = useTheme();
   const [back, setBack] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -148,6 +150,7 @@ export function ReceiptViewer({ photo, frame, title, actions, archive, onClose }
         aria-hidden={back || flipping} style={[styles.face, faceStyle(false)]}>
       <ScrollView key="front" contentContainerStyle={styles.content} maximumZoomScale={4} minimumZoomScale={1}>
         {!!error && <Ink style={receipt.center}>{error}</Ink>}
+        {continueFromFront && !!archive?.error && <Ink style={receipt.center}>{archive.error}</Ink>}
         {!error && !shown && <Ink style={receipt.center}>불러오는 중…</Ink>}
         {!!shown && (
           <View accessibilityLabel="영수증 전체 사진">
@@ -159,8 +162,16 @@ export function ReceiptViewer({ photo, frame, title, actions, archive, onClose }
       </Animated.View>
       </View>
       <View style={[styles.bar, { backgroundColor: theme.paper, borderColor: theme.accent }]}>
-        {!back && actions.map((a) => button(a.label, () => { if (!flipping) a.onPress(); }))}
-        {button('사진 닫기', () => { if (!picking && !flipping) onClose(); })}
+        {!back && continueFromFront && archive && (
+          <View style={styles.barRow}>
+            {button(picking ? '사진 저장 중…' : '이어서 찍기', () => { if (!flipping) void add('camera'); })}
+            {!!archive.onMerge && button('영수증 합치기', () => { if (!picking && !flipping) archive.onMerge?.(); })}
+          </View>
+        )}
+        <View style={styles.barRow}>
+          {!back && actions.map((a) => button(a.label, () => { if (!picking && !flipping) a.onPress(); }))}
+          {button(!back && continueFromFront && pages.length > 0 ? '저장하고 닫기' : '사진 닫기', () => { if (!picking && !flipping) onClose(); })}
+        </View>
       </View>
       {selected && (
         <Modal transparent visible animationType="fade" onRequestClose={closePhoto}>
@@ -209,7 +220,8 @@ const styles = StyleSheet.create({
   scrim: { flex: 1, backgroundColor: '#0008', alignItems: 'center', justifyContent: 'center', padding: 20 },
   prompt: { width: '100%', maxWidth: 360, padding: 16, gap: 12 },
   promptActions: { flexDirection: 'row', gap: 8 },
-  bar: { flexDirection: 'row', gap: 8, borderTopWidth: 2, paddingTop: 6, paddingHorizontal: 12, paddingBottom: Platform.OS === 'web' ? 6 : 18 },
+  bar: { gap: 8, borderTopWidth: 2, paddingTop: 6, paddingHorizontal: 12, paddingBottom: Platform.OS === 'web' ? 6 : 18 },
+  barRow: { flexDirection: 'row', gap: 8 },
   button: { flex: 1, minWidth: 0, minHeight: 44, padding: 4, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   buttonText: { ...boldFace, fontSize: 14, lineHeight: 19, textAlign: 'center' },
 });

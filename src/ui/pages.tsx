@@ -205,7 +205,7 @@ export function PageBody(props: BodyProps) {
         {prepaidWon !== 0 && <Row label="원화 사전비용" value={won(prepaidWon)} bold />}
         {converted !== null && <Row label={converted.exchangeBased ? '원화로 모두 (환전 기준)' : converted.exact ? '원화로 모두' : '원화로 모두 약'}
           value={won(converted.won + prepaidWon)} bold />}
-        {converted === null && <Ink muted style={styles.about}>환전이나 환율을 기록하면 원화 합계를 보여줍니다.</Ink>}
+        {converted === null && <Ink muted style={styles.center}>{'환전이나 환율을 기록하면\n원화 합계를 보여줍니다.'}</Ink>}
       </>
     );
   };
@@ -271,6 +271,8 @@ export function PageBody(props: BodyProps) {
     <>
       <Heading>총 여행 경비</Heading>
       {sumRows(spent, prepaid.map(([c, w]) => [c, w.prepaidSpent] as const), '엔화 (사전비용 포함)', allSpends)}
+      {/* 공유 영수증은 맨 아래 총 여행 경비가 마지막 요약이라 남은 현금도 여기에 적는다. 총 정산 화면은 아래 줄에 이미 있다. */}
+      {!props.settlement && <Row label="남은 현금" value={yen(wallet?.balance ?? 0)} bold />}
     </>
   );
   return (

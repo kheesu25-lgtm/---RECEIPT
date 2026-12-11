@@ -6,7 +6,7 @@ import { ROLLCUT } from '../domain/rollcut.ts';
 import type { TripCard } from '../domain/shelf.ts';
 import { About, HelpButton } from './About.tsx';
 import { EdgeBack } from './EdgeBack.tsx';
-import { boldFace, mono } from './Chip.tsx';
+import { boldFace, Chip, mono } from './Chip.tsx';
 import { Ink, Rule, styles as receipt } from './Receipt.tsx';
 import { topPad } from './safeTop.ts';
 import { useTheme } from './theme.ts';
@@ -30,6 +30,8 @@ type Props = {
   /** 보던 메인 페이지로 */
   onBack: () => void;
   onForward?: () => void;
+  onBackup: () => void;
+  backupOpen: boolean;
 };
 
 type CardProps = {
@@ -110,7 +112,7 @@ function Card({ card, strong, pinned, disabled, expanded, onPress, onToggle, onP
 }
 
 /** 아직 아무 기록도 없을 때의 첫 화면. 감열지 가운데에 롤컷이 있다. */
-function Welcome({ notice, onStart, onHelp }: { notice: string; onStart: () => void; onHelp: () => void }) {
+function Welcome({ notice, onStart, onHelp, onBackup }: { notice: string; onStart: () => void; onHelp: () => void; onBackup: () => void }) {
   const theme = useTheme();
   return (
     <View style={[styles.screen, styles.welcome, { backgroundColor: theme.screen }]}>
@@ -125,13 +127,14 @@ function Welcome({ notice, onStart, onHelp }: { notice: string; onStart: () => v
         <Pressable accessibilityRole="button" onPress={onStart} style={[styles.add, { backgroundColor: theme.accent }]}>
           <Ink style={[styles.addText, { color: theme.onAccent }]}>여행 시작하기</Ink>
         </Pressable>
+        <Chip label="여행 백업·복원" selected={false} onPress={onBackup} tall />
       </View>
     </View>
   );
 }
 
 /** 앱을 열면 먼저 보이는 화면. 새 여행을 만들거나 지난 여행의 영수증을 펼친다. */
-export function Home({ current, past, busy, notice, pinnedId, onNew, onOpen, onPin, onBack, onForward, onDelete, onMakeCurrent }: Props) {
+export function Home({ current, past, busy, notice, pinnedId, onNew, onOpen, onPin, onBack, onForward, onDelete, onMakeCurrent, onBackup, backupOpen }: Props) {
   const theme = useTheme();
   const [help, setHelp] = useState(false);
   const closeHelp = useCallback(() => setHelp(false), []);
@@ -163,16 +166,16 @@ export function Home({ current, past, busy, notice, pinnedId, onNew, onOpen, onP
   );
   if (!busy && !current && past.length === 0) {
     return (
-      <EdgeBack onForward={onForward} enabled={!help}>
+      <EdgeBack onForward={onForward} enabled={!help && !backupOpen}>
       <View style={styles.screen}>
-        <Welcome notice={notice} onStart={onNew} onHelp={() => setHelp(true)} />
+        <Welcome notice={notice} onStart={onNew} onHelp={() => setHelp(true)} onBackup={onBackup} />
         {help && <About onClose={closeHelp} />}
       </View>
       </EdgeBack>
     );
   }
   return (
-    <EdgeBack onForward={onForward} enabled={!busy && !help && !openedId && !doomed}>
+    <EdgeBack onForward={onForward} enabled={!busy && !help && !openedId && !doomed && !backupOpen}>
     <View style={[styles.screen, { backgroundColor: theme.screen }]}>
       <View style={[styles.head, { backgroundColor: theme.paper, borderColor: theme.accent }]}>
         <Ink style={[receipt.title, { color: theme.accent }]}>RECEIPT CUT</Ink>
@@ -197,6 +200,7 @@ export function Home({ current, past, busy, notice, pinnedId, onNew, onOpen, onP
         <Ink style={styles.heading}>다른 여행</Ink>
         {past.length === 0 && <Ink muted style={receipt.center}>아직 다른 여행이 없습니다</Ink>}
         {past.map((card) => cardOf(card))}
+        {!busy && <Chip label="여행 백업·복원" selected={false} onPress={onBackup} tall />}
       </ScrollView>
       <View style={[styles.bar, { backgroundColor: theme.paper, borderColor: theme.accent }]}>
         <Pressable accessibilityRole="button" onPress={onBack} style={[styles.back, { borderColor: theme.accent }]}>

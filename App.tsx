@@ -1,5 +1,5 @@
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { BackHandler, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { approxKrw } from './src/domain/approx.ts';
@@ -32,6 +32,7 @@ import { ColorPicker } from './src/ui/ColorPicker.tsx';
 import { CutCard } from './src/ui/CutCard.tsx';
 import { ReceiptGallery } from './src/ui/ReceiptGallery.tsx';
 import { ReceiptViewer } from './src/ui/ReceiptViewer.tsx';
+import { TravelBackup } from './src/ui/TravelBackup.tsx';
 import { ReceiptMerge } from './src/ui/ReceiptMerge.tsx';
 import { CutEditor, newDraft,type CutDraft, type CutResult } from './src/ui/CutEditor.tsx';
 import { EmoticonPicker, StampText, StampToolbar } from './src/ui/Emoticons.tsx';
@@ -45,6 +46,8 @@ import { TripSettlement } from './src/ui/TripSettlement.tsx';
 import { TripVisits } from './src/ui/TripVisits.tsx';
 import { WidgetPreview } from './src/ui/WidgetPreview.tsx';
 import { MyEmoticons } from './src/ui/KaoInput.tsx';
+import { MyTopics } from './src/ui/TopicChips.tsx';
+import { MAX_MY_TOPICS } from './src/domain/topics.ts';
 import { RatingPicker } from './src/ui/RatingPicker.tsx';
 import { PageBody, pageLists, pagePlans, type PageData } from './src/ui/pages.tsx';
 import { PhotoControls, PhotoToolbar, Placed, PlacedPhoto, PreviewPhotoWork, usePhotos } from './src/ui/Photos.tsx';
@@ -94,6 +97,13 @@ type ForwardScreen = StageScreen | 'stages' | 'receipt';
 
 export default function App() {
   const saved = useSavedState();
+  // 직접 적은 지출 항목 이름: 목록은 저장하고, 지워도 이미 붙인 지출의 항목 이름은 그대로 남는다.
+  const topicsApi = useMemo(() => ({
+    names: saved.state.myTopics,
+    add: (name: string) => saved.update((current) => (current.myTopics.includes(name) || current.myTopics.length >= MAX_MY_TOPICS
+      ? {} : { myTopics: [...current.myTopics, name] })),
+    remove: (name: string) => saved.update((current) => ({ myTopics: current.myTopics.filter((n) => n !== name) })),
+  }), [saved.state.myTopics, saved.update]);
   // 켤 때마다 시작 화면을 덮어 둔다. 그 아래에서 앱은 평소대로 준비한다.
   const [starting, setStarting] = useState(true);
   /** 위젯에서 앱을 연 요청. kind가 capture면 카메라, receipts면 우리의 영수증 화면. */
@@ -118,7 +128,9 @@ export default function App() {
       <ThemeContext.Provider value={makeTheme(saved.state)}>
         <ScrollStyle />
       </ThemeContext.Provider>
-      <Main saved={saved} widgetRequest={widgetRequest} />
+      <MyTopics.Provider value={topicsApi}>
+        <Main saved={saved} widgetRequest={widgetRequest} />
+      </MyTopics.Provider>
       {starting && saved.ready && (
         <ThemeContext.Provider value={makeTheme(saved.state)}>
           <Splash onDone={() => setStarting(false)} />
@@ -129,7 +141,7 @@ export default function App() {
 }
 
 function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSavedState>; widgetRequest: { id: number; kind: 'capture' | 'receipts' } }) {
-  const { state, update, ready, notice } = store;
+  const { state, update, ready, notice, saveRestore } = store;
   const { mode, dotCell, events, trip } = state;
   const destination = trip.region ? `${country.name} · ${trip.region}` : country.name;
   const setMode = (next: Mode) => update(() => ({ mode: next }));
@@ -144,7 +156,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
       console.warn('홈 화면 위젯을 업데이트하지 못했습니다.', error);
     });
   }, [ready, widgetEvents, paper, ink, accent, onAccent]);
-  const { photos: allPhotos, loaded: photosLoaded, error: photoError, add: addPhotos, addImage, remove: removePhoto } = usePhotos();
+  const { photos: allPhotos, loaded: photosLoaded, error: photoError, add: addPhotos, addImage, remove: removePhoto, append: appendPhotos } = usePhotos();
   // 사진은 한곳에 저장하고, 화면에는 지금 여행의 것만 보여준다.
   const allIds = allPhotos.map((p) => p.id);
   const ownIds = new Set(tripPhotoIds(state, allIds));
@@ -159,6 +171,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
   const celebrate = () => setSaved((n) => n + 1);
   // 앱을 열면 여행 목록이 먼저 보이고, 고정한 여행이 있으면 바로 메인 페이지로 간다.
   const [atHome, setAtHome] = useState(true);
+  const [backupOpen, setBackupOpen] = useState(false);
   const [atStages, setAtStages] = useState(false);
   const [stageScreen, setStageScreen] = useState<StageScreen>();
   const [forwardScreens, setForwardScreens] = useState<ForwardScreen[]>([]);
@@ -940,7 +953,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
       const pages = (state.receiptPages[originalId] ?? []).flatMap((id) => photos.find((item) => item.id === id) ?? []);
       if (!first || !pages.length) return;
       setViewing(undefined);
-      setGallery(false);
+      if (event) setGallery(false);
       setMerging({ photos: [first, ...pages], date: event?.date, event });
     } : undefined,
     onToggleMain: event?.id ? (photo: Photo, attached: boolean) => {
@@ -1316,7 +1329,10 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
           onOpen={(id) => enter(openTrip(state, id, allIds))}
           onDelete={deleteTrip}
           onMakeCurrent={(id) => update(() => ({ currentId: id }))}
+          backupOpen={backupOpen}
+          onBackup={() => setBackupOpen(true)}
         />
+        {backupOpen && <TravelBackup state={state} photos={allPhotos} onSave={saveRestore} onPhotos={appendPhotos} onClose={() => setBackupOpen(false)} />}
         <StatusBar style="dark" />
       </ThemeContext.Provider>
     );
@@ -2151,6 +2167,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
             photo={viewedPending}
             frame={state.inboxFrames[viewedPending.id]}
             title="정리할 영수증"
+            continueFromFront
             archive={archiveOf(viewedPending.id)}
             actions={[
               {

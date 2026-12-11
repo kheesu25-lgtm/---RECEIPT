@@ -2,7 +2,7 @@ import { formatMoney } from './countries.ts';
 import { starsText } from './rating.ts';
 import type { Memory } from './saved.ts';
 import { myShareOf } from './split.ts';
-import { topicLabel, topicOf, topicTotals } from './topics.ts';
+import { topicLabel, topicOf, topicTotals, topicWayText } from './topics.ts';
 import { categoryNames, settle, shortDay, tripDays, type Trip } from './trip.ts';
 import type { WalletEvent } from './types.ts';
 
@@ -81,7 +81,7 @@ export function buildStatement(input: {
   summary.push(['경비', '카드 지출', money(total.card, currency)]);
   summary.push(['경비', '여행 중 지출 합계', money(total.spent, currency)]);
   for (const [code, value] of total.prepaid) summary.push(['경비', '사전비용', money(value, code)]);
-  for (const t of topics) summary.push(['항목별', `${topicLabel(t.topic)} (${t.count}건)`, money(t.amount, currency)]);
+  for (const t of topics) summary.push(['항목별', `${topicLabel(t.topic)} (${t.count}건) · ${topicWayText(t, currency)}`, money(t.amount, currency)]);
   summary.push(['면세', `면세 영수증 ${taxFree.length}건`, money(taxFreeSum, currency)]);
   for (const e of taxFree) summary.push(['면세', `${e.date} ${e.memo?.trim() || '지출'}`, money(myShareOf(e), currency)]);
   for (const m of memories) summary.push(['추억 품목', m.text, '']);

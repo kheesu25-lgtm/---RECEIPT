@@ -1,5 +1,6 @@
 // 휴대폰: 원본은 앱 문서 폴더에 복사해 두고, 변환한 그림은 캐시에 만든다.
 import { Directory, File, Paths } from 'expo-file-system';
+import { EncodingType, readAsStringAsync } from 'expo-file-system/legacy';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import * as MediaLibrary from 'expo-media-library';
@@ -72,6 +73,29 @@ export async function saveDataToGallery(dataUri: string): Promise<boolean> {
   return true;
 }
 export const photoStore: PhotoStore = {
+  async readBytes(photo) {
+    const file = new File(photo.uri);
+    if (!file.exists) throw new Error('기기에 원본 사진 파일이 없습니다.');
+    const bytes = await file.bytes().catch(() => undefined);
+    if (bytes?.length && bytes.length === file.size) return bytes;
+    const base64 = await readAsStringAsync(photo.uri, { encoding: EncodingType.Base64 });
+    const restored = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+    if (!restored.length) throw new Error('원본 사진 파일이 비어 있습니다.');
+    return restored;
+  },
+
+  async restoreBytes(id, bytes) {
+    const file = new File(photoFolder(), id);
+    if (file.exists) throw new Error('같은 이름의 사진이 이미 있습니다.');
+    try {
+      await file.write(bytes);
+      return toPhoto(file);
+    } catch (problem) {
+      if (file.exists) file.delete();
+      throw problem;
+    }
+  },
+
   async load() {
     return photoFolder()
       .list()

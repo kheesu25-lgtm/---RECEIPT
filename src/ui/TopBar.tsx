@@ -51,6 +51,8 @@ export function TopBar({ days, tab, events, today, onTab, onEdit, onShare, onSet
     }));
   // 사전 설정: 남은 현금 대신 사전 비용을 먼저 보인다.
   const pre = tab === 'pre';
+  // 전체 영수증은 이미 길어서 남은 현금·상세보기를 두지 않는다. 내역은 일차 탭과 사전 설정에서 본다.
+  const canOpen = tab !== 'all';
   const prepaidEvents = events.filter(isPrepaid);
   const prepaidTotals = [...runWallet(prepaidEvents)].filter(([, w]) => w.prepaidSpent !== 0);
   const prepaidText = prepaidTotals.length === 0 ? yen(0) : prepaidTotals.map(([c, w]) => formatMoney(w.prepaidSpent, c)).join(' · ');
@@ -129,13 +131,13 @@ export function TopBar({ days, tab, events, today, onTab, onEdit, onShare, onSet
             )}
           </ScrollView>
         </View>
-        <View style={styles.summary}>
-          <View style={styles.balanceRow}>
+        {canOpen && <View style={styles.summary}>
+          {canOpen && <View style={styles.balanceRow}>
             <View style={styles.balanceText}>
               <Ink muted style={styles.caption}>{pre ? '사전 비용' : '남은 현금'}</Ink>
               <Ink style={[styles.balance, { color: theme.accent }]}>{pre ? prepaidText : yen(wallet?.balance ?? 0)}</Ink>
             </View>
-            <Pressable
+            {canOpen && <Pressable
               accessibilityRole="button"
               accessibilityLabel={pre ? '사전 비용 상세보기' : '지출 상세보기'}
               accessibilityState={{ expanded: open }}
@@ -144,9 +146,9 @@ export function TopBar({ days, tab, events, today, onTab, onEdit, onShare, onSet
               style={styles.more}
             >
               <Ink style={[styles.caption, { color: theme.accent }]}>{open ? '접기 ▴' : pre ? '사전 비용 상세보기 ▾' : '지출 상세보기 ▾'}</Ink>
-            </Pressable>
-          </View>
-          <View style={styles.dayRow}>
+            </Pressable>}
+          </View>}
+          {canOpen && <View style={styles.dayRow}>
             {pre ? (
               <>
                 <Ink muted style={styles.caption}>가져간 돈</Ink>
@@ -159,9 +161,9 @@ export function TopBar({ days, tab, events, today, onTab, onEdit, onShare, onSet
                 {dayExchanged > 0 && <Ink style={[styles.dayFigure, { color: theme.accent }]}>{`+ ${yen(dayExchanged)}`}</Ink>}
               </>
             )}
-          </View>
-        </View>
-        {open && pre && (
+          </View>}
+        </View>}
+        {canOpen && open && pre && (
           <View style={styles.detail}>
             <Ink muted style={styles.caption}>사전 비용 내역</Ink>
             {prepaidEvents.length === 0 && <Ink muted style={receipt.center}>아직 사전 비용이 없습니다</Ink>}
@@ -180,7 +182,7 @@ export function TopBar({ days, tab, events, today, onTab, onEdit, onShare, onSet
             ))}
           </View>
         )}
-        {open && !pre && (
+        {canOpen && open && !pre && (
           <View style={styles.detail}>
             <Ink muted style={styles.caption}>{dayIndex < 0 ? '오늘 내역' : `${dayIndex + 1}일차 내역`}</Ink>
             {ledger.length === 0 && <Ink muted style={receipt.center}>이날 기록이 없습니다</Ink>}

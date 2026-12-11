@@ -11,16 +11,18 @@ export function recordOf(state: TripRecord): TripRecord {
 
 const blank = recordOf(initialState);
 
-const photoIdsOf = (record: TripRecord) =>
+export const photoIdsOf = (record: TripRecord) =>
   [
-    ...Object.keys(record.photoLayouts), ...Object.values(record.cuts).map((cut) => cut.photoId),
+    ...Object.keys(record.photoLayouts), ...Object.values(record.cuts).flatMap((cut) => cut.totalPhotoId ? [cut.photoId, cut.totalPhotoId] : [cut.photoId]),
     ...Object.values(record.receiptPhotos).flat(), ...record.inbox,
   ];
 
 /** 지금 여행의 사진. 사진은 한곳에 저장하므로, 보관한 여행이 가져간 것을 뺀다. */
 export function tripPhotoIds(state: SavedState, allIds: readonly string[]): string[] {
   const kept = new Set(state.shelf.flatMap(photoIdsOf));
-  return allIds.filter((id) => !kept.has(id));
+  const active = new Set(photoIdsOf(state));
+  // 복원 중 앱이 닫히면 아직 여행에 연결되지 않은 사진이 남을 수 있다.
+  return allIds.filter((id) => !kept.has(id) && (!/^\d+-restore-/.test(id) || active.has(id)));
 }
 
 /** 아무것도 적거나 넣지 않은 여행 */
@@ -32,7 +34,7 @@ export function isBlank(record: TripRecord, photoCount: number): boolean {
 }
 
 /** 지금 여행을 보관한 목록. 빈 여행은 남기지 않는다. */
-function putAway(state: SavedState, allIds: readonly string[]): ShelvedTrip[] {
+export function putAway(state: SavedState, allIds: readonly string[]): ShelvedTrip[] {
   const own = tripPhotoIds(state, allIds);
   const record = recordOf(state);
   if (isBlank(record, own.length)) return state.shelf;

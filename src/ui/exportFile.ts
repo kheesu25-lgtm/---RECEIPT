@@ -17,7 +17,7 @@ export async function exportBytes(name: string, bytes: Uint8Array, mimeType: str
 }
 
 /** HTML 문서를 PDF 파일로 만들어 저장·공유 메뉴를 연다. */
-export async function exportPdf(_name: string, html: string): Promise<void> {
+export async function exportPdf(_name: string, html: string, _statement?: unknown): Promise<void> {
   const { uri } = await Print.printToFileAsync({ html });
   await share(uri, 'application/pdf', 'com.adobe.pdf');
 }

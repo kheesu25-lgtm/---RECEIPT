@@ -15,6 +15,8 @@ export type PhotoStore = {
   add(source: PhotoSource): Promise<Photo[]>;
   /** 만든 그림(data URI)을 사진으로 저장한다. like의 찍은 시각을 이어받아 방문 순서가 같게 한다. */
   addImage(dataUri: string, like: Photo): Promise<Photo>;
+  readBytes(photo: Photo): Promise<Uint8Array>;
+  restoreBytes(id: string, bytes: Uint8Array): Promise<Photo>;
   remove(photo: Photo): Promise<void>;
   /** 모드에 맞게 보여줄 그림을 만든다. 저장한 원본은 바꾸지 않는다. */
   convert(photo: Photo, mode: Mode, cell: DotCell): Promise<Shown>;

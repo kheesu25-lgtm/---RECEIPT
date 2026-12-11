@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { deserialize, initialState, serialize, type SavedState } from '../domain/saved.ts';
 
@@ -12,6 +12,12 @@ export function useSavedState() {
   const [ready, setReady] = useState(false);
   const [writable, setWritable] = useState(false);
   const [notice, setNotice] = useState('');
+  const writes = useRef(Promise.resolve());
+  const persist = useCallback((next: SavedState) => {
+    const write = writes.current.then(() => AsyncStorage.setItem(KEY, serialize(next)));
+    writes.current = write.catch(() => {});
+    return write;
+  }, []);
 
   useEffect(() => {
     (async () => {
@@ -36,15 +42,21 @@ export function useSavedState() {
 
   useEffect(() => {
     if (!writable) return;
-    AsyncStorage.setItem(KEY, serialize(state)).then(
+    persist(state).then(
       () => setNotice((current) => (current.startsWith('저장에 실패') ? '' : current)),
       () => setNotice('저장에 실패했습니다. 최근 변경이 사라질 수 있습니다'),
     );
-  }, [state, writable]);
+  }, [state, writable, persist]);
 
   const update = useCallback((change: (current: SavedState) => Partial<SavedState>) => {
     setState((current) => ({ ...current, ...change(current) }));
   }, []);
 
-  return { state, update, ready, notice };
+  const saveRestore = async (next: SavedState) => {
+    if (!writable) throw new Error('기기 저장소를 열지 못했습니다.');
+    await persist(next);
+    setState(next);
+  };
+
+  return { state, update, ready, notice, saveRestore };
 }

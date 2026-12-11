@@ -6,7 +6,7 @@ import { isLayout, type PhotoLayout } from './layout.ts';
 import { isPlan, parseTime, type Plan } from './plan.ts';
 import { isMember, isSplit, type Member } from './split.ts';
 import { isTape, type Tape } from './tape.ts';
-import { isSpendTopic } from './topics.ts';
+import { cleanTopicName, isSpendTopic, MAX_MY_TOPICS } from './topics.ts';
 import { MAX_STARS } from './rating.ts';
 import { isDate, MAX_REVIEW, type Trip } from './trip.ts';
 import type { WalletEvent } from './types.ts';
@@ -39,6 +39,8 @@ export type SavedState = {
   myName: string;
   /** 직접 등록한 이모티콘과 단축어 */
   myEmoticons: Emoticon[];
+  /** 직접 적어 둔 지출 항목 이름. 새 지출에서 다시 고를 수 있다. */
+  myTopics: string[];
   favorites: string[];
   recent: string[];
 } & TripRecord;
@@ -130,6 +132,7 @@ export const initialState: SavedState = {
   memories: [],
   myName: '',
   myEmoticons: [],
+  myTopics: [],
   favorites: [],
   recent: [],
 };
@@ -272,6 +275,9 @@ export function deserialize(text: string): SavedState | null {
       pinnedId: typeof data.pinnedId === 'string' && data.pinnedId ? data.pinnedId : null,
       myName: typeof data.myName === 'string' ? data.myName.trim() : '',
       myEmoticons: Array.isArray(data.myEmoticons) ? data.myEmoticons.filter(isEmoticon) : [],
+      myTopics: Array.isArray(data.myTopics)
+        ? [...new Set<string>((data.myTopics as unknown[]).flatMap((name) => (typeof name === 'string' ? cleanTopicName(name) ?? [] : [])))].slice(0, MAX_MY_TOPICS)
+        : [],
       favorites: texts(data.favorites),
       recent: texts(data.recent),
       ...record,

@@ -16,7 +16,7 @@ test('저장한 기록과 설정을 그대로 되살린다', () => {
     packing: [{ id: 'k1', text: '여권', done: true }, { id: 'k2', text: '충전기', done: false }],
     memories: [],
     stamps: { s1: { text: '(・ω・)ノ', layout: { ...defaultLayout, placement: 'float' } } },
-    myEmoticons: [{ text: '(^q^)', shortcut: '꿀' }], favorites: ['orz'], recent: ['(^q^)'],
+    myEmoticons: [{ text: '(^q^)', shortcut: '꿀' }], myTopics: ['맛집'], favorites: ['orz'], recent: ['(^q^)'],
     tripId: 'second', pinnedId: 'first',
     shelf: [{
       id: 'first', events: [], trip: { startDate: '', endDate: '', title: '교토' }, dayNames: {}, separateCard: false,
