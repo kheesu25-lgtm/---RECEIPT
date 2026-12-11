@@ -1976,6 +1976,11 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
                 time={plan?.time ?? event?.time ?? ''}
                 name={plan ? { value: plan.title, label: '일정 내용', required: true } : spend ? { value: spend.memo ?? '', label: '상호·이름', required: false } : undefined}
                 amount={event && editable ? { value: event.amount, currency: event.currency } : undefined}
+                rate={exchange
+                  ? { value: String(Number((exchange.rate ?? (exchange.krw * rateUnit(exchange.currency)) / exchange.amount).toFixed(2))), currency: exchange.currency }
+                  : event?.kind === 'openingCash' && event.currency !== 'KRW'
+                    ? { value: event.rate ? String(event.rate) : '', currency: event.currency, optional: true }
+                    : undefined}
                 topic={spend && !spend.prepaid ? { value: spend.topic } : undefined}
                 taxFree={spend && !spend.prepaid ? { value: !!spend.taxFree } : undefined}
                 method={spend ? { value: spend.method } : undefined}
