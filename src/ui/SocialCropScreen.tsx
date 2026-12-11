@@ -3,6 +3,7 @@ import { Image, PanResponder, Platform, ScrollView, StyleSheet, View, useWindowD
 
 import { fullRange, moveCrop, socialFormats, socialInset, socialPieces, type CropRange, type SocialFormat } from '../domain/socialCrop.ts';
 import { Chip } from './Chip.tsx';
+import { CUT_EDGE, CutZigzag } from './CutZigzag.tsx';
 import { Ink, styles as receipt } from './Receipt.tsx';
 import { saveImage } from './saveImage';
 import { topPad } from './safeTop.ts';
@@ -116,6 +117,7 @@ export function SocialCropScreen({ source, name, dailyFeed, hideMoney, refreshin
   const stripWidth = Math.min(width - 2 * inset, (height - 2 * inset) * pieceRatio);
   const stripHeight = stripWidth / pieceRatio;
   const sourceHeight = stripWidth / source.ratio;
+  const cutBottom = piece.end < 0.999;
 
   const save = async () => {
     if (saving || refreshing || readySource !== source.uri) return;
@@ -189,9 +191,22 @@ export function SocialCropScreen({ source, name, dailyFeed, hideMoney, refreshin
           <View style={[styles.strip, {
             width: stripWidth, height: stripHeight, transform: [{ rotate: ratio && tilted ? '-4deg' : '0deg' }],
           }]}>
-            <Image source={{ uri: source.uri }} onLoad={() => setReadySource(source.uri)} resizeMode="stretch" style={{
-              position: 'absolute', width: stripWidth, height: sourceHeight, top: -piece.start * sourceHeight,
-            }} />
+            {/* 원본 맨 끝은 이미 톱니라서, 중간에서 잘린 조각만 아래를 톱니로 자른다. */}
+            <View style={{ width: stripWidth, height: cutBottom ? stripHeight - CUT_EDGE : stripHeight, overflow: 'hidden' }}>
+              <Image source={{ uri: source.uri }} onLoad={() => setReadySource(source.uri)} resizeMode="stretch" style={{
+                position: 'absolute', width: stripWidth, height: sourceHeight, top: -piece.start * sourceHeight,
+              }} />
+            </View>
+            {cutBottom && (
+              <CutZigzag
+                uri={source.uri}
+                width={stripWidth}
+                top={stripHeight - CUT_EDGE}
+                imageTop={-piece.start * sourceHeight}
+                imageWidth={stripWidth}
+                imageHeight={sourceHeight}
+              />
+            )}
           </View>
         </View>}
       </ScrollView>

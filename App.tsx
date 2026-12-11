@@ -1278,8 +1278,10 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
     setSaveError('');
     try {
       await saveImage(frame, `receipt-cut-${(share ?? 'all').replace('day:', '')}`);
-    } catch {
-      setSaveError('이미지를 저장하지 못했습니다');
+    } catch (error) {
+      // 원인을 알 수 있게 오류 내용을 짧게 붙인다.
+      const reason = error instanceof Error && error.message ? ` (${error.message.slice(0, 80)})` : '';
+      setSaveError(`이미지를 저장하지 못했습니다${reason}`);
     }
     setSaving(false);
   };

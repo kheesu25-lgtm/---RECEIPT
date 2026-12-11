@@ -1,10 +1,7 @@
-/** 지도 그림(PNG data URI)을 PNG 파일로 내려받는다. */
+import { saveBlob } from './webSave.ts';
+
+/** 지도 그림(PNG data URI)을 저장한다. 휴대폰은 공유 메뉴, PC는 저장 위치 창을 먼저 띄운다. */
 export async function shareMapImage(dataUri: string, name: string): Promise<void> {
-  const link = document.createElement('a');
-  link.href = dataUri;
-  link.download = `${name}.png`;
-  link.hidden = true;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
+  const blob = await (await fetch(dataUri)).blob();
+  await saveBlob(blob, `${name}.png`);
 }

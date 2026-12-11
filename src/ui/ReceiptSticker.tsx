@@ -10,6 +10,7 @@ import { useShown } from './Photos.tsx';
 import type { Photo } from './photoTypes.ts';
 import { HideMoney, useMoneyText } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
+import { TornEdge } from './TornEdge.tsx';
 
 /** 붙인 폭에 맞춰 글자까지 함께 커지고 작아지게 한다. */
 function useScale() {
@@ -32,6 +33,7 @@ export function CutSticker({ photo, totalPhoto, cut, mode, label, amount, about 
   const money = useMoneyText();
 
   return (
+    <>
     <View style={[styles.paper, { backgroundColor: theme.paper, padding: width * 0.05, gap: width * 0.03 }]} onLayout={(e) => onLayout(e.nativeEvent.layout.width)}>
       <CutPiece shown={shown} rect={cut.store} frame={cut.local ? cut.frame : undefined} angle={cut.frame?.angle} />
       {!!label && <Text style={[text(0.07), ink]}>{print(money(label))}</Text>}
@@ -47,6 +49,8 @@ export function CutSticker({ photo, totalPhoto, cut, mode, label, amount, about 
       <Text style={[text(0.11), styles.right, { color: theme.accent }]}>{money(amount)}</Text>
       {!!about && <Text style={[text(0.055), styles.right, { color: theme.muted }]}>{money(about)}</Text>}
     </View>
+    <TornEdge width={width} color={theme.paper} />
+    </>
   );
 }
 
@@ -75,6 +79,7 @@ export function DaySticker({ title, rows, more, moreUnit = '건', total, totalLa
   );
 
   return (
+    <>
     <View style={[styles.paper, { backgroundColor: theme.paper, padding: width * 0.07, gap: width * 0.02 }]} onLayout={(e) => onLayout(e.nativeEvent.layout.width)}>
       <Text style={[text(0.065), styles.center, ink]}>RECEIPT CUT</Text>
       <Text style={[text(0.055), styles.center, { color: theme.muted }]}>{title}</Text>
@@ -85,6 +90,8 @@ export function DaySticker({ title, rows, more, moreUnit = '건', total, totalLa
       {row(totalLabel, total, 0.085, theme.accent)}
       {!!about && <Text style={[text(0.055), styles.right, { color: theme.muted }]}>{money(about)}</Text>}
     </View>
+    <TornEdge width={width} color={theme.paper} />
+    </>
   );
 }
 

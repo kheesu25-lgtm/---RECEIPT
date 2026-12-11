@@ -1,4 +1,6 @@
 import html2canvas from 'html2canvas-pro';
+
+import { saveBlob } from './webSave.ts';
 import type { ComponentRef, RefObject } from 'react';
 import type { View } from 'react-native';
 
@@ -27,13 +29,5 @@ export async function saveImage(view: RefObject<ComponentRef<typeof View> | null
   const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((value) => value ? resolve(value) : reject(new Error('PNG를 만들지 못했습니다')), 'image/png');
   });
-  const link = document.createElement('a');
-  const url = URL.createObjectURL(blob);
-  link.href = url;
-  link.download = `${name}.png`;
-  link.hidden = true;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  await saveBlob(blob, `${name}.png`);
 }
