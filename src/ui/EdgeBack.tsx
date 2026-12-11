@@ -94,7 +94,7 @@ export function EdgeBack({ enabled = true, onBack, onForward, children }: {
           opacity: translation.interpolate({ inputRange: [24, 92], outputRange: [0, 1], extrapolate: 'clamp' }),
           transform: [{ translateX: translation.interpolate({ inputRange: [0, 150], outputRange: [56, 0], extrapolate: 'clamp' }) }],
         }]}>
-          <Ink style={[styles.face, { color: theme.accent }]}>{"(@・ω・)=33"}</Ink>
+          <Ink style={[styles.face, { color: theme.accent }]}>{"(・ω・@)=33"}</Ink>
         </Animated.View>
       )}
       {enabled && onForward && (
