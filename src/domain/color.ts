@@ -26,6 +26,14 @@ export function contrastRatio(a: string, b: string): number {
   return (high + 0.05) / (low + 0.05);
 }
 
+/** 흰 배경에서 일반 글자가 읽히는 명암 대비(WCAG AA) */
+export const AA_CONTRAST = 4.5;
+
+/** 흰 배경 위에 글자나 포인트로 써도 WCAG AA 대비(4.5 이상)를 지키는 색인지. 입력은 `#aabbcc` 형식이다. */
+export function meetsAAOnWhite(color: string): boolean {
+  return contrastRatio(color, '#ffffff') >= AA_CONTRAST;
+}
+
 function hslToHex(hue: number, saturation: number, lightness: number): string {
   const channel = (n: number) => {
     const k = (n + hue / 30) % 12;
@@ -51,6 +59,36 @@ export function colorWheel(): WheelDot[] {
   });
   return dots;
 }
+
+/** 흰 배경에서 목표 대비를 지키는 가장 밝은 색. 색상 코드로 바꾼 뒤에도 기준을 지킨다. */
+function lightestOnWhite(hue: number, saturation: number, target: number): string {
+  let low = 0;
+  let high = 1;
+  for (let i = 0; i < 24; i++) {
+    const mid = (low + high) / 2;
+    if (contrastRatio(hslToHex(hue, saturation, mid), '#ffffff') >= target) low = mid;
+    else high = mid;
+  }
+  return hslToHex(hue, saturation, low);
+}
+
+/** 포인트 색·글씨 색용 색상표. 모든 색이 흰 배경에서 AA 대비를 지키고, 바깥 고리로 갈수록 진하다. */
+export function aaColorWheel(): WheelDot[] {
+  const dots: WheelDot[] = [{ color: '#111111', x: 0, y: 0 }];
+  [5, 9].forEach((target, index) => {
+    const ring = index + 1;
+    const count = ring * 6;
+    for (let i = 0; i < count; i++) {
+      const hue = (360 / count) * i;
+      const angle = (hue * Math.PI) / 180;
+      dots.push({ color: lightestOnWhite(hue, 0.78, target), x: Math.sin(angle) * ring, y: -Math.cos(angle) * ring });
+    }
+  });
+  return dots;
+}
+
+/** 포인트 색·글씨 색용 회색 (모두 AA 이상) */
+export const aaGrays = ['#767676', '#444444', '#111111'];
 
 /** 배경색 위에서 더 잘 읽히는 글자색. 입력은 `#aabbcc` 형식이다. */
 export function readableInk(background: string): '#000000' | '#ffffff' {

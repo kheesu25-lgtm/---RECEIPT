@@ -2148,10 +2148,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
               <Chip label="하프톤" selected={mode === 'halftone'} onPress={() => setMode('halftone')} />
             </View>
             {mode === 'color' && (
-              <ColorPicker
-                values={{ accentColor: theme.accent, inkColor: theme.ink, paperColor: theme.paper }}
-                onPick={(target, color) => update(() => ({ [target]: color }))}
-              />
+              <ColorPicker value={theme.accent} onPick={(color) => update(() => ({ accentColor: color }))} />
             )}
             {mode === 'color' && (
               <TintControls tint={state.photoTint} onChange={(tint) => update(() => ({ photoTint: tint }))} />
