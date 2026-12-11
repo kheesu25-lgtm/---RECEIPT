@@ -1758,11 +1758,11 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
           <View style={[styles.bar, { backgroundColor: theme.paper, borderColor: theme.accent }]}>
             <Ink muted style={receipt.center}>종이 바깥은 투명한 PNG로 저장됩니다</Ink>
             {!!saveError && <Ink style={[receipt.center, { color: theme.error }]}>{saveError}</Ink>}
-            {!scheduleReceipt && hideMoney && shownIds.some((id) => photosOn(id).length > 0) && (
+            {hideMoney && shownIds.some((id) => photosOn(id).length > 0) && (
               <Ink muted style={receipt.center}>넣은 사진에 찍힌 금액은 가려지지 않으니 확인하세요.</Ink>
             )}
             <View pointerEvents={saving ? 'none' : 'auto'} style={styles.chips}>
-              {!scheduleReceipt && <Chip label="금액 숨기기" selected={hideMoney} onPress={() => setHideMoney((on) => !on)} />}
+              <Chip label="금액 숨기기" selected={hideMoney} onPress={() => setHideMoney((on) => !on)} />
               {!scheduleReceipt && <Chip label="예정 일정 포함" selected={withPending} onPress={() => setWithPending((on) => !on)} />}
               <Chip label={saving ? '저장 중…' : '이미지 저장'} selected onPress={() => !saving && save()} />
               <Chip label="스티커로 붙여넣기" selected={false} onPress={() => { void openSticker(); }} />

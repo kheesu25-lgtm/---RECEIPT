@@ -33,7 +33,7 @@ import { isPrepaid } from '../domain/trip.ts';
 import type { WalletEvent } from '../domain/types.ts';
 import { BillRow } from './BillRow.tsx';
 import { Chip } from './Chip.tsx';
-import { describe, Ink, styles as receipt } from './Receipt.tsx';
+import { describe, Ink, styles as receipt, useMoneyText } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
 
 /** 날짜를 뺀 기록 이름 */
@@ -269,12 +269,14 @@ export function ScheduleGutter({ dot, done, above, below, gap = 12 }: {
 }
 /** 하루의 일정과 기록. 줄마다 왼쪽 여백에 일정 점과 선을 그리려고 한 줄씩 감싼다. */
 export function StoreNameRow({ event, timed, piece }: { event: WalletEvent; timed: boolean; piece?: ReactNode }) {
+  const money = useMoneyText();
   // 이름을 안 적었어도 오려 둔 상호 조각이 있으면 보인다.
   const name = event.kind === 'spend' ? event.memo?.trim() || (piece ? '영수증' : '') : '';
-  return name
+  return name && event.kind === 'spend'
     ? (
       <View style={styles.storeRow}>
-        <Line name={name} time={timed ? event.time ?? '' : undefined} readOnly />
+        {/* 금액은 내 몫 기준이고, 공유에서 금액 숨기기를 켜면 가려진다. */}
+        <Line name={name} time={timed ? event.time ?? '' : undefined} value={String(money(formatMoney(myShareOf(event), event.currency)))} readOnly />
         {piece}
       </View>
     )
