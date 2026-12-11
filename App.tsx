@@ -83,7 +83,7 @@ const ROLL_TOP = 20;
 const SIDE = 32;
 
 type Menu =
-  | { type: 'edit' | 'add' | 'share' | 'decor' | 'decorSettings' | 'title' | 'emoticon' | 'rating' | 'tripDates' }
+  | { type: 'edit' | 'add' | 'import' | 'share' | 'decor' | 'decorSettings' | 'title' | 'emoticon' | 'rating' | 'tripDates' }
   | { type: 'entry'; kind: Kind; date: string; locked?: boolean }
   | { type: 'gacha'; date: string }
   | { type: 'dayName'; date: string }
@@ -1956,23 +1956,19 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
             <Chip label="지우기" selected onPress={() => { void deletePhoto(confirmPhoto); }} />
           </Sheet>
         )}
+        {menu?.type === 'import' && (
+          <Sheet title="영수증 사진에서 가져오기" onClose={() => setMenu(undefined)}>
+            <Chip label="바로 영수증 오리기" selected onPress={() => captureReceipt('receipt')} />
+            <Chip label="나중에 정리 (사진만 불러오기)" selected={false} onPress={() => keepReceipts('photos')} />
+          </Sheet>
+        )}
         {menu?.type === 'add' && (
           <Sheet title={`기록 · ${suggested}`} onClose={() => setMenu(undefined)}>
             <Chip label="영수증 찍기" selected onPress={() => { setMenu(undefined); setShoot('page'); }} />
-            <Chip label="휴대폰 사진에서 영수증 오리기" selected={false} onPress={() => captureReceipt('receipt')} />
-            <Chip label="영수증 불러오기 (나중에 정리)" selected={false} onPress={() => keepReceipts('photos')} />
-            <Chip label="지출·사전비용·가져간 돈·환전 입력" selected={false} onPress={() => setMenu({ type: 'entry', kind: focus === 'pre' ? 'prepaid' : 'spend', date: suggested })} />
+            <Chip label="영수증 사진에서 가져오기" selected={false} onPress={() => setMenu({ type: 'import' })} />
+            <Chip label={country.currency === 'KRW' ? '지출 입력' : '지출·환전 입력'} selected={false} onPress={() => setMenu({ type: 'entry', kind: 'spend', date: suggested })} />
             <Chip label="일정 추가" selected={false} onPress={() => setMenu({ type: 'entry', kind: 'plan', date: suggested })} />
             <Chip label="가챠" selected={false} onPress={() => setMenu({ type: 'gacha', date: suggested })} />
-            <Chip
-              label="사진 추가"
-              selected={false}
-              onPress={() => {
-                setMenu(undefined);
-                if (focus === 'pre') setPreChoice(true);
-                addToPage(focus);
-              }}
-            />
           </Sheet>
         )}
         {menu?.type === 'gacha' && (
@@ -1983,7 +1979,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
         {menu?.type === 'entry' && (
           <Sheet title={menu.kind === 'plan' ? '일정 추가'
             : menu.locked ? (menu.kind === 'prepaid' ? '사전 비용 기록' : '가져간 돈 기록')
-              : '지출·사전비용·가져간 돈·환전 입력'} onClose={() => setMenu(undefined)}>
+              : country.currency === 'KRW' ? '지출 입력' : '지출·환전 입력'} onClose={() => setMenu(undefined)}>
             <EntryForm
               country={country}
               defaultDate={menu.date}

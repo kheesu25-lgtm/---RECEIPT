@@ -182,21 +182,10 @@ export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind 
 
   return (
     <View style={styles.form}>
-      {!locked && initialKind !== 'plan' && (
+      {!locked && initialKind !== 'plan' && !domestic && (
         <View style={styles.chips}>
           <Chip label="지출" selected={activeKind === 'spend'} onPress={() => setKind('spend')} />
-          <Chip
-            label="사전비용"
-            selected={activeKind === 'prepaid'}
-            onPress={() => {
-              setKind('prepaid');
-              setMethod('card');
-            }}
-          />
-          <Chip label="가져간 돈" selected={activeKind === 'openingCash'} onPress={() => setKind('openingCash')} />
-          {!domestic && (
-            <Chip label="환전" selected={activeKind === 'exchange'} onPress={() => setKind('exchange')} />
-          )}
+          <Chip label="환전" selected={activeKind === 'exchange'} onPress={() => setKind('exchange')} />
         </View>
       )}
       {activeKind === 'prepaid' && (
