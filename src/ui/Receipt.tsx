@@ -37,12 +37,13 @@ export function Ink({ style, muted, children, ...props }: TextProps & { muted?: 
   );
 }
 
-export function Row({ label, value, bold }: { label: string; value: string; bold?: boolean }) {
+/** small이면 연한 색의 조금 작은 글씨로 보조 줄처럼 보인다. */
+export function Row({ label, value, bold, small }: { label: string; value: string; bold?: boolean; small?: boolean }) {
   const theme = useTheme();
   return (
     <View style={styles.row}>
-      <Ink style={[styles.text, styles.label, bold && styles.bold]}>{label}</Ink>
-      <Ink style={[styles.text, styles.value, bold && styles.bold, bold && { color: theme.accent }]}>{value}</Ink>
+      <Ink muted={small} style={[styles.text, styles.label, bold && styles.bold, small && styles.small]}>{label}</Ink>
+      <Ink muted={small} style={[styles.text, styles.value, bold && styles.bold, bold && { color: theme.accent }, small && styles.small]}>{value}</Ink>
     </View>
   );
 }
@@ -102,5 +103,6 @@ export const styles = StyleSheet.create({
   about: { fontFamily: mono, fontSize: 12, lineHeight: 17, textAlign: 'right' },
   text: { fontFamily: mono, fontSize: 14 },
   bold: { ...boldFace, fontSize: 16 },
+  small: { fontSize: 12 },
   track: { height: 8, borderWidth: 1, flexDirection: 'row' },
 });

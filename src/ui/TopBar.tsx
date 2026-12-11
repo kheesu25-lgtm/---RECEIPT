@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { formatMoney } from '../domain/countries.ts';
-import { broughtKrw, rateNote } from '../domain/rate.ts';
+import { broughtKrw, broughtSplit, rateNote } from '../domain/rate.ts';
 import { myShareOf } from '../domain/split.ts';
 import { daySummary, isPrepaid, spentOf } from '../domain/trip.ts';
 import type { WalletEvent } from '../domain/types.ts';
@@ -59,6 +59,7 @@ export function TopBar({ days, tab, events, today, onTab, onEdit, onShare, onSet
   const openingCash = events.filter((e) => e.kind === 'openingCash' || (e.kind === 'exchange' && e.date < (days[0] ?? '')));
   const dayExchanged =ledger.reduce((sum, row) => sum + (row.sign > 0 ? row.value : 0), 0);
   const broughtWon = broughtKrw(events, 'JPY');
+  const split = broughtSplit(events, 'JPY', days[0] ?? '');
   // 위 막대의 선을 줄이려고 테두리 없이 글자만 둔다.
   const action = (label: string, onPress: () => void) => (
     <Pressable accessibilityRole="button" onPress={onPress} hitSlop={6} style={styles.action}>
@@ -196,7 +197,10 @@ export function TopBar({ days, tab, events, today, onTab, onEdit, onShare, onSet
             ))}
             <View style={[styles.rule, { borderColor: theme.accent }]} />
             <Row label="누적 총지출" value={`− ${yen(wallet ? spentOf(wallet) : 0)}`} />
-            <Amount label="가져간 돈 합계" value={`+ ${yen(wallet?.brought ?? 0)}`} about={broughtWon === null ? null : `원화 ${formatMoney(broughtWon, 'KRW')}`} />
+            <View style={[styles.rule, { borderColor: theme.accent }]} />
+            {split.during > 0 && <Row small label="출발 전 준비한 현금" value={`+ ${yen(split.before)}`} />}
+            {split.during > 0 && <Row small label="여행 중 환전" value={`+ ${yen(split.during)}`} />}
+            <Amount label="준비한 현금 합계" value={`+ ${yen(wallet?.brought ?? 0)}`} about={broughtWon === null ? null : `원화 ${formatMoney(broughtWon, 'KRW')}`} />
             {!!wallet?.lentCash && <Row label="친구 몫 대신 낸 현금" value={yen(wallet.lentCash)} />}
             {!!wallet?.borrowedCash && <Row label="친구가 내 준 현금" value={yen(wallet.borrowedCash)} />}
             {money.length === 0 && <Ink muted style={receipt.center}>아직 환전·가져간 돈 기록이 없습니다</Ink>}

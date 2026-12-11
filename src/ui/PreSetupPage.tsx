@@ -153,7 +153,7 @@ export function PreSetupPage({
             date={form.event ? { value: form.event.date } : undefined}
             name={form.plan ? { value: form.plan.title, label: '일정 내용', required: true } : form.event?.kind === 'spend' ? { value: form.event.memo ?? '', label: '상호·이름', required: false } : undefined}
             amount={form.event ? { value: form.event.amount, currency: form.event.currency } : undefined}
-            rate={form.event?.kind === 'exchange' ? { value: String(Number((form.event.rate ?? (form.event.krw * rateUnit(form.event.currency)) / form.event.amount).toFixed(2))), currency: form.event.currency } : undefined}
+            rate={form.event?.kind === 'openingCash' && form.event.currency !== 'KRW' ? { value: form.event.rate ? String(form.event.rate) : '', currency: form.event.currency, optional: true } : form.event?.kind === 'exchange' ? { value: String(Number((form.event.rate ?? (form.event.krw * rateUnit(form.event.currency)) / form.event.amount).toFixed(2))), currency: form.event.currency } : undefined}
             onSave={(edit) => { onSaveRow(form.plan ? { plan: form.plan } : { event: form.event! }, edit); setForm(undefined); }}
           />
         </Sheet>

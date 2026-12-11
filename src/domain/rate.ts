@@ -56,3 +56,19 @@ export function broughtKrw(events: readonly WalletEvent[], currency: string): nu
   }
   return total;
 }
+
+/**
+ * 가져간 돈을 출발 전에 준비한 돈과 여행 중에 더 환전한 돈으로 나눈다.
+ * 준비한 돈은 가져간 현금과 여행 첫날 전의 환전이고, 나머지(until까지)는 여행 중 환전이다.
+ */
+export function broughtSplit(events: readonly WalletEvent[], currency: string, firstDay: string, until?: string): { before: number; during: number } {
+  let before = 0;
+  let during = 0;
+  for (const event of events) {
+    if (event.currency !== currency || (event.kind !== 'openingCash' && event.kind !== 'exchange')) continue;
+    if (until && event.date > until) continue;
+    if (event.kind === 'openingCash' || !firstDay || event.date < firstDay) before += event.amount;
+    else during += event.amount;
+  }
+  return { before, during };
+}

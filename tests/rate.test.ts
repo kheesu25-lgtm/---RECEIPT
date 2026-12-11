@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { approxKrw } from '../src/domain/approx.ts';
-import { broughtKrw, formatRate, parseRate, rateNote, wonOf } from '../src/domain/rate.ts';
+import { broughtKrw, broughtSplit, formatRate, parseRate, rateNote, wonOf } from '../src/domain/rate.ts';
 import { deserialize, initialState, serialize } from '../src/domain/saved.ts';
 import type { WalletEvent } from '../src/domain/types.ts';
 
@@ -27,6 +27,15 @@ test('원화를 모두 알 때만 가져간 돈을 원화로 합친다', () => {
   assert.equal(broughtKrw([cash, change], 'JPY'), 366_750);
   assert.equal(broughtKrw([{ ...cash, rate: undefined }, change], 'JPY'), null);
   assert.equal(broughtKrw([], 'JPY'), null);
+});
+
+test('가져간 돈을 출발 전에 준비한 돈과 여행 중 환전으로 나눈다', () => {
+  const inTrip: WalletEvent = { kind: 'exchange', date: '2027-01-12', currency: 'JPY', amount: 20_000, krw: 186_000 };
+  assert.deepEqual(broughtSplit([cash, change, inTrip], 'JPY', '2027-01-12'), { before: 40_000, during: 20_000 });
+  // 그날까지만 센다
+  assert.deepEqual(broughtSplit([cash, change, inTrip], 'JPY', '2027-01-12', '2027-01-11'), { before: 40_000, during: 0 });
+  // 첫날에 적은 가져간 현금은 출발 전 준비한 돈이다
+  assert.deepEqual(broughtSplit([{ ...cash, date: '2027-01-12' }, inTrip], 'JPY', '2027-01-12'), { before: 30_000, during: 20_000 });
 });
 
 test('환율을 적은 가져간 돈도 약 얼마의 기준이 된다', () => {

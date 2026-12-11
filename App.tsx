@@ -1077,7 +1077,11 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
             // 환율을 고치면 그 환율로, 금액만 고치면 지금 적용된 환율 그대로 낸 원화를 다시 계산한다.
             const applied = edit.rate ?? e.rate ?? (e.krw * rateUnit(e.currency)) / e.amount;
             const { rate: _rate, ...others } = next;
-            next = { ...others, krw: wonOf(next.amount, applied, next.currency), ...(edit.rate !== undefined ? { rate: edit.rate } : e.rate !== undefined ? { rate: e.rate } : {}) };
+            next = { ...others, krw: wonOf(next.amount, applied, next.currency), ...(edit.rate ? { rate: edit.rate } : e.rate !== undefined ? { rate: e.rate } : {}) };
+          }
+          if (edit.rate !== undefined && next.kind === 'openingCash') {
+            const { rate: _rate, ...others } = next;
+            next = (edit.rate === null ? others : { ...others, rate: edit.rate }) as WalletEvent;
           }
           if (edit.topic !== undefined && next.kind === 'spend') {
             const { topic: _topic, ...others } = next;
