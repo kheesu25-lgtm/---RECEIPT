@@ -9,6 +9,8 @@ import { describe, Ink, styles as receipt } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
 
 type Props = {
+  title?: string;
+  onTitle: () => void;
   destination: string;
   region?: string;
   onRegion: () => void;
@@ -27,7 +29,7 @@ type Props = {
 };
 
 /** 사전 설정 화면의 본문. 위 막대에 사전 비용이 있고, 여기서는 일차별 일정을 등록한다. */
-export function PreSetup({ destination, region, onRegion, days, plans, onTripDates, onAddPlan, onRemovePlan, onPrepaid, onOpeningCash, onExchange, events, onRemoveEvent, onEditPlan, onEditEvent }: Props) {
+export function PreSetup({ title, onTitle, destination, region, onRegion, days, plans, onTripDates, onAddPlan, onRemovePlan, onPrepaid, onOpeningCash, onExchange, events, onRemoveEvent, onEditPlan, onEditEvent }: Props) {
   const theme = useTheme();
   const prepaid = events.filter(isPrepaid);
   // 가져간 돈은 집에서 챙긴 현금과 출발 전에 환전한 돈을 나눠 보인다.
@@ -60,6 +62,9 @@ export function PreSetup({ destination, region, onRegion, days, plans, onTripDat
   };
   return (
     <View style={styles.box}>
+      <Ink muted style={styles.heading}>여행 이름</Ink>
+      <Ink style={receipt.center}>{title || '아직 이름이 없습니다'}</Ink>
+      <Chip label={title ? '여행 이름 바꾸기' : '여행 이름 적기'} selected={false} onPress={onTitle} />
       <Ink muted style={styles.heading}>여행지</Ink>
       <Ink style={receipt.center}>{destination}</Ink>
       <Chip label={region ? '지역명 수정' : '지역명 등록'} selected={false} onPress={onRegion} />

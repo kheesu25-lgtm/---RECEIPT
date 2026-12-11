@@ -51,7 +51,8 @@ function Card({ card, strong, pinned, disabled, expanded, onPress, onToggle, onP
   const theme = useTheme();
   const title = card.title || '제목 없는 여행';
   const period = !card.first ? '날짜 기록 없음' : card.first === card.last ? card.first : `${card.first} ~ ${card.last.slice(5)}`;
-  const option = (label: string, onSelect: () => void) => (
+  // 별은 글자보다 작게 그려져서 따로 크게 보인다.
+  const option = (label: string, onSelect: () => void, star?: string) => (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${title} ${label}`}
@@ -59,7 +60,10 @@ function Card({ card, strong, pinned, disabled, expanded, onPress, onToggle, onP
       onPress={onSelect}
       style={[styles.option, { borderColor: theme.accent }]}
     >
-      <Ink style={styles.optionText}>{label}</Ink>
+      <View style={styles.optionRow}>
+        {!!star && <Ink style={[styles.optionStar, { color: theme.accent }]}>{star}</Ink>}
+        <Ink style={styles.optionText}>{label}</Ink>
+      </View>
     </Pressable>
   );
   return (
@@ -72,7 +76,7 @@ function Card({ card, strong, pinned, disabled, expanded, onPress, onToggle, onP
           onPress={onPress}
           style={styles.body}
         >
-          <Ink style={[styles.cardTitle, styles.beside]}>{pinned ? '★ ' : ''}{title}</Ink>
+          <Ink style={[styles.cardTitle, styles.beside]}>{pinned ? <Ink style={[styles.cardStar, { color: theme.accent }]}>★ </Ink> : null}{title}</Ink>
           <Ink muted style={styles.small}>{period}{card.dayCount > 1 ? ` · ${card.dayCount}일` : ''}</Ink>
           <View style={[styles.total, { borderColor: theme.muted }]}>
             <Ink muted style={styles.small}>총 지출</Ink>
@@ -96,7 +100,7 @@ function Card({ card, strong, pinned, disabled, expanded, onPress, onToggle, onP
       {expanded && (
         <View style={styles.options}>
           {onMakeCurrent && option('지금 여행으로 등록', onMakeCurrent)}
-          {option(pinned ? '★ 고정 해제' : '☆ 이 여행 고정', onPin)}
+          {option(pinned ? '고정 해제' : '이 여행 고정', onPin, pinned ? '★' : '☆')}
           {option('여행 삭제', onDelete)}
           <Ink muted style={receipt.center}>고정하면 앱을 열 때 이 여행의 영수증으로 바로 갑니다.</Ink>
         </View>
@@ -231,6 +235,9 @@ const styles = StyleSheet.create({
   options: { gap: 6, marginTop: 6 },
   option: { minHeight: 44, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   optionText: { ...boldFace, fontSize: 14 },
+  optionRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  optionStar: { fontSize: 26, lineHeight: 30 },
+  cardStar: { fontSize: 30, lineHeight: 26 },
   small: { fontFamily: mono, fontSize: 12 },
   total: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: 8,

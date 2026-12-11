@@ -1318,6 +1318,8 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
         {stageScreen === 'pre' ? (
           <PreSetupPage
             country={country}
+            title={trip.title}
+            onSaveTitle={(title) => update((current) => ({ trip: { ...current.trip, title: title || undefined } }))}
             destination={destination}
             region={trip.region}
             days={days}

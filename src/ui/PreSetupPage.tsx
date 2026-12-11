@@ -22,12 +22,14 @@ import { Sheet } from './Sheet.tsx';
 import { TextForm } from './TextForm.tsx';import { useTheme } from './theme.ts';
 import { TripDatesForm } from './TripDatesForm.tsx';
 
-type Form = { type: 'entry'; kind: Kind; date: string } | { type: 'edit'; plan?: Plan; event?: WalletEvent } | { type: 'dates' } | { type: 'region' };
+type Form = { type: 'entry'; kind: Kind; date: string } | { type: 'edit'; plan?: Plan; event?: WalletEvent } | { type: 'dates' } | { type: 'region' } | { type: 'title' };
 
 type Period = Pick<Trip, 'startDate' | 'endDate'>;
 
 type Props = {
   country: Country;
+  title?: string;
+  onSaveTitle: (title: string) => void;
   destination: string;
   region?: string;
   days: readonly string[];
@@ -54,7 +56,7 @@ type Props = {
 
 /** 여행 전 단계의 새 화면. 여행지·일정·사전 비용·가져간 돈만 모아 놓았다. */
 export function PreSetupPage({
-  country, destination, region, days, tripStart, today, events, plans, members, myName, packing, onAddPacking, onTogglePacking, onRemovePacking, onBack, onSaveRegion,
+  country, title, onSaveTitle, destination, region, days, tripStart, today, events, plans, members, myName, packing, onAddPacking, onTogglePacking, onRemovePacking, onBack, onSaveRegion,
   onAddEvent, onAddPlan, onRemovePlan, onRemoveEvent, onSaveRow, onSaveDates,
 }: Props) {
   const theme = useTheme();
@@ -92,6 +94,8 @@ export function PreSetupPage({
       <ScrollView contentContainerStyle={styles.content}>
         <View style={[styles.paper, { backgroundColor: theme.paper }]}>
           <PreSetup
+            title={title}
+            onTitle={() => setForm({ type: 'title' })}
             destination={destination}
             region={region}
             onRegion={() => setForm({ type: 'region' })}
@@ -111,6 +115,13 @@ export function PreSetupPage({
           <PackingList items={packing} onAdd={onAddPacking} onToggle={onTogglePacking} onRemove={onRemovePacking} />
         </View>
       </ScrollView>
+      {form?.type === 'title' && (
+        <Sheet title="여행 이름" onClose={() => setForm(undefined)}>
+          <TextForm value={title ?? ''} label="여행 이름" placeholder="자유롭게 적기 (예: 벚꽃 필 때 오사카 4박 5일)" multiline={false}
+            hint="비워 두면 이름 없이 보입니다"
+            onSave={(text) => { onSaveTitle(text); setForm(undefined); }} />
+        </Sheet>
+      )}
       {form?.type === 'region' && (
         <Sheet title="여행 지역명" onClose={() => setForm(undefined)}>
           <TextForm value={region ?? ''} label="지역명" placeholder="예: 오사카 · 교토" multiline={false}
