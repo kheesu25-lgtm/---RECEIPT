@@ -1,46 +1,86 @@
 'use dom';
 
 import { useEffect, useRef, useState } from 'react';
-import { AttributionControl, LngLatBounds, Map as MapLibre, Marker, NavigationControl, Popup } from 'maplibre-gl';
-import 'maplibre-gl/dist/maplibre-gl.css';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 
 import type { VisitPoint } from '../domain/visits.ts';
+import { ATTRIBUTION, createMap, JAPAN_CENTER, TILE_SUBDOMAINS, TILE_URL } from './mapBase.ts';
 
 // 'use dom' 모듈은 기본 내보내기 하나만 둘 수 있어서 내보내지 않는다. 높이를 바꾸면 TripVisits.tsx의 embeddedMap도 함께 바꾼다.
 const MAP_HEIGHT = 340;
+const TILE = 256;
 
 export type MapStop = VisitPoint & { number: number; label: string };
 
-const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-/** 두 색을 섞는다. amount가 0이면 a, 1이면 b. #rrggbb만 받는다. */
-function mix(a: string, b: string, amount: number) {
-  const [x, y] = [channels(a), channels(b)];
-  return `#${x.map((v, i) => Math.round(v + (y[i] - v) * amount).toString(16).padStart(2, '0')).join('')}`;
+type Group = { first: MapStop; text: string; details: string };
+
+/** 같은 자리의 방문을 하나의 핀으로 묶는다. */
+function groupStops(stops: readonly MapStop[]): Group[] {
+  const groups = new Map<string, MapStop[]>();
+  for (const stop of stops) {
+    const key = `${stop.longitude},${stop.latitude}`;
+    groups.set(key, [...(groups.get(key) ?? []), stop]);
+  }
+  return [...groups.values()].map((group) => ({
+    first: group[0],
+    text: group.length > 1 ? `${group[0].number}+` : String(group[0].number),
+    details: group.map(({ number, label }) => `${number}. ${label}`).join(' · '),
+  }));
 }
 
-/** 기본 지도(회색)를 영수증 색에 맞춘다. 종이 색을 바탕으로, 물은 포인트 색을 섞고, 길과 글자는 글자색을 섞는다. */
-function tint(map: MapLibre, paper: string, ink: string, accent: string) {
-  if (![paper, ink, accent].every((c) => /^#[0-9a-f]{6}$/i.test(c))) return;
-  const water = mix(paper, accent, 0.28);
-  const land = mix(paper, ink, 0.06);
-  const road = mix(paper, ink, 0.22);
-  const set = (id: string, name: string, value: string) => {
-    try { map.setPaintProperty(id, name, value); } catch { /* 이 층에는 없는 속성 */ }
-  };
-  for (const layer of map.getStyle().layers) {
-    const isWater = /water/i.test(layer.id);
-    if (layer.type === 'background') set(layer.id, 'background-color', paper);
-    else if (layer.type === 'fill') set(layer.id, 'fill-color', isWater ? water : land);
-    else if (layer.type === 'line' && layer.id !== 'receipt-order') set(layer.id, 'line-color', isWater ? water : road);
-    else if (layer.type === 'symbol') { set(layer.id, 'text-color', ink); set(layer.id, 'text-halo-color', paper); }
+/** 지금 보이는 지도 타일을 캔버스에 직접 그린다(흑백). 지도 그림 저장에 쓴다. */
+async function paintTiles(map: L.Map, paper: string, ratio: number): Promise<HTMLCanvasElement> {
+  const size = map.getSize();
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(size.x * ratio);
+  canvas.height = Math.round(size.y * ratio);
+  const g = canvas.getContext('2d');
+  if (!g) throw new Error('그림을 만들지 못했어요.');
+  g.fillStyle = paper;
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  const zoom = Math.round(map.getZoom());
+  const bounds = map.getPixelBounds();
+  const origin = bounds.min!;
+  const count = 2 ** zoom;
+  const jobs: Promise<void>[] = [];
+  for (let tx = Math.floor(origin.x / TILE); tx <= Math.floor(bounds.max!.x / TILE); tx += 1) {
+    for (let ty = Math.floor(origin.y / TILE); ty <= Math.floor(bounds.max!.y / TILE); ty += 1) {
+      if (ty < 0 || ty >= count) continue;
+      const wrapped = ((tx % count) + count) % count;
+      const url = TILE_URL.replace('{s}', TILE_SUBDOMAINS[(wrapped + ty) % TILE_SUBDOMAINS.length])
+        .replace('{z}', String(zoom)).replace('{x}', String(wrapped)).replace('{y}', String(ty));
+      jobs.push(new Promise<void>((resolve) => {
+        const image = new Image();
+        image.crossOrigin = 'anonymous';
+        const stop = setTimeout(resolve, 8000);
+        image.onload = () => {
+          clearTimeout(stop);
+          g.drawImage(image, (tx * TILE - origin.x) * ratio, (ty * TILE - origin.y) * ratio, TILE * ratio, TILE * ratio);
+          resolve();
+        };
+        image.onerror = () => { clearTimeout(stop); resolve(); };
+        image.src = url;
+      }));
+    }
   }
+  await Promise.all(jobs);
+  // 흑백으로 바꾼다.
+  const pixels = g.getImageData(0, 0, canvas.width, canvas.height);
+  const data = pixels.data;
+  for (let i = 0; i < data.length; i += 4) {
+    const gray = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
+    data[i] = data[i + 1] = data[i + 2] = gray;
+  }
+  g.putImageData(pixels, 0, 0);
+  return canvas;
 }
 
 export default function TripVisitMap({ stops, accent, onAccent, paper, ink, onOpen, title, saveSignal, onImage, dom: _dom }: {
   stops: readonly MapStop[];
   accent: string;
   onAccent: string;
-  /** 영수증 종이 색과 글자 색. 지도 색을 여기에 맞춘다. */
+  /** 영수증 종이 색과 글자 색. 지도 바탕과 저장하는 그림에 쓴다. */
   paper: string;
   ink: string;
   /** 핀의 장소를 구글 지도에서 연다. 휴대폰에서는 앱이 실행하는 동작으로 전달된다. */
@@ -56,7 +96,7 @@ export default function TripVisitMap({ stops, accent, onAccent, paper, ink, onOp
   const container = useRef<HTMLDivElement>(null);
   const open = useRef(onOpen);
   open.current = onOpen;
-  const mapRef = useRef<MapLibre | undefined>(undefined);
+  const mapRef = useRef<L.Map | undefined>(undefined);
   const latest = useRef({ stops, accent, onAccent, paper, ink, title, onImage });
   latest.current = { stops, accent, onAccent, paper, ink, title, onImage };
   const [problem, setProblem] = useState('');
@@ -64,90 +104,38 @@ export default function TripVisitMap({ stops, accent, onAccent, paper, ink, onOp
 
   useEffect(() => {
     if (!container.current) return;
-    if (navigator.onLine === false) {
-      setStatus('failed');
-      return;
-    }
     setStatus('loading');
-    let map: MapLibre;
-    try {
-      map = new MapLibre({
-        container: container.current,
-        style: 'https://tiles.openfreemap.org/styles/positron',
-        center: stops.length ? [stops[0].longitude, stops[0].latitude] : [137.5, 36.4],
-        zoom: stops.length ? 15 : 4.4,
-        dragRotate: false,
-        pitchWithRotate: false,
-        cooperativeGestures: true,
-        attributionControl: false,
-        // 지도를 그림으로 저장하려고 그린 화면을 지우지 않고 남긴다.
-        preserveDrawingBuffer: true,
-      });
-      mapRef.current = map;
-    } catch {
-      setStatus('failed');
-      return;
-    }
-
+    const first = stops[0];
+    const { map, layer, dispose } = createMap(container.current, first ? [first.latitude, first.longitude] : JAPAN_CENTER, first ? 15 : 4);
+    mapRef.current = map;
     const timer = setTimeout(() => setStatus('failed'), 12000);
-    map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
-    // 출처 표시는 작은 (i) 단추로 접어 둬서 핀을 가리지 않게 한다. 누르면 펼쳐진다.
-    map.addControl(new AttributionControl({ compact: true }), 'bottom-left');
-    map.once('load', () => {
-      clearTimeout(timer);
-      setStatus('ready');
-      tint(map, paper, ink, accent);
-      const coordinates = stops.map(({ longitude, latitude }) => [longitude, latitude] as [number, number]);
-      if (coordinates.length > 1) {
-        const bounds = coordinates.reduce((box, point) => box.extend(point), new LngLatBounds(coordinates[0], coordinates[0]));
-        map.fitBounds(bounds, { padding: 56, maxZoom: 16, duration: 0 });
-        map.addSource('receipt-stops', {
-          type: 'geojson',
-          data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates } },
-        });
-        map.addLayer({
-          id: 'receipt-order',
-          type: 'line',
-          source: 'receipt-stops',
-          layout: { 'line-cap': 'round', 'line-join': 'round' },
-          paint: { 'line-color': accent, 'line-width': 3, 'line-dasharray': [1, 2] },
-        });
-      }
-      const groups = new Map<string, MapStop[]>();
-      for (const stop of stops) {
-        const key = `${stop.longitude},${stop.latitude}`;
-        const group = groups.get(key);
-        if (group) group.push(stop);
-        else groups.set(key, [stop]);
-      }
-      for (const group of groups.values()) {
-        const first = group[0];
-        const pin = document.createElement('button');
-        const details = group.map(({ number, label }) => `${number}. ${label}`).join(' · ');
-        pin.type = 'button';
-        pin.textContent = group.length > 1 ? `${first.number}+` : String(first.number);
-        pin.setAttribute('aria-label', details);
-        Object.assign(pin.style, {
-          minWidth: '25px', height: '25px', borderRadius: '20px', border: '2px solid white',
-          backgroundColor: accent, color: onAccent, font: 'bold 12px monospace', padding: '0 4px',
-        });
-        const popup = document.createElement('div');
-        const title = document.createElement('div');
-        title.textContent = details;
-        const openButton = document.createElement('button');
-        openButton.type = 'button';
-        openButton.textContent = '구글 지도에서 열기';
-        Object.assign(popup.style, { display: 'grid', gap: '6px', fontSize: '13px', maxWidth: '200px' });
-        Object.assign(openButton.style, {
-          minHeight: '32px', border: `1px solid ${accent}`, background: 'white', color: '#111', font: 'inherit', padding: '4px 8px',
-        });
-        openButton.addEventListener('click', () => { void open.current(first.latitude, first.longitude); });
-        popup.append(title, openButton);
-        new Marker({ element: pin }).setLngLat([first.longitude, first.latitude])
-          .setPopup(new Popup({ offset: 16 }).setDOMContent(popup)).addTo(map);
-      }
-    });
-    return () => { clearTimeout(timer); mapRef.current = undefined; map.remove(); };
+    layer.once('load', () => { clearTimeout(timer); setStatus('ready'); });
+
+    const points = stops.map(({ latitude, longitude }) => [latitude, longitude] as L.LatLngTuple);
+    if (points.length > 1) {
+      map.fitBounds(L.latLngBounds(points), { padding: [56, 56], maxZoom: 16, animate: false });
+      L.polyline(points, { color: accent, weight: 3, dashArray: '1 7', lineCap: 'round', interactive: false }).addTo(map);
+    }
+    for (const group of groupStops(stops)) {
+      const pin = L.divIcon({
+        className: '',
+        iconSize: undefined,
+        iconAnchor: [14, 14],
+        html: `<button type="button" aria-label="${group.details.replace(/"/g, '&quot;')}" style="min-width:25px;height:25px;border-radius:20px;border:2px solid white;background:${accent};color:${onAccent};font:bold 12px monospace;padding:0 4px">${group.text}</button>`,
+      });
+      const popup = document.createElement('div');
+      const text = document.createElement('div');
+      text.textContent = group.details;
+      const openButton = document.createElement('button');
+      openButton.type = 'button';
+      openButton.textContent = '구글 지도에서 열기';
+      Object.assign(popup.style, { display: 'grid', gap: '6px', fontSize: '13px', maxWidth: '200px' });
+      Object.assign(openButton.style, { minHeight: '32px', border: `1px solid ${accent}`, background: 'white', color: '#111', font: 'inherit', padding: '4px 8px' });
+      openButton.addEventListener('click', () => { void open.current(group.first.latitude, group.first.longitude); });
+      popup.append(text, openButton);
+      L.marker([group.first.latitude, group.first.longitude], { icon: pin }).bindPopup(popup, { offset: [0, -10] }).addTo(map);
+    }
+    return () => { clearTimeout(timer); mapRef.current = undefined; dispose(); };
   }, [stops, accent, onAccent, paper, ink]);
 
   // 지도 그림 저장: 지도 바탕에 번호 핀과 제목, 지도 출처를 직접 그려 넣는다. 위치가 그대로 보인다.
@@ -156,9 +144,9 @@ export default function TripVisitMap({ stops, accent, onAccent, paper, ink, onOp
     if (saveSignal === 0 || !map) return;
     const { stops: points, accent: color, onAccent: textColor, paper, ink, title: heading, onImage: send } = latest.current;
     setProblem('');
-    const draw = () => {
-      const source = map.getCanvas();
-      const ratio = source.width / Math.max(1, source.clientWidth);
+    const draw = async () => {
+      const ratio = 2;
+      const source = await paintTiles(map, paper, ratio);
       // 우표 모양: 가장자리에 톱니(구멍)가 있는 종이에 지도를 넣고, 위에 제목, 아래에 이름을 적는다.
       const edge = Math.round(26 * ratio);
       const head = Math.round(62 * ratio);
@@ -213,57 +201,59 @@ export default function TripVisitMap({ stops, accent, onAccent, paper, ink, onOp
       g.fillText(heading, center, edge + head * 0.62);
       g.globalAlpha = 0.7;
       g.font = `${Math.round(9 * ratio)}px sans-serif`;
-      g.fillText('© OpenFreeMap © OpenMapTiles Data from OpenStreetMap', center, height - edge - foot / 2);
+      g.fillText(ATTRIBUTION, center, height - edge - foot / 2);
       g.globalAlpha = 1;
-      const groups = new Map<string, MapStop[]>();
-      for (const stop of points) {
-        const key = `${stop.longitude},${stop.latitude}`;
-        groups.set(key, [...(groups.get(key) ?? []), stop]);
+      // 방문 순서 점선
+      const pixels = points.map((stop) => map.latLngToContainerPoint([stop.latitude, stop.longitude]));
+      if (pixels.length > 1) {
+        g.beginPath();
+        pixels.forEach((p, i) => { if (i === 0) g.moveTo(left + p.x * ratio, top + p.y * ratio); else g.lineTo(left + p.x * ratio, top + p.y * ratio); });
+        g.strokeStyle = color;
+        g.lineWidth = 3 * ratio;
+        g.lineCap = 'round';
+        g.setLineDash([1 * ratio, 7 * ratio]);
+        g.stroke();
+        g.setLineDash([]);
       }
       g.textAlign = 'center';
-      for (const group of groups.values()) {
-        const first = group[0];
-        const at = map.project([first.longitude, first.latitude]);
-        const text = group.length > 1 ? `${first.number}+` : String(first.number);
+      for (const group of groupStops(points as MapStop[])) {
+        const at = map.latLngToContainerPoint([group.first.latitude, group.first.longitude]);
         g.font = `bold ${Math.round(12 * ratio)}px monospace`;
-        const half = Math.max(12.5 * ratio, g.measureText(text).width / 2 + 6 * ratio);
+        const half = Math.max(12.5 * ratio, g.measureText(group.text).width / 2 + 6 * ratio);
         const x = left + at.x * ratio;
         const y = top + at.y * ratio;
+        const r = 12.5 * ratio, x0 = x - half, y0 = y - r;
         g.beginPath();
-        g.roundRect(x - half, y - 12.5 * ratio, half * 2, 25 * ratio, 12.5 * ratio);
+        g.moveTo(x0 + r, y0);
+        g.arcTo(x0 + half * 2, y0, x0 + half * 2, y0 + r * 2, r);
+        g.arcTo(x0 + half * 2, y0 + r * 2, x0, y0 + r * 2, r);
+        g.arcTo(x0, y0 + r * 2, x0, y0, r);
+        g.arcTo(x0, y0, x0 + half * 2, y0, r);
+        g.closePath();
         g.fillStyle = color;
         g.fill();
         g.lineWidth = 2 * ratio;
         g.strokeStyle = '#ffffff';
         g.stroke();
         g.fillStyle = textColor;
-        g.fillText(text, x, y);
+        g.fillText(group.text, x, y);
       }
       return canvas.toDataURL('image/png');
     };
-    // 타일을 다 그린 다음에 찍는다.
-    const run = () => {
-      try {
-        void send(draw()).catch((error: unknown) => setProblem(error instanceof Error ? error.message : '지도 그림을 저장하지 못했어요.'));
-      } catch (error) {
-        setProblem(error instanceof Error ? error.message : '지도 그림을 만들지 못했어요.');
-      }
-    };
-    if (map.loaded() && !map.isMoving()) run();
-    else map.once('idle', run);
+    draw().then((uri) => send(uri)).catch((error: unknown) => setProblem(error instanceof Error ? error.message : '지도 그림을 저장하지 못했어요.'));
   }, [saveSignal]);
 
   return (
-    <div role="region" aria-label="영수증 방문 순서 지도" style={{ position: 'relative', width: '100%', height: MAP_HEIGHT, background: '#e8e7e2' }}>
-      <div ref={container} style={{ position: 'absolute', inset: 0 }} />
+    <div role="region" aria-label="영수증 방문 순서 지도" style={{ position: 'relative', width: '100%', height: MAP_HEIGHT, background: paper }}>
+      <div ref={container} style={{ position: 'absolute', inset: 0, background: paper }} />
       {status !== 'ready' && (
         <div role="status" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center',
-          pointerEvents: 'none', color: '#292722', fontSize: 13 }}>
+          pointerEvents: 'none', color: '#292722', fontSize: 13, zIndex: 1000 }}>
           {status === 'failed' ? '지도를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.' : '지도 불러오는 중…'}
         </div>
       )}
       {problem && (
-        <div role="alert" style={{ position: 'absolute', left: 8, right: 8, bottom: 28, background: '#fff', color: '#a02020', fontSize: 12, padding: 6 }}>{problem}</div>
+        <div role="alert" style={{ position: 'absolute', left: 8, right: 8, bottom: 28, background: '#fff', color: '#a02020', fontSize: 12, padding: 6, zIndex: 1000 }}>{problem}</div>
       )}
     </div>
   );

@@ -1,8 +1,10 @@
 'use dom';
 
 import { useEffect, useRef, useState } from 'react';
-import { AttributionControl, Map as MapLibre, Marker, NavigationControl } from 'maplibre-gl';
-import 'maplibre-gl/dist/maplibre-gl.css';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+
+import { createMap, JAPAN_CENTER } from './mapBase.ts';
 
 // 'use dom' 모듈은 기본 내보내기 하나만 둘 수 있다. 높이를 바꾸면 EntryForm.tsx의 pickerMap도 함께 바꾼다.
 const HEIGHT = 300;
@@ -22,46 +24,24 @@ export default function PointPicker({ start, accent, onPick, dom: _dom }: {
 
   useEffect(() => {
     if (!container.current) return;
-    if (navigator.onLine === false) {
-      setStatus('failed');
-      return;
-    }
-    let map: MapLibre;
-    try {
-      map = new MapLibre({
-        container: container.current,
-        style: 'https://tiles.openfreemap.org/styles/positron',
-        center: start ? [start.longitude, start.latitude] : [137.5, 36.4],
-        zoom: start ? 14 : 4.4,
-        dragRotate: false,
-        pitchWithRotate: false,
-        cooperativeGestures: true,
-        attributionControl: false,
-      });
-    } catch {
-      setStatus('failed');
-      return;
-    }
+    setStatus('loading');
+    const { map, layer, dispose } = createMap(container.current, start ? [start.latitude, start.longitude] : JAPAN_CENTER, start ? 14 : 4);
     const timer = setTimeout(() => setStatus('failed'), 12000);
-    map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
-    map.addControl(new AttributionControl({ compact: true }), 'bottom-left');
-    let marker: Marker | undefined;
-    map.once('load', () => {
-      clearTimeout(timer);
-      setStatus('ready');
-    });
-    map.on('click', ({ lngLat }) => {
-      if (marker) marker.setLngLat(lngLat);
+    layer.once('load', () => { clearTimeout(timer); setStatus('ready'); });
+    let marker: L.Marker | undefined;
+    map.on('click', ({ latlng }: L.LeafletMouseEvent) => {
+      if (marker) marker.setLatLng(latlng);
       else {
-        const pin = document.createElement('div');
-        Object.assign(pin.style, {
-          width: '22px', height: '22px', borderRadius: '50%', border: '3px solid white', backgroundColor: accent,
+        const icon = L.divIcon({
+          className: '',
+          iconSize: [22, 22],
+          html: `<div style="width:22px;height:22px;box-sizing:border-box;border-radius:50%;border:3px solid white;background:${accent}"></div>`,
         });
-        marker = new Marker({ element: pin }).setLngLat(lngLat).addTo(map);
+        marker = L.marker(latlng, { icon, interactive: false }).addTo(map);
       }
-      void pick.current(lngLat.lat, lngLat.lng);
+      void pick.current(latlng.lat, latlng.lng);
     });
-    return () => { clearTimeout(timer); map.remove(); };
+    return () => { clearTimeout(timer); dispose(); };
   }, [start, accent]);
 
   return (
@@ -69,7 +49,7 @@ export default function PointPicker({ start, accent, onPick, dom: _dom }: {
       <div ref={container} style={{ position: 'absolute', inset: 0 }} />
       {status !== 'ready' && (
         <div role="status" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center',
-          pointerEvents: 'none', color: '#292722', fontSize: 13 }}>
+          pointerEvents: 'none', color: '#292722', fontSize: 13, zIndex: 1000 }}>
           {status === 'failed' ? '지도를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.' : '지도 불러오는 중…'}
         </div>
       )}

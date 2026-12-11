@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { visitsByDate, type Visit as VisitItem, type VisitPoint } from '../domain/visits.ts';
@@ -45,7 +45,27 @@ function DayVisits({ date, dayLabel, items: all, showMap, onToggleMap, onOpen, o
   const stops = useMemo(() => items.flatMap(({ label, point, number }) => (point ? [{ ...point, label, number }] : [])), [items]);
   // 지도 그림 저장을 시킨 횟수
   const [saveSignal, setSaveSignal] = useState(0);
-  const sendImage = useCallback((dataUri: string) => shareMapImage(dataUri, `receipt-cut-map-${date}`), [date]);
+  // 저장하는 중인지와 결과 글. 누른 뒤 아무 반응이 없어 보이지 않게 바로 `만드는 중`을 보이고, 오래 걸리면 알린다.
+  const [saving, setSaving] = useState(false);
+  const [saveNote, setSaveNote] = useState('');
+  const sendImage = useCallback(async (dataUri: string) => {
+    try {
+      await shareMapImage(dataUri, `receipt-cut-map-${date}`);
+      setSaveNote('');
+    } catch (problem) {
+      setSaveNote(problem instanceof Error ? problem.message : '지도 그림을 저장하지 못했어요.');
+    } finally {
+      setSaving(false);
+    }
+  }, [date]);
+  useEffect(() => {
+    if (!saving) return;
+    const timer = setTimeout(() => {
+      setSaving(false);
+      setSaveNote('지도 그림을 만들지 못했어요. 지도가 다 보인 뒤에 다시 눌러 주세요.');
+    }, 20000);
+    return () => clearTimeout(timer);
+  }, [saving]);
   return (
     <View style={styles.day}>
       <Rule />
@@ -60,7 +80,9 @@ function DayVisits({ date, dayLabel, items: all, showMap, onToggleMap, onOpen, o
               dom={{ style: styles.embeddedMap, scrollEnabled: false }} />
             {stops.length > 0 && (
               <>
-                <Chip label="지도를 이미지로 저장·공유" selected={false} onPress={() => setSaveSignal((n) => n + 1)} />
+                <Chip label={saving ? '이미지를 만드는 중…' : '지도를 이미지로 저장·공유'} selected={saving}
+                  onPress={() => { if (saving) return; setSaveNote(''); setSaving(true); setSaveSignal((n) => n + 1); }} />
+                {!!saveNote && <Ink style={receipt.center} accessibilityLiveRegion="polite">{saveNote}</Ink>}
                 <Ink muted style={receipt.center}>이미지에는 방문한 위치가 그대로 보여요. 올리기 전에 확인하세요.</Ink>
               </>
             )}

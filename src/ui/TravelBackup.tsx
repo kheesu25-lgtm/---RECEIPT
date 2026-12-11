@@ -32,6 +32,14 @@ export function TravelBackup({ state, photos, onSave, onPhotos, onClose }: Props
   const [pending, setPending] = useState<{ trips: ShelvedTrip[]; photos: Map<string, Uint8Array> }>();
   const running = useRef(false);
   const current = backupTrips(state, photos.map((photo) => photo.id));
+  // 백업에서 뺄 여행. 처음에는 모두 담는다.
+  const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
+  const chosen = current.filter((trip) => !skipped.has(trip.id));
+  const toggle = (id: string) => setSkipped((now) => {
+    const next = new Set(now);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
 
   const run = async (work: () => Promise<void>) => {
     if (running.current) return;
@@ -49,8 +57,8 @@ export function TravelBackup({ state, photos, onSave, onPhotos, onClose }: Props
   };
 
   const save = () => run(async () => {
-    if (!current.length) return;
-    const ids = new Set(current.flatMap(photoIdsOf));
+    if (!chosen.length) return;
+    const ids = new Set(chosen.flatMap(photoIdsOf));
     const files = [];
     let size = 0;
     for (const photo of photos) {
@@ -65,8 +73,8 @@ export function TravelBackup({ state, photos, onSave, onPhotos, onClose }: Props
     }
     const key = newPhotoId(0);
     const name = `receipt-cut-${key}.zip`;
-    await exportBytes(name, makeBackup(key, current, files), 'application/zip', 'public.zip-archive');
-    setMessage(`여행 ${current.length}개의 백업 파일을 만들었어요.\n${name}`);
+    await exportBytes(name, makeBackup(key, chosen, files), 'application/zip', 'public.zip-archive');
+    setMessage(`여행 ${chosen.length}개의 백업 파일을 만들었어요.\n${name}`);
   });
 
   const choose = () => run(async () => {
@@ -119,7 +127,21 @@ export function TravelBackup({ state, photos, onSave, onPhotos, onClose }: Props
         </>
       ) : (
         <>
-          {current.length > 0 && <Chip label="전체 여행 백업" selected onPress={save} tall />}
+          {current.length > 0 && (
+            <>
+              <Ink muted style={receipt.center}>백업할 여행을 골라요.</Ink>
+              {current.map((trip) => (
+                <Chip
+                  key={trip.id}
+                  label={trip.trip.title || trip.trip.startDate || '제목 없는 여행'}
+                  selected={!skipped.has(trip.id)}
+                  onPress={() => toggle(trip.id)}
+                  accessibilityLabel={`${trip.trip.title || trip.trip.startDate || '제목 없는 여행'} 백업에 ${skipped.has(trip.id) ? '넣기' : '빼기'}`}
+                />
+              ))}
+              <Chip label={chosen.length === current.length ? '전체 여행 백업' : `선택한 여행 ${chosen.length}개 백업`} selected={chosen.length > 0} onPress={save} tall />
+            </>
+          )}
           <Chip label="백업에서 복원" selected={false} onPress={choose} tall />
         </>
       )}
