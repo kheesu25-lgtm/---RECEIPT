@@ -9,8 +9,8 @@ const events = osakaEvents.map((e, i) => ({ ...e, id: `saved-${i}` }));
 
 test('저장한 기록과 설정을 그대로 되살린다', () => {
   const state: SavedState = {
-    currentId: null, inbox: ['p9'], inboxFrames: { p9: { x: 0.1, y: 0.1, w: 0.5, h: 0.5 } }, myName: '희수', mode: 'halftone', dotCell: 13, accentColor: '#112233', paperColor: null, inkColor: '#445566',
-    events, trip: { startDate: '2027-01-10', endDate: '2027-01-13', title: '벚꽃 여행', region: '오사카' }, dayNames: { '2027-01-10': '첫날\n오사카' }, separateCard: true, photoLayouts:{ p1: { ...defaultLayout, placement: 'float', rotation: -6 } },
+    currentId: null, inbox: ['p9'], inboxFrames: { p9: { x: 0.1, y: 0.1, w: 0.5, h: 0.5 } }, myName: '희수', mode: 'halftone', dotCell: 13, photoTint: 2, accentColor: '#112233', paperColor: null, inkColor: '#445566',
+    events, trip: { startDate: '2027-01-10', endDate: '2027-01-13', title: '벚꽃 여행', region: '오사카', barcodeText: 'OSAKA2027' }, dayNames: { '2027-01-10': '첫날\n오사카' }, separateCard: true, photoLayouts:{ p1: { ...defaultLayout, placement: 'float', rotation: -6 } },
     plans: [{ id: 'p', date: '2027-01-10', time: '09:00', title: '오사카성' }],
     members: [{ id: 'm1', name: '민지' }],
     packing: [{ id: 'k1', text: '여권', done: true }, { id: 'k2', text: '충전기', done: false }],
@@ -29,6 +29,14 @@ test('저장한 기록과 설정을 그대로 되살린다', () => {
     visitPoints: { p2: { latitude: 34.69, longitude: 135.5 } },
   };
   assert.deepEqual(deserialize(serialize(state)), state);
+});
+
+test('사진에 포인트 색을 입히는 정도는 없던 기록과 이상한 값에서 없음으로 읽는다', () => {
+  const read = (extra: object) => deserialize(JSON.stringify({ version: 1, events: [], ...extra }))?.photoTint;
+  assert.equal(read({}), 0);
+  assert.equal(read({ photoTint: 1 }), 1);
+  assert.equal(read({ photoTint: 7 }), 0);
+  assert.equal(read({ photoTint: 'strong' }), 0);
 });
 
 test('합계 장 id가 글자가 아닌 조각은 읽지 않는다', () => {

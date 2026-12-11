@@ -1,8 +1,8 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Image, PanResponder, Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 
 import { moveTo, resize, rotate, stick, topLimit, type PhotoLayout } from '../domain/layout.ts';
-import { dotCells, type DotCell, type Mode } from '../domain/saved.ts';
+import { dotCells, photoTints, type DotCell, type Mode, type PhotoTint } from '../domain/saved.ts';
 import { Chip, mono } from './Chip.tsx';
 // 확장자를 빼야 웹에서 photoStore.web.ts가 선택된다.
 import { photoStore } from './photoStore';
@@ -10,6 +10,9 @@ import { CAMERA_DENIED, type Photo, type PhotoSource, type Shown } from './photo
 import { useTheme } from './theme.ts';
 
 const dotNames: Record<DotCell, string> = { 6: '작은 점', 9: '중간 점', 13: '큰 점' };
+const tintNames: Record<PhotoTint, string> = { 0: '없음', 1: '은은하게', 2: '강하게' };
+/** 포인트 색을 겹치는 진하기 */
+const tintStrength: Record<PhotoTint, number> = { 0: 0, 1: 0.4, 2: 0.75 };
 
 /** 저장한 사진 목록을 불러오고 추가·삭제한다. */
 export function usePhotos() {
@@ -70,30 +73,24 @@ export function usePhotos() {
   return { photos, loaded, error, add, addImage, remove, append };
 }
 
-/** 내보내기 전에 미리보기의 사진 변환이 끝날 때까지 기다린다. */
-export const PreviewPhotoWork = createContext<(() => () => void) | null>(null);
-
 /** 모드에 맞게 변환한 그림을 만든다. */
 export function useShown(photo: Photo, mode: Mode, cell: DotCell) {
   const [shown, setShown] = useState<Shown>();
   const [error, setError] = useState('');
-  const beginPreviewWork = useContext(PreviewPhotoWork);
   // 하프톤이 아니면 점 크기가 바뀌어도 다시 만들 필요가 없다.
   const usedCell: DotCell = mode === 'halftone' ? cell : 9;
 
   useEffect(() => {
     let active = true;
-    const finish = beginPreviewWork?.();
     setError('');
     photoStore.convert(photo, mode, usedCell).then(
       (next) => active && setShown(next),
       () => active && setError('이미지를 변환할 수 없습니다'),
-    ).finally(finish);
+    );
     return () => {
       active = false;
-      finish?.();
     };
-  }, [photo, mode, usedCell, beginPreviewWork]);
+  }, [photo, mode, usedCell]);
 
   return { shown, error };
 }
@@ -105,7 +102,17 @@ function PhotoImage({ photo, mode, cell }: { photo: Photo; mode: Mode; cell: Dot
 
   if (error) return <Text style={textStyle}>{error}</Text>;
   if (!shown) return <Text style={textStyle}>변환 중…</Text>;
-  return <Image source={{ uri: shown.uri }} style={{ width: '100%', aspectRatio: shown.ratio }} />;
+  const image = <Image source={{ uri: shown.uri }} style={{ width: '100%', aspectRatio: shown.ratio }} />;
+  const strength = tintStrength[theme.photoTint];
+  if (!strength) return image;
+  // 사진 위에 포인트 색을 '색상' 혼합으로 겹쳐, 밝기는 그대로 두고 색감만 포인트 색 쪽으로 기울인다.
+  // 겹침은 이 사진 안에서만 섞이게 따로 묶는다. 원본 사진 파일은 바뀌지 않는다.
+  return (
+    <View style={styles.tinted}>
+      {image}
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: theme.accent, opacity: strength, mixBlendMode: 'color' }]} />
+    </View>
+  );
 }
 
 type PlacedProps = {
@@ -120,6 +127,8 @@ type PlacedProps = {
   paper: { width: number; height: number; above?: number };
   onSelect: () => void;
   onChange: (layout: PhotoLayout) => void;
+  /** 드래그할 사진에서 시작한 터치가 스크롤에 넘어가지 않게 한다. */
+  onDragTouch?: (active: boolean) => void;
   /** 종이 안에서의 세로 위치와 높이. 붙이기를 시작할 위치와 이미지 여백을 정할 때 쓴다. */
   onMeasure: (y: number, height: number) => void;
   /** 미리보기에서는 선택하지 않는다. */
@@ -139,13 +148,29 @@ export function PlacedPhoto({ photo, mode, cell, ...place }: PhotoProps) {
 
 /** 영수증에 놓은 사진이나 테이프. 누르면 선택되고, 붙인 것은 선택한 뒤 끌어서 옮긴다. */
 export function Placed(props: PlacedProps) {
-  const { name, children, level = 1, layout, selected, paper, onSelect, onChange, onMeasure, readOnly } = props;
+  const { name, children, level = 1, layout, selected, paper, onSelect, onChange, onDragTouch, onMeasure, readOnly } = props;
   const theme = useTheme();
   const floating = layout.placement === 'float';
   const draggable = !readOnly && floating && selected && paper.width > 0;
   const [offset, setOffset] = useState({ x: 0, y: 0 });
-  const latest = useRef({ draggable, layout, paper, onChange });
-  latest.current = { draggable, layout, paper, onChange };
+  const dragTouch = useRef(false);
+  const latest = useRef({ draggable, layout, paper, onChange, onDragTouch });
+  latest.current = { draggable, layout, paper, onChange, onDragTouch };
+  const startDragTouch = () => {
+    if (!draggable || dragTouch.current || !onDragTouch) return;
+    dragTouch.current = true;
+    onDragTouch(true);
+  };
+  useEffect(() => () => {
+    if (!dragTouch.current) return;
+    dragTouch.current = false;
+    onDragTouch?.(false);
+  }, [draggable, onDragTouch]);
+  const endDragTouch = () => {
+    if (!dragTouch.current) return;
+    dragTouch.current = false;
+    latest.current.onDragTouch?.(false);
+  };
 
   const [responder] = useState(() => {
     // 끌기를 넘겨받는 순간 이동 거리가 0부터 다시 세어지므로, 그 전에 움직인 거리를 따로 기억한다.
@@ -161,13 +186,17 @@ export function Placed(props: PlacedProps) {
       onPanResponderTerminationRequest: () => false,
       onPanResponderMove: (_, g) => setOffset({ x: carried.x + g.dx, y: carried.y + g.dy }),
       onPanResponderRelease: (_, g) => {
+        endDragTouch();
         const { layout: from, paper: size, onChange: change } = latest.current;
         setOffset({ x: 0, y: 0 });
         const x = from.x + (carried.x + g.dx) / size.width;
         const y = from.y + (carried.y + g.dy) / size.width;
         change(moveTo(from, x, y, size.height / size.width, topLimit((size.above ?? 0) / size.width)));
       },
-      onPanResponderTerminate: () => setOffset({ x: 0, y: 0 }),
+      onPanResponderTerminate: () => {
+        endDragTouch();
+        setOffset({ x: 0, y: 0 });
+      },
     });
   });
 
@@ -187,6 +216,9 @@ export function Placed(props: PlacedProps) {
     <View
       pointerEvents={readOnly ? 'none' : 'auto'}
       {...(!readOnly ? responder.panHandlers : undefined)}
+      onTouchStart={Platform.OS !== 'web' ? startDragTouch : undefined}
+      onTouchEnd={Platform.OS !== 'web' ? (event) => { if (event.nativeEvent.touches.length === 0) endDragTouch(); } : undefined}
+      onTouchCancel={Platform.OS !== 'web' ? endDragTouch : undefined}
       onLayout={(e) => onMeasure(e.nativeEvent.layout.y, e.nativeEvent.layout.height)}
       // 폭이 100%를 넘으면 가운데 정렬로 양옆이 똑같이 삐져나간다.
       style={[place, noScroll, { transform: [{ rotate: `${layout.rotation}deg` }] }]}
@@ -214,6 +246,21 @@ type ControlsProps = {
   onAdd?: () => void;
   onCellChange: (cell: DotCell) => void;
 };
+
+/** 컬러 모드에서 사진에 포인트 색을 입히는 정도를 고른다. 포인트 색 고르는 곳 바로 아래에 둔다. */
+export function TintControls({ tint, onChange }: { tint: PhotoTint; onChange: (tint: PhotoTint) => void }) {
+  const theme = useTheme();
+  return (
+    <View style={styles.box}>
+      <Text style={[styles.text, { color: theme.muted }]}>사진에 포인트 색 입히기</Text>
+      <View style={styles.line}>
+        {photoTints.map((t) => (
+          <Chip key={t} label={tintNames[t]} selected={t === tint} onPress={() => onChange(t)} />
+        ))}
+      </View>
+    </View>
+  );
+}
 
 export function PhotoControls({ mode, cell, count, error, onAdd, onCellChange }: ControlsProps) {
   const theme = useTheme();
@@ -297,6 +344,8 @@ const styles = StyleSheet.create({
   box: { gap: 8 },
   line: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
   frame: { borderWidth: 2, borderStyle: 'dashed' },
+  // 아직 타입에 없는 격리 옵션이라 형을 맞춰 준다. 웹은 isolation, 앱은 experimental_isolation이다.
+  tinted: { width: '100%', overflow: 'hidden', ...({ experimental_isolation: 'isolate', isolation: 'isolate' } as ViewStyle) },
   toolbar: { borderTopWidth: 2, padding: 10, gap: 6 },
   text: { fontFamily: mono, fontSize: 13, textAlign: 'center' },
 });

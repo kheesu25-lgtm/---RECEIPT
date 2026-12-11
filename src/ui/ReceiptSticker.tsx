@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import type { Cut } from '../domain/cut.ts';
 import type { Mode } from '../domain/saved.ts';
+import { Barcode } from './Barcode.tsx';
 import { mono } from './Chip.tsx';
 import { CutPiece } from './CutPiece.tsx';
 import { print } from './japaneseFace.tsx';
@@ -11,6 +12,8 @@ import type { Photo } from './photoTypes.ts';
 import { HideMoney, useMoneyText } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
 import { TornEdge } from './TornEdge.tsx';
+
+const STICKER_TEAR_DEPTH = 11;
 
 /** 붙인 폭에 맞춰 글자까지 함께 커지고 작아지게 한다. */
 function useScale() {
@@ -48,8 +51,9 @@ export function CutSticker({ photo, totalPhoto, cut, mode, label, amount, about 
         : <CutPiece shown={shown} rect={cut.total} frame={cut.local ? cut.frame : undefined} angle={cut.frame?.angle} covered={hidden} />}
       <Text style={[text(0.11), styles.right, { color: theme.accent }]}>{money(amount)}</Text>
       {!!about && <Text style={[text(0.055), styles.right, { color: theme.muted }]}>{money(about)}</Text>}
+      <Barcode />
     </View>
-    <TornEdge width={width} color={theme.paper} />
+    <TornEdge width={width} color={theme.paper} depth={STICKER_TEAR_DEPTH} />
     </>
   );
 }
@@ -89,8 +93,9 @@ export function DaySticker({ title, rows, more, moreUnit = '건', total, totalLa
       <View style={rule} />
       {row(totalLabel, total, 0.085, theme.accent)}
       {!!about && <Text style={[text(0.055), styles.right, { color: theme.muted }]}>{money(about)}</Text>}
+      <Barcode />
     </View>
-    <TornEdge width={width} color={theme.paper} />
+    <TornEdge width={width} color={theme.paper} depth={STICKER_TEAR_DEPTH} />
     </>
   );
 }

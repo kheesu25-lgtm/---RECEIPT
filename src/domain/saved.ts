@@ -1,4 +1,5 @@
 import { normalizeHex } from './color.ts';
+import { isBarcodeText } from './barcode.ts';
 import { countries } from './countries.ts';
 import { isCut, isReceiptFrame, type Cut, type ReceiptFrame } from './cut.ts';
 import { isEmoticon, isStamp, type Emoticon, type Stamp } from './emoticon.ts';
@@ -16,12 +17,17 @@ import { runWallet } from './wallet.ts';
 export const modes = ['color', 'mono', 'halftone'] as const;
 export const dotCells = [6, 9, 13] as const;
 
+/** 컬러 모드에서 사진에 포인트 색을 입히는 정도: 없음, 은은하게, 강하게 */
+export const photoTints = [0, 1, 2] as const;
+
 export type Mode = (typeof modes)[number];
 export type DotCell = (typeof dotCells)[number];
+export type PhotoTint = (typeof photoTints)[number];
 
 export type SavedState = {
   mode: Mode;
   dotCell: DotCell;
+  photoTint: PhotoTint;
   /** 컬러 모드에서 직접 지정한 색. null이면 기본 색을 쓴다. */
   accentColor: string | null;
   paperColor: string | null;
@@ -106,6 +112,7 @@ export type ShelvedTrip = TripRecord & { id: string };
 export const initialState: SavedState = {
   mode: 'color',
   dotCell: 9,
+  photoTint: 0,
   accentColor: null,
   paperColor: null,
   inkColor: null,
@@ -202,6 +209,7 @@ function readRecord(data: any): TripRecord | null {
       endDate: isDate(String(data.trip?.endDate)) ? data.trip.endDate : '',
       ...(typeof title === 'string' && title ? { title } : {}),
       ...(region ? { region } : {}),
+      ...(typeof data.trip?.barcodeText === 'string' && isBarcodeText(data.trip.barcodeText) ? { barcodeText: data.trip.barcodeText } : {}),
       ...(typeof data.trip?.review === 'string' && data.trip.review.trim() ? { review: data.trip.review.trim().slice(0, MAX_REVIEW) } : {}),
       ...(Number.isInteger(data.trip?.rating) && data.trip.rating >= 1 && data.trip.rating <= MAX_STARS ? { rating: data.trip.rating } : {}),
     },
@@ -265,6 +273,7 @@ export function deserialize(text: string): SavedState | null {
     return {
       mode: modes.includes(data.mode) ? data.mode : initialState.mode,
       dotCell: dotCells.includes(data.dotCell) ? data.dotCell : initialState.dotCell,
+      photoTint: photoTints.includes(data.photoTint) ? data.photoTint : initialState.photoTint,
       accentColor: typeof data.accentColor === 'string' ? normalizeHex(data.accentColor) : null,
       paperColor: typeof data.paperColor === 'string' ? normalizeHex(data.paperColor) : null,
       inkColor: typeof data.inkColor === 'string' ? normalizeHex(data.inkColor) : null,

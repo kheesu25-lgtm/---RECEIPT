@@ -1,12 +1,13 @@
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { BackHandler, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { BackHandler, Linking, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { approxKrw } from './src/domain/approx.ts';
 import { setBilled, wonNote } from './src/domain/billed.ts';
 import { rateNote, rateUnit, wonOf } from './src/domain/rate.ts';
 import { countries, formatMoney } from './src/domain/countries.ts';
-import { Barcode } from './src/ui/Barcode.tsx';
+import { Barcode, TripBarcode } from './src/ui/Barcode.tsx';
+import { TripBarcodeEditor } from './src/ui/TripBarcodeEditor.tsx';
 import { BottomBar } from './src/ui/BottomBar.tsx';
 import { frameMargins, type Box } from './src/domain/frame.ts';
 import { defaultLayout, moveAnchor, type PhotoLayout } from './src/domain/layout.ts';
@@ -16,7 +17,7 @@ import { newRatingStamp, ratingOf, starsText } from './src/domain/rating.ts';
 import { defaultPageTotal, intoFrame, isWhole, WHOLE, type ReceiptFrame } from './src/domain/cut.ts';
 import { pendingOf, receiptsOf } from './src/domain/receipts.ts';
 import { ROLLCUT_FACE, rollcutFaces } from './src/domain/rollcut.ts';
-import { dayLabel, sectionLabel, startSection } from './src/domain/roll.ts';
+import { dayItems, dayLabel, sectionLabel, startSection } from './src/domain/roll.ts';
 import { MAX_MEMORIES, MAX_PACKING, type Mode, type SavedState } from './src/domain/saved.ts';
 import { dropTrip, listTrips, openTrip, pinnedTrip, startTrip, tripPhotoIds } from './src/domain/shelf.ts';
 import { newTape, type Tape } from './src/domain/tape.ts';
@@ -50,12 +51,11 @@ import { MyTopics } from './src/ui/TopicChips.tsx';
 import { MAX_MY_TOPICS } from './src/domain/topics.ts';
 import { RatingPicker } from './src/ui/RatingPicker.tsx';
 import { PageBody, pageLists, pagePlans, type PageData } from './src/ui/pages.tsx';
-import { PhotoControls, PhotoToolbar, Placed, PlacedPhoto, PreviewPhotoWork, usePhotos } from './src/ui/Photos.tsx';
+import { PhotoControls, PhotoToolbar, Placed, PlacedPhoto, TintControls, usePhotos } from './src/ui/Photos.tsx';
 import type { Photo, PhotoSource } from './src/ui/photoTypes.ts';
 import { HideMoney, Ink, Row, Rule, styles as receipt } from './src/ui/Receipt.tsx';
 // 확장자를 빼야 웹에서 saveImage.web.ts가 선택된다.
 import { captureImage, saveImage } from './src/ui/saveImage';
-import { SocialCropScreen, type SocialSource } from './src/ui/SocialCropScreen.tsx';
 import { chosenOf, defaultPick, SettlePicker } from './src/ui/SettlePicker.tsx';
 import { ScrollStyle } from './src/ui/ScrollStyle.tsx';
 import { Sheet } from './src/ui/Sheet.tsx';
@@ -63,9 +63,13 @@ import { Loading } from './src/ui/Loading.tsx';
 import { Splash } from './src/ui/Splash.tsx';
 import { stickerChoices } from './src/ui/stickerChoices.tsx';
 import { StickerScreen } from './src/ui/StickerScreen.tsx';
+import { ScheduleShare } from './src/ui/ScheduleShare.tsx';
+import { ExpenseShare } from './src/ui/ExpenseShare.tsx';
+import { ShareDateScreen } from './src/ui/ShareDateScreen.tsx';
+import { COMPACT_RECEIPT_MAX_WIDTH } from './src/ui/compactReceipt.ts';
 import { MarkerBar, MarkerLayer, TapeStrip, TapeToolbar } from './src/ui/Tapes.tsx';
 import { makeTheme, ThemeContext } from './src/ui/theme.ts';
-import { closeOpenRow, EventRow, PlanRow, timelineRows, type TimelineActions } from './src/ui/Timeline.tsx';
+import { closeOpenRow, EventRow, PlanRow, StoreNameRow, timelineRows, type TimelineActions } from './src/ui/Timeline.tsx';
 import { TopBar } from './src/ui/TopBar.tsx';
 import { useInputScroll } from './src/ui/useInputScroll.ts';
 import { TornEdge } from './src/ui/TornEdge.tsx';
@@ -86,13 +90,13 @@ const ROLL_TOP = 20;
 const SIDE = 32;
 
 type Menu =
-  | { type: 'edit' | 'add' | 'import' | 'share' | 'decor' | 'decorSettings' | 'title' | 'emoticon' | 'rating' | 'tripDates' }
+  | { type: 'edit' | 'add' | 'import' | 'share' | 'scheduleShare' | 'scheduleReceiptDates' | 'expenseShare' | 'decor' | 'decorSettings' | 'title' | 'emoticon' | 'rating' | 'tripDates' }
   | { type: 'entry'; kind: Kind; date: string; locked?: boolean }
   | { type: 'gacha'; date: string }
   | { type: 'dayName'; date: string }
   | { type: 'editRow'; plan: Plan; event?: undefined }
   | { type: 'editRow'; event: WalletEvent; plan?: undefined };
-type StageScreen = 'widget' | 'visits' | 'pre' | 'total';
+type StageScreen = 'widget' | 'visits' | 'pre' | 'total' | 'barcode';
 type ForwardScreen = StageScreen | 'stages' | 'receipt';
 
 export default function App() {
@@ -129,7 +133,9 @@ export default function App() {
         <ScrollStyle />
       </ThemeContext.Provider>
       <MyTopics.Provider value={topicsApi}>
-        <Main saved={saved} widgetRequest={widgetRequest} />
+        <TripBarcode.Provider value={saved.state.trip.barcodeText ?? ''}>
+          <Main saved={saved} widgetRequest={widgetRequest} />
+        </TripBarcode.Provider>
       </MyTopics.Provider>
       {starting && saved.ready && (
         <ThemeContext.Provider value={makeTheme(saved.state)}>
@@ -141,6 +147,7 @@ export default function App() {
 }
 
 function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSavedState>; widgetRequest: { id: number; kind: 'capture' | 'receipts' } }) {
+  const { width: viewportWidth } = useWindowDimensions();
   const { state, update, ready, notice, saveRestore } = store;
   const { mode, dotCell, events, trip } = state;
   const destination = trip.region ? `${country.name} · ${trip.region}` : country.name;
@@ -204,6 +211,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
   const inRoll = picked && rollIds.includes(picked) ? picked : startTab === 'all' ? startId : 'pre';
   const focus = view === 'now' ? 'now' : tab === 'all' ? inRoll : tab;
   const focusDate = focus.startsWith('day:') ? focus.slice(4) : '';
+  const shareDay = focusDate || (days.includes(now) ? now : days[0]);
   // 새 기록의 날짜: 보고 있는 날, 일차를 보고 있지 않으면 오늘
   const suggested = focusDate || now;
   // 접힌 사전비용 구역. 고르기 전에는 출발 전에만 펼친다.
@@ -213,71 +221,19 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
   // 공유 미리보기에 담을 범위: 'all', 'total', 'now', 'day:<날짜>'. null이면 편집 화면이다.
   const [share, setShare] = useState<string | null>(null);
   const preview = share !== null;
+  const scheduleReceipt = share === 'schedule-receipt';
+  const [scheduleReceiptDay, setScheduleReceiptDay] = useState<string | null>(null);
   const [withPending, setWithPending] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
-  const [socialSource, setSocialSource] = useState<SocialSource>();
-  const [socialRefreshing, setSocialRefreshing] = useState(false);
-  const [socialError, setSocialError] = useState('');
-  const [feedDay, setFeedDay] = useState<string>();
-  const capturedFeedDay = useRef<string | undefined>(undefined);
-  const socialRequest = useRef<'open' | 'mask' | 'feed'>('open');
-  const closeSocialCrop = () => {
-    setSocialSource(undefined);
-    setFeedDay(undefined);
-    capturedFeedDay.current = undefined;
-  };
-  const [previewPhotoWork, setPreviewPhotoWork] = useState(0);
-  const beginPreviewPhotoWork = useCallback(() => {
-    setPreviewPhotoWork((count) => count + 1);
-    let pending = true;
-    return () => {
-      if (!pending) return;
-      pending = false;
-      setPreviewPhotoWork((count) => count - 1);
-    };
-  }, []);
   // 공유용 미리보기에서 금액을 가릴지
   const [hideMoney, setHideMoney] = useState(false);
   // 갤러리 사진에 영수증을 붙이는 화면
   const [stickering, setStickering] = useState(false);
+  const [scheduleSticker, setScheduleSticker] = useState<{ name: string; uri: string; ratio: number }>();
   // 친구와 나눠 내는 화면
   const [friends, setFriends] = useState(false);
   const frame = useRef<ComponentRef<typeof View>>(null);
-
-  useEffect(() => {
-    if (!socialRefreshing || previewPhotoWork > 0) return;
-    let cancelled = false;
-    // 꾸밈 사진과 금액 설정이 원본 미리보기에 반영된 뒤 캡처한다.
-    let paint = requestAnimationFrame(() => {
-      paint = requestAnimationFrame(async () => {
-        try {
-          const { uri, width, height } = await captureImage(frame);
-          if (!(width > 0 && height > 0)) throw new Error('영수증 크기를 읽지 못했습니다');
-          if (!cancelled) {
-            capturedFeedDay.current = feedDay;
-            setSocialSource({ uri, ratio: width / height });
-          }
-        } catch {
-          if (!cancelled) {
-            if (socialRequest.current === 'mask') {
-              setHideMoney((current) => !current);
-              setSocialError('금액 숨기기를 적용하지 못했습니다. 다시 시도하세요.');
-            } else if (socialRequest.current === 'feed' && capturedFeedDay.current) {
-              setFeedDay(capturedFeedDay.current);
-              setSocialError('이 일차의 피드를 만들지 못했습니다. 다시 시도하세요.');
-            } else {
-              setFeedDay(undefined);
-              setSaveError('SNS 미리보기를 만들지 못했습니다');
-            }
-          }
-        } finally {
-          if (!cancelled) setSocialRefreshing(false);
-        }
-      });
-    });
-    return () => { cancelled = true; cancelAnimationFrame(paint); };
-  }, [socialRefreshing, previewPhotoWork, feedDay]);
 
   // 영수증의 폭과 구역별 높이. 구역은 틈 없이 이어져 높이를 더하면 위치가 된다.
   const [paperWidth, setPaperWidth] = useState(0);
@@ -302,6 +258,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
   // 형광펜을 켠 동안의 색과 칠하는 구역. null이면 꺼져 있다.
   const [marker, setMarker] = useState<{ color: number; at: string } | null>(null);
   const [drawing, setDrawing] = useState(false);
+  const [draggingPhoto, setDraggingPhoto] = useState(false);
   const decorating = marker !== null || editingDecor ||
     menu?.type === 'decor' || menu?.type === 'decorSettings' || menu?.type === 'emoticon' || menu?.type === 'rating';
   // 방금 칠한 줄들. 최근 것부터 지울 수 있다.
@@ -526,7 +483,8 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (atHome) return false;
+      if (atHome || menu?.type === 'scheduleShare' || menu?.type === 'expenseShare') return false;
+      if (saving && preview) return true;
       if (atStages && share === null) {
         if (!capturingFromStages) backFromStage();
         return true;
@@ -534,19 +492,20 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
       if (editing) setEditing(undefined);
       else if (viewing) setViewing(undefined);
       else if (gallery) setGallery(false);
+      else if (menu?.type === 'scheduleReceiptDates') setMenu({ type: 'share' });
       else if (menu) setMenu(undefined);
-      else if (socialSource) {
-        if (!socialRefreshing) closeSocialCrop();
-      }
-      else if (stickering) setStickering(false);
+      else if (stickering) { setStickering(false); setScheduleSticker(undefined); }
       else if (friends) setFriends(false);
-      else if (share !== null) setShare(null);
+      else if (share !== null) {
+        setShare(null);
+        if (share === 'schedule-receipt') setMenu({ type: 'scheduleReceiptDates' });
+      }
       else if (editingDecor || marker) quiet();
       else backFromReceipt();
       return true;
     });
     return () => listener.remove();
-  }, [atHome, atStages, stageScreen, capturingFromStages, viewing, gallery, menu, stickering, socialSource, socialRefreshing, friends, editing, share, editingDecor, marker]);
+  }, [atHome, atStages, stageScreen, capturingFromStages, viewing, gallery, menu, stickering, friends, editing, share, saving, preview, editingDecor, marker]);
 
   /** 내용 안에서 한 자리 위(-1)나 아래(1)로 옮긴 배치 */
   const stepped = (layout: PhotoLayout, section: string, step: -1 | 1): PhotoLayout => {
@@ -568,6 +527,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
         paper={{ width: paperWidth, above: heights.head ?? 0, height: heights[section] ?? 0 }}
         onSelect={() => setSelectedId(photo.id)}
         onChange={(layout) => setLayout(photo.id, layout)}
+        onDragTouch={setDraggingPhoto}
         onMeasure={(y, height) => photoBox.current.set(photo.id, { y, height })}
         readOnly={preview || !editingDecor || marker !== null}
       />
@@ -1228,7 +1188,8 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
     return first.length + second.length + pagePlans(data).length + photosOn('pre').length + tapesOn('pre').length + stampsOn('pre').length > 0;
   };
   const shownIds =
-    feedDay ? [`day:${feedDay}`]
+    scheduleReceipt ? rollIds.filter((id) => id.startsWith('day:') ? scheduleReceiptDay === null || id === `day:${scheduleReceiptDay}` :
+      scheduleReceiptDay === null && pagePlans(dataFor(id)).length > 0)
     : share === 'all' ? rollIds.filter((id) => id !== 'pre' || hasPre())
     : share !== null ? [share]
     : view === 'now' ? ['now']
@@ -1271,7 +1232,24 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
   };
   const closePreview = () => {
     setShare(null);
+    if (scheduleReceipt) setMenu({ type: 'scheduleReceiptDates' });
     if (!atStages && view === 'roll') jump(focus);
+  };
+  const openSticker = async () => {
+    if (saving) return;
+    if (!scheduleReceipt) { setStickering(true); return; }
+    setSaving(true);
+    setSaveError('');
+    try {
+      const { uri, width, height } = await captureImage(frame);
+      if (!(width > 0 && height > 0)) throw new Error('일정 영수증의 크기를 확인하지 못했습니다.');
+      setScheduleSticker({ name: '일정 영수증', uri, ratio: width / height });
+      setStickering(true);
+    } catch (problem) {
+      setSaveError(problem instanceof Error ? `사진에 붙일 이미지를 만들지 못했습니다 (${problem.message.slice(0, 80)})` : '사진에 붙일 이미지를 만들지 못했습니다');
+    } finally {
+      setSaving(false);
+    }
   };
   const save = async () => {
     setSaving(true);
@@ -1284,23 +1262,6 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
       setSaveError(`이미지를 저장하지 못했습니다${reason}`);
     }
     setSaving(false);
-  };
-
-  const canCropForSocial = !!share?.startsWith('day:');
-  const openSocialCrop = () => {
-    if (saving || socialRefreshing || !canCropForSocial) return;
-    setSaveError('');
-    setSocialError('');
-    socialRequest.current = 'open';
-    setSocialRefreshing(true);
-  };
-  const openDailyFeed = (date: string) => {
-    if (saving || socialRefreshing || share !== 'total' || !days.includes(date)) return;
-    setSaveError('');
-    setSocialError('');
-    socialRequest.current = 'feed';
-    setFeedDay(date);
-    setSocialRefreshing(true);
   };
 
   const deleteTrip = async (id: string) => {
@@ -1353,10 +1314,46 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
     );
   }
 
+  if (menu?.type === 'expenseShare') {
+    return (
+      <ThemeContext.Provider value={theme}>
+        <ExpenseShare days={days} dayNames={state.dayNames} events={events} currency={country.currency} tripTitle={trip.title}
+          onTotal={() => openPreview('total')} onClose={() => setMenu(atStages ? undefined : { type: 'share' })} />
+      </ThemeContext.Provider>
+    );
+  }
+
+  if (menu?.type === 'scheduleReceiptDates') {
+    const openScheduleReceipt = (date: string | null) => {
+      setScheduleReceiptDay(date);
+      openPreview('schedule-receipt');
+    };
+    return (
+      <ThemeContext.Provider value={theme}>
+        <ShareDateScreen title="일정 영수증 저장" onBack={() => setMenu({ type: 'share' })}>
+          <Chip label="전체 일정" selected onPress={() => openScheduleReceipt(null)} tall />
+          <Ink accessibilityRole="header" style={receipt.bold}>일자별 일정</Ink>
+          {days.map((day) => (
+            <Chip key={day} label={state.dayNames[day] ? `${state.dayNames[day]} · ${day}` : dayText(state.dayNames, days, day)} selected={false} onPress={() => openScheduleReceipt(day)} tall />
+          ))}
+        </ShareDateScreen>
+      </ThemeContext.Provider>
+    );
+  }
+
+  if (menu?.type === 'scheduleShare') {
+    return (
+      <ThemeContext.Provider value={theme}>
+        <ScheduleShare plans={state.plans} days={days} dayNames={state.dayNames} date={shareDay}
+          tripTitle={trip.title} onClose={() => setMenu({ type: 'share' })} />
+      </ThemeContext.Provider>
+    );
+  }
+
   if (atStages && !preview) {
     return (
       <ThemeContext.Provider value={theme}>
-        <EdgeBack key={stageScreen ?? 'stages'} enabled={!capturingFromStages && stageScreen !== 'pre' && stageScreen !== 'visits'}
+        <EdgeBack key={stageScreen ?? 'stages'} enabled={!capturingFromStages && stageScreen !== 'pre' && stageScreen !== 'visits' && stageScreen !== 'barcode'}
           onBack={backFromStage} onForward={onForward}>
         {stageScreen === 'pre' ? (
           <PreSetupPage
@@ -1388,7 +1385,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
         ) : stageScreen === 'total' ? (
           <TripSettlement currency={country.currency} events={events} trip={trip} dayNames={state.dayNames} memories={state.memories}
             dataFor={dataFor} actions={actionsFor(() => [], true)}
-            onBack={backFromStage} onShare={() => openPreview('total')}
+            onBack={backFromStage} onShare={() => setMenu({ type: 'expenseShare' })}
             onAddMemory={(text) => update((current) => current.memories.length >= MAX_MEMORIES ? {} : { memories: [...current.memories, { id: newId(), text }] })}
             onRemoveMemory={(id) => update((current) => ({ memories: current.memories.filter((m) => m.id !== id) }))}
             onSaveReview={(review, rating) => update((current) => {
@@ -1403,6 +1400,11 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
               visitPoints: point ? { ...current.visitPoints, [key]: point } : without(current.visitPoints, key),
             }))}
             onBack={backFromStage} />
+        ) : stageScreen === 'barcode' ? (
+          <TripBarcodeEditor value={trip.barcodeText} onBack={() => setStageScreen(undefined)} onSave={(text) => {
+            update((current) => ({ trip: { ...current.trip, barcodeText: text || undefined } }));
+            setStageScreen(undefined);
+          }} />
         ) : stageScreen === 'widget' ? (
           <WidgetPreview snapshot={widgetSnapshot(events, country.currency, theme)}
             capturing={capturingFromStages} notice={photoError}
@@ -1411,6 +1413,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
           period={trip.startDate ? `${trip.startDate} ~ ${trip.endDate}` : ''}
           capturing={capturingFromStages} notice={photoError}
           onBack={backFromStage} onOpen={openStage} onCapture={() => setShoot('stages')}
+          onBarcode={() => { setForwardScreens([]); setStageScreen('barcode'); }}
           onPreviewWidget={() => { setForwardScreens([]); setStageScreen('widget'); }} />}
         <StatusBar style="dark" />
         </EdgeBack>
@@ -1484,16 +1487,22 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
   }
 
   if (stickering) {
+    const selectedDay = share?.startsWith('day:') ? share.slice(4) : undefined;
+    const scope = share === 'all' ? 'whole' : selectedDay ? 'day' : 'any';
+    const choices = scheduleSticker ? [] : stickerChoices(state, photos, days, country.currency, selectedDay ?? suggested, scope);
     return (
       <ThemeContext.Provider value={theme}>
         <StickerScreen
-          choices={stickerChoices(state, photos, days, country.currency, share?.startsWith('day:') ? share.slice(4) : suggested)}
+          choices={choices}
+          fixedImage={scheduleSticker}
+          fixedChoice={scope === 'whole'}
           hideMoney={hideMoney}
-          onHideMoney={() => setHideMoney((on) => !on)}
+          onHideMoney={scheduleSticker ? undefined : () => setHideMoney((on) => !on)}
           onClose={() => {
             // 영수증 화면을 다시 그리므로 공유 미리보기는 닫는다.
             setStickering(false);
-            closePreview();
+            setScheduleSticker(undefined);
+            if (!scheduleReceipt) closePreview();
           }}
         />
       </ThemeContext.Provider>
@@ -1504,10 +1513,10 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
 
   const section = (id: string, index: number) => {
     const data = dataFor(id);
-    const own = photosOn(id);
-    const tapes = tapesOn(id);
+    const own = scheduleReceipt ? [] : photosOn(id);
+    const tapes = scheduleReceipt ? [] : tapesOn(id);
     const anchors = anchorsOn(id);
-    const stamps = stampsOn(id);
+    const stamps = scheduleReceipt ? [] : stampsOn(id);
     const inlineAt = (layout: PhotoLayout, anchor: string) => layout.placement === 'inline' && anchorOf(layout, anchors) === anchor;
     // 글 사이에 넣은 사진과 이모티콘
     const photosAt = (anchor: string) => [
@@ -1518,6 +1527,12 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
     const folded = id === 'pre' && !preview && !preOpen;
     const holdsSelected = own.some((p) => p.id === selectedId) || [...tapes, ...stamps].some(([key]) => key === selectedId);
     const date = id.startsWith('day:') ? id.slice(4) : '';
+    const scheduleContent = () => {
+      const items = dayItems(events, state.plans, date, country.currency).filter((item) =>
+        item.kind === 'plan' || (item.event.kind === 'spend' && !!item.event.memo?.trim()));
+      return date ? timelineRows(items, actions, (event, timed) => <StoreNameRow event={event} timed={timed} />)
+        : pagePlans(data).map((plan) => <PlanRow key={plan.id} plan={plan} actions={actions} date={plan.date.slice(5)} />);
+    };
     // 아래로 삐져나온 사진이 다음 구역에 가리지 않도록 위 구역을 앞에 둔다.
     const zIndex = marker?.at === id ? 101 : holdsSelected ? 100 : shownIds.length - index;
 
@@ -1533,12 +1548,12 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
             onPress={() => setPreChoice(!preOpen)}
             style={styles.preToggle}
           >
-            <Ink style={[receipt.title, styles.preTitle, { color: theme.accent }]}>사전비용{preview ? '' : folded ? ' ▸' : ' ▾'}</Ink>
+            <Ink style={[receipt.title, styles.preTitle, { color: theme.accent }]}>{scheduleReceipt ? '출발 전' : `사전비용${preview ? '' : folded ? ' ▸' : ' ▾'}`}</Ink>
           </Pressable>
         ) : (
           <>
             <Ink style={[receipt.title, { color: theme.accent }]}>
-              {date ? dayLabel(days, date) : sectionLabel(id, days)}
+              {date ? dayLabel(days, date) : scheduleReceipt ? '여행 마무리' : sectionLabel(id, days)}
             </Ink>
             {!!date && (
               <Pressable
@@ -1550,7 +1565,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
                 <Ink style={receipt.center}>{dayText(state.dayNames, days, date)}</Ink>
               </Pressable>
             )}
-            {id === 'total' && <Ink style={receipt.center}>총 여행 경비</Ink>}
+            {id === 'total' && !scheduleReceipt && <Ink style={receipt.center}>총 여행 경비</Ink>}
           </>
         )}
         {folded ? (
@@ -1560,7 +1575,11 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
         ) : (
           <>
             {photosAt('top')}
-            <PageBody
+            {scheduleReceipt ? <>
+              {scheduleContent()}
+              {photosAt('records')}
+              {photosAt('totals')}
+            </> : <PageBody
               {...data}
               entries={(list) => list.map((e) => (
                 <EventRow key={e.id} event={e} actions={actions} dated={id === 'pre'} timed={list.some((item) => !!item.time)} />
@@ -1572,7 +1591,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
                   <PlanRow key={plan.id} plan={plan} actions={actions} date={plan.date.slice(5)} />
                 ))
               }
-            />
+            />}
             {photosAt('bottom')}
             {own.filter((p) => layoutOf(p.id).placement === 'float').map(placed)}
             {tapes.map(placedTape)}
@@ -1597,13 +1616,14 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
     );
   };
 
+  const previewPaperWidth = share === 'total' ? Math.min(COMPACT_RECEIPT_MAX_WIDTH, (viewportWidth - 28) * 0.88) : paperWidth;
   const frameStyle = preview
     ? margins && {
-        width: paperWidth * (1 + margins.left + margins.right),
-        paddingLeft: paperWidth * margins.left,
-        paddingRight: paperWidth * margins.right,
-        paddingTop: paperWidth * margins.top,
-        paddingBottom: paperWidth * margins.bottom,
+        width: previewPaperWidth * (1 + margins.left + margins.right),
+        paddingLeft: previewPaperWidth * margins.left,
+        paddingRight: previewPaperWidth * margins.right,
+        paddingTop: previewPaperWidth * margins.top,
+        paddingBottom: previewPaperWidth * margins.bottom,
         // 배경색을 두지 않아 종이 바깥과 삐져나온 사진 둘레가 투명하게 저장된다.
       }
     : styles.editFrame;
@@ -1617,7 +1637,6 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
   const removable = days.length > 1 &&
     pageLists(lastData).first.length + pageLists(lastData).second.length + pagePlans(lastData).length +
     photosOn(`day:${lastDay}`).length + tapesOn(`day:${lastDay}`).length + stampsOn(`day:${lastDay}`).length === 0;
-  const shareDay = focusDate || (days.includes(now) ? now : days[0]);
   const lastId = shownIds[shownIds.length - 1];
   // 마지막 구역도 화면 위쪽까지 올릴 수 있게 아래를 비운다.
   const tail = preview || view === 'now' || tab !== 'all' ? 0 : Math.max(0, viewport - (heights[lastId] ?? 0) - (heights.foot ?? 0) - 40);
@@ -1625,12 +1644,10 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
   return (
     <ThemeContext.Provider value={theme}>
       <MyEmoticons.Provider value={state.myEmoticons}>
-      <EdgeBack enabled={view === 'roll' && !menu && !preview && !viewing && !gallery && !decorating && !socialSource}
+      <EdgeBack enabled={view === 'roll' && !menu && !preview && !viewing && !gallery && !decorating}
         onBack={backFromReceipt}>
       <View
         style={[styles.screen, { backgroundColor: theme.screen }]}
-        aria-hidden={!!socialSource}
-        pointerEvents={socialSource ? 'none' : 'auto'}
         {...(Platform.OS === 'web' ? { onPointerDown: closeOpenRow } : { onTouchStart: closeOpenRow })}
       >
         {!preview && (
@@ -1661,7 +1678,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
           }}
           onContentSizeChange={applyJump}
           // 웹은 touchAction이 스크롤을 막는다. 스크롤을 끄면 스크롤바가 사라져 종이 폭이 달라진다.
-          scrollEnabled={Platform.OS === 'web' || !drawing}
+          scrollEnabled={Platform.OS === 'web' || (!drawing && !draggingPhoto)}
         >
           {!preview && (!!notice || !!photoError) && (
             <View style={[panel, styles.padded]}>
@@ -1688,10 +1705,9 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
             </View>
           )}
 
-          <PreviewPhotoWork.Provider value={preview ? beginPreviewPhotoWork : null}>
           <HideMoney.Provider value={preview && hideMoney}>
             <View ref={frame} collapsable={false} style={frameStyle}>
-              <View style={preview ? { width: paperWidth } : styles.sheet}>
+              <View style={preview ? { width: previewPaperWidth } : styles.sheet}>
                 <View style={{ backgroundColor: theme.paper }} onLayout={(e) => setPaperWidth(e.nativeEvent.layout.width)}>
                   <View style={styles.head} onLayout={(e) => measure('head', e.nativeEvent.layout.height)}>
                     <Ink style={[receipt.title, { color: theme.accent }]}>RECEIPT CUT</Ink>
@@ -1723,11 +1739,10 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
                     <Barcode />
                   </View>
                 </View>
-                <TornEdge width={paperWidth} color={theme.paper} />
+                <TornEdge width={preview ? previewPaperWidth : paperWidth} color={theme.paper} />
               </View>
             </View>
           </HideMoney.Provider>
-          </PreviewPhotoWork.Provider>
           <View style={{ height: tail }} />
         </ScrollView>
 
@@ -1735,16 +1750,14 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
           <View style={[styles.bar, { backgroundColor: theme.paper, borderColor: theme.accent }]}>
             <Ink muted style={receipt.center}>종이 바깥은 투명한 PNG로 저장됩니다</Ink>
             {!!saveError && <Ink style={[receipt.center, { color: theme.error }]}>{saveError}</Ink>}
-            {hideMoney && shownIds.some((id) => photosOn(id).length > 0) && (
+            {!scheduleReceipt && hideMoney && shownIds.some((id) => photosOn(id).length > 0) && (
               <Ink muted style={receipt.center}>넣은 사진에 찍힌 금액은 가려지지 않으니 확인하세요.</Ink>
             )}
-            <View pointerEvents={saving || socialRefreshing ? 'none' : 'auto'} style={styles.chips}>
-              <Chip label="금액 숨기기" selected={hideMoney} onPress={() => setHideMoney((on) => !on)} />
-              <Chip label="예정 일정 포함" selected={withPending} onPress={() => setWithPending((on) => !on)} />
+            <View pointerEvents={saving ? 'none' : 'auto'} style={styles.chips}>
+              {!scheduleReceipt && <Chip label="금액 숨기기" selected={hideMoney} onPress={() => setHideMoney((on) => !on)} />}
+              {!scheduleReceipt && <Chip label="예정 일정 포함" selected={withPending} onPress={() => setWithPending((on) => !on)} />}
               <Chip label={saving ? '저장 중…' : '이미지 저장'} selected onPress={() => !saving && save()} />
-              {canCropForSocial && <Chip label={socialRefreshing ? 'SNS 미리보기 준비 중…' : 'SNS용으로 자르기'} selected={false} onPress={openSocialCrop} />}
-              {share === 'total' && <Chip label={socialRefreshing ? '피드 준비 중…' : '일자별 피드 만들기'} selected={false} onPress={() => openDailyFeed(days[0])} />}
-              <Chip label="스티커로 붙여넣기" selected={false} onPress={() => setStickering(true)} />
+              <Chip label="스티커로 붙여넣기" selected={false} onPress={() => { void openSticker(); }} />
               <Chip label="돌아가기" selected={false} onPress={closePreview} />
             </View>
           </View>
@@ -2043,7 +2056,9 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
             {view === 'now' && <Chip label="지금까지 정산" selected onPress={() => openPreview('now')} />}
             <Chip label={`선택한 하루 (${dayLabel(days, shareDay)})`} selected={view === 'roll'} onPress={() => openPreview(`day:${shareDay}`)} />
             <Chip label="전체 여행" selected={false} onPress={() => openPreview('all')} />
-            <Chip label="최종 경비" selected={false} onPress={() => openPreview('total')} />
+            <Chip label="일정 영수증 저장" selected={false} onPress={() => setMenu({ type: 'scheduleReceiptDates' })} />
+            <Chip label="소비" selected={false} onPress={() => setMenu({ type: 'expenseShare' })} />
+            <Chip label="일정" selected={false} onPress={() => setMenu({ type: 'scheduleShare' })} />
           </Sheet>
         )}
         {menu?.type === 'tripDates' && (
@@ -2130,6 +2145,9 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
                 onPick={(target, color) => update(() => ({ [target]: color }))}
               />
             )}
+            {mode === 'color' && (
+              <TintControls tint={state.photoTint} onChange={(tint) => update(() => ({ photoTint: tint }))} />
+            )}
           </Sheet>
         )}
         {gallery && (
@@ -2200,25 +2218,6 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
         )}
         <StatusBar style="dark" />
       </View>
-      {socialSource && (
-        <View style={[StyleSheet.absoluteFill, { zIndex: 201 }]} accessibilityViewIsModal>
-          <SocialCropScreen
-            source={socialSource}
-            name={`receipt-cut-${feedDay ?? (share ?? 'all').replace('day:', '')}`}
-            dailyFeed={feedDay ? { selected: feedDay, days, onDay: openDailyFeed } : undefined}
-            hideMoney={hideMoney}
-            refreshing={socialRefreshing}
-            refreshError={socialError}
-            onHideMoney={() => {
-              setSocialError('');
-              socialRequest.current = 'mask';
-              setSocialRefreshing(true);
-              setHideMoney((current) => !current);
-            }}
-            onClose={closeSocialCrop}
-          />
-        </View>
-      )}
       </EdgeBack>
       </MyEmoticons.Provider>
     </ThemeContext.Provider>

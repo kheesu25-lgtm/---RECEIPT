@@ -13,7 +13,7 @@ const stages = [
   { id: 'total', label: '여행 후', title: '총 정산', detail: '여행 전체 경비와 남은 현금' },
 ] as const;
 
-export function TripStages({ title, destination, period, capturing, notice, onBack, onOpen, onCapture, onPreviewWidget }: {
+export function TripStages({ title, destination, period, capturing, notice, onBack, onOpen, onCapture, onPreviewWidget, onBarcode }: {
   title?: string;
   destination: string;
   period: string;
@@ -23,6 +23,7 @@ export function TripStages({ title, destination, period, capturing, notice, onBa
   onOpen: (stage: TripStage) => void;
   onCapture: () => void;
   onPreviewWidget: () => void;
+  onBarcode: () => void;
 }) {
   const theme = useTheme();
   return (
@@ -54,6 +55,14 @@ export function TripStages({ title, destination, period, capturing, notice, onBa
             <View style={styles.rowText}>
               <Ink style={styles.title}>동선 보기</Ink>
               <Ink muted>영수증으로 남긴 방문 순서와 시각</Ink>
+            </View>
+            <Ink style={{ color: theme.accent }}>›</Ink>
+          </Pressable>
+          <Pressable accessibilityRole="button" disabled={capturing} onPress={onBarcode}
+            style={({ pressed }) => [styles.visits, { opacity: pressed ? 0.65 : 1 }]}>
+            <View style={styles.rowText}>
+              <Ink style={styles.title}>바코드 생성하기</Ink>
+              <Ink muted>이 여행의 영수증에 공통 적용</Ink>
             </View>
             <Ink style={{ color: theme.accent }}>›</Ink>
           </Pressable>

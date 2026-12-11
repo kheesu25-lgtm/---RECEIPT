@@ -16,7 +16,7 @@ export type StickerChoice = { source: string; name: string; render: () => ReactN
 
 /** 전체 여행 요약, 하루 영수증과 오린 영수증 조각의 목록. */
 export function stickerChoices(
-  state: SavedState, photos: readonly Photo[], days: readonly string[], currency: string, focusDate: string,
+  state: SavedState, photos: readonly Photo[], days: readonly string[], currency: string, focusDate: string, scope: 'whole' | 'day' | 'any',
 ): StickerChoice[] {
   const yen = (value: number) => formatMoney(value, currency);
   const spends = state.events.flatMap((e) =>
@@ -37,7 +37,9 @@ export function stickerChoices(
     }];
   });
 
-  const dates = first([...new Set(spends.map((e) => e.date))].filter((d) => days.includes(d)).map((date) => ({ date })));
+  const spendDates = spends.map((e) => e.date);
+  if (scope === 'day') spendDates.push(focusDate);
+  const dates = first([...new Set(spendDates)].filter((d) => days.includes(d)).map((date) => ({ date })));
   const daily = dates.map(({ date }): StickerChoice => {
     const list = spends.filter((e) => e.date === date && myShareOf(e) !== 0);
     const total = spentOf(daySummary(state.events, currency, date).today);
@@ -56,6 +58,7 @@ export function stickerChoices(
       ),
     };
   });
+  if (scope === 'day') return [...daily, ...cuts];
 
   const totals = runWallet(state.events);
   const wallet = totals.get(currency);
@@ -82,5 +85,5 @@ export function stickerChoices(
     ),
   };
 
-  return [...daily, whole, ...cuts];
+  return scope === 'whole' ? [whole] : [...daily, whole, ...cuts];
 }

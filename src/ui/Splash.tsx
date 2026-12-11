@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, PanResponder, Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { ROLLCUT } from '../domain/rollcut.ts';
-import { Barcode } from './Barcode.tsx';
+import { TextBarcode } from './Barcode.tsx';
+import { DEFAULT_BARCODE_TEXT } from '../domain/barcode.ts';
 import { mono } from './Chip.tsx';
 import { Ink, Rule, styles as receipt } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
@@ -74,7 +75,7 @@ export function Splash({ onDone }: { onDone: () => void }) {
               <Ink style={styles.rollcut}>{ROLLCUT}</Ink>
               <Ink muted style={receipt.center}>영수증을 아래로 당겨 시작</Ink>
               <Rule />
-              <Barcode />
+              <TextBarcode text={DEFAULT_BARCODE_TEXT} availableWidth={width - PAPER_PADDING * 2} />
             </View>
             <TornEdge width={width} color={theme.paper} />
           </Animated.View>
@@ -83,6 +84,8 @@ export function Splash({ onDone }: { onDone: () => void }) {
     </View>
   );
 }
+
+const PAPER_PADDING = 20;
 
 const styles = StyleSheet.create({
   screen: { ...StyleSheet.absoluteFill, justifyContent: 'center', padding: 32, zIndex: 100 },
@@ -93,6 +96,6 @@ const styles = StyleSheet.create({
   feed: { position: 'absolute', top: 0, left: 0, right: 0 },
   feedEdge: { position: 'absolute', top: 8, left: 0, right: 0 },
   topEdge: { position: 'absolute', top: -7, left: 0, right: 0, transform: [{ scaleY: -1 }] },
-  paper: { paddingHorizontal: 20, paddingTop: 28, paddingBottom: 34, gap: 8 },
+  paper: { paddingHorizontal: PAPER_PADDING, paddingTop: 28, paddingBottom: 34, gap: 8 },
   rollcut: { alignSelf: 'center', fontFamily: mono, fontSize: 30, lineHeight: 40, marginVertical: 24 },
 });

@@ -29,7 +29,7 @@ export function tripPhotoIds(state: SavedState, allIds: readonly string[]): stri
 export function isBlank(record: TripRecord, photoCount: number): boolean {
   const { trip } = record;
   return photoCount === 0 && !trip.title && !trip.region && !trip.startDate && !trip.endDate &&
-    record.events.length === 0 && record.plans.length === 0 && record.members.length === 0 && record.packing.length === 0 && record.memories.length === 0 && !trip.review && !trip.rating &&
+    record.events.length === 0 && record.plans.length === 0 && record.members.length === 0 && record.packing.length === 0 && record.memories.length === 0 && !trip.review && !trip.rating && !trip.barcodeText &&
     [record.dayNames, record.cuts, record.tapes, record.stamps].every((map) => Object.keys(map).length === 0);
 }
 

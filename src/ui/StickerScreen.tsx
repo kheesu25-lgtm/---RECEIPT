@@ -18,13 +18,16 @@ const bound = (value: number) => Math.min(1, Math.max(0, value));
 
 type Props = {
   choices: readonly StickerChoice[];
+  fixedChoice?: boolean;
+  fixedImage?: BackgroundPhoto & { name: string };
+  paperWidth?: number;
   hideMoney: boolean;
-  onHideMoney: () => void;
+  onHideMoney?: () => void;
   onClose: () => void;
 };
 
 /** 갤러리 사진과 고른 영수증을 한 장의 이미지로 합성한다. */
-export function StickerScreen({ choices, hideMoney, onHideMoney, onClose }: Props) {
+export function StickerScreen({ choices, fixedChoice, fixedImage, paperWidth: artWidth = STICKER_WIDTH, hideMoney, onHideMoney, onClose }: Props) {
   const theme = useTheme();
   const window = useWindowDimensions();
   const [source, setSource] = useState<string>();
@@ -42,17 +45,18 @@ export function StickerScreen({ choices, hideMoney, onHideMoney, onClose }: Prop
   const [saveError, setSaveError] = useState('');
   const frame = useRef<ComponentRef<typeof View>>(null);
   const mounted = useRef(false);
-  const fromGallery = source === 'gallery' && !!galleryReceipt;
-  const chosen = fromGallery ? undefined : choices.find((c) => c.source === source) ?? choices[0];
-  const hasSticker = fromGallery || !!chosen;
-  const artKey = fromGallery ? galleryReceipt?.uri : chosen?.source;
+  const fromGallery = !fixedChoice && source === 'gallery' && !!galleryReceipt;
+  const receiptImage = fixedImage ?? (fromGallery ? galleryReceipt : undefined);
+  const chosen = receiptImage ? undefined : choices.find((c) => c.source === source) ?? choices[0];
+  const hasSticker = !!receiptImage || !!chosen;
+  const artKey = receiptImage?.uri ?? chosen?.source;
   const width = photo ? Math.min(320, window.width - 24, 580 * photo.ratio) : 0;
   const height = photo ? width / photo.ratio : 0;
   const radians = angle * Math.PI / 180;
   const sin = Math.abs(Math.sin(radians));
   const cos = Math.abs(Math.cos(radians));
-  const paperWidth = STICKER_WIDTH * cos + stickerHeight * sin;
-  const paperHeight = STICKER_WIDTH * sin + stickerHeight * cos;
+  const paperWidth = artWidth * cos + stickerHeight * sin;
+  const paperHeight = artWidth * sin + stickerHeight * cos;
   const scale = stickerHeight ? Math.min(width * size / STICKER_WIDTH, width / paperWidth, height * 0.92 / paperHeight) : 1;
   const stickerWidth = paperWidth * scale;
   const stickerDisplayHeight = paperHeight * scale;
@@ -105,7 +109,7 @@ export function StickerScreen({ choices, hideMoney, onHideMoney, onClose }: Prop
   });
 
   const choosePhoto = async (target: 'background' | 'receipt') => {
-    if (picking || saving) return;
+    if (picking || saving || ((fixedChoice || fixedImage) && target === 'receipt')) return;
     setPicking(target);
     setSaveError('');
     try {
@@ -129,7 +133,7 @@ export function StickerScreen({ choices, hideMoney, onHideMoney, onClose }: Prop
   };
 
   const save = async () => {
-    if (!loaded || !hasSticker || !stickerHeight || (fromGallery && !receiptLoaded) || saving || picking) return;
+    if (!loaded || !hasSticker || !stickerHeight || (receiptImage && !receiptLoaded) || saving || picking) return;
     setSaving(true);
     setSaveError('');
     try {
@@ -155,23 +159,27 @@ export function StickerScreen({ choices, hideMoney, onHideMoney, onClose }: Prop
             />
           </View>
           <View style={[styles.sourceGroup, { backgroundColor: theme.paper, borderColor: theme.muted }]}>
-            <Ink accessibilityRole="header" style={receipt.text}>붙일 영수증</Ink>
-            <Chip
-              label={picking === 'receipt' ? '영수증 불러오는 중…' : '갤러리에서 영수증 선택'}
-              selected={fromGallery}
-              onPress={() => choosePhoto('receipt')}
-              tall
-            />
-            {choices.length > 0 && (
-              <View style={styles.choices}>
-                {choices.map((c) => (
-                  <Chip key={c.source} label={c.name} selected={c === chosen} onPress={() => {
-                    if (saving || source === c.source || c === chosen) return;
-                    setStickerHeight(0);
-                    setSource(c.source);
-                  }} />
-                ))}
-              </View>
+            <Ink accessibilityRole="header" style={receipt.text}>붙일 내용</Ink>
+            {fixedChoice || fixedImage ? <Ink style={receipt.text}>{fixedImage?.name ?? chosen?.name}</Ink> : (
+              <>
+                <Chip
+                  label={picking === 'receipt' ? '영수증 불러오는 중…' : '갤러리에서 영수증 선택'}
+                  selected={fromGallery}
+                  onPress={() => choosePhoto('receipt')}
+                  tall
+                />
+                {choices.length > 0 && (
+                  <View style={styles.choices}>
+                    {choices.map((c) => (
+                      <Chip key={c.source} label={c.name} selected={c === chosen} onPress={() => {
+                        if (saving || source === c.source || c === chosen) return;
+                        setStickerHeight(0);
+                        setSource(c.source);
+                      }} />
+                    ))}
+                  </View>
+                )}
+              </>
             )}
           </View>
         </View>
@@ -198,15 +206,16 @@ export function StickerScreen({ choices, hideMoney, onHideMoney, onClose }: Prop
                 pointerEvents="none"
                 onLayout={(event) => setStickerHeight(event.nativeEvent.layout.height)}
                 style={[styles.art, {
-                  left: (stickerWidth - STICKER_WIDTH) / 2,
+                  width: artWidth,
+                  left: (stickerWidth - artWidth) / 2,
                   top: (stickerDisplayHeight - stickerHeight) / 2,
                   transform: [{ rotate: `${angle}deg` }, { scale }],
                 }]}
               >
-                {fromGallery && galleryReceipt ? (
+                {receiptImage ? (
                   <Image
-                    source={{ uri: galleryReceipt.uri }}
-                    style={{ width: STICKER_WIDTH, height: STICKER_WIDTH / galleryReceipt.ratio }}
+                    source={{ uri: receiptImage.uri }}
+                    style={{ width: artWidth, height: artWidth / receiptImage.ratio }}
                     resizeMode="stretch"
                     onLoad={() => setReceiptLoaded(true)}
                     onError={() => setSaveError('영수증 이미지를 표시하지 못했습니다')}
@@ -245,8 +254,8 @@ export function StickerScreen({ choices, hideMoney, onHideMoney, onClose }: Prop
         {hideMoney && photo && <Ink muted style={receipt.center}>배경 사진이나 영수증 이미지에 찍힌 금액은 저장 전에 확인하세요.</Ink>}
         {!!saveError && <Ink style={[receipt.center, { color: theme.error }]}>{saveError}</Ink>}
         <View style={styles.chips}>
-          <Chip label="금액 숨기기" selected={hideMoney} onPress={() => { if (!saving) onHideMoney(); }} />
-          {loaded && hasSticker && stickerHeight > 0 && (!fromGallery || receiptLoaded) && (
+          {onHideMoney && <Chip label="금액 숨기기" selected={hideMoney} onPress={() => { if (!saving) onHideMoney(); }} />}
+          {loaded && hasSticker && stickerHeight > 0 && (!receiptImage || receiptLoaded) && (
             <Chip label={saving ? '저장 중…' : '사진에 붙여 저장'} selected onPress={save} />
           )}
           <Chip label="돌아가기" selected={false} onPress={() => { if (!saving) onClose(); }} />
@@ -267,6 +276,6 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, paddingHorizontal: 12 },
   canvas: { position: 'relative', overflow: 'hidden' },
   sticker: { position: 'absolute' },
-  art: { position: 'absolute', width: STICKER_WIDTH },
+  art: { position: 'absolute' },
   bar: { borderTopWidth: 2, padding: 10, gap: 6 },
 });

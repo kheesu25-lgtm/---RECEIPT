@@ -24,6 +24,7 @@
     "fast-png": "^8.0.0",
     "fflate": "^0.8.4",
     "html2canvas-pro": "^2.6.6",
+    "jsbarcode": "^3.12.3",
     "leaflet": "^1.9.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",

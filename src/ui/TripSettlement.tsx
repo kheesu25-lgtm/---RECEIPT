@@ -2,15 +2,15 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { formatMoney } from '../domain/countries.ts';
-import { dayItems, dayLabel } from '../domain/roll.ts';
+import { dayLabel } from '../domain/roll.ts';
 import type { Memory } from '../domain/saved.ts';
 import { buildStatement, toCsv, toHtml } from '../domain/statement.ts';
 import { toXlsx } from '../domain/xlsx.ts';
-import { myShareOf } from '../domain/split.ts';
 import { topicLabel, topicTotals, topicWayText } from '../domain/topics.ts';
-import { daySummary, spentOf, type Trip } from '../domain/trip.ts';
+import type { Trip } from '../domain/trip.ts';
 import type { WalletEvent } from '../domain/types.ts';
 import { exportBytes, exportPdf } from './exportFile';
+import { DayExpenseRows } from './DayExpenseRows.tsx';
 import { PageBody, type PageData } from './pages.tsx';
 import { Ink, Row, Rule, styles as receipt } from './Receipt.tsx';
 import { topPad } from './safeTop.ts';
@@ -50,10 +50,6 @@ export function TripSettlement({ currency, events, trip, dayNames, memories, dat
   );
   const sectionTitle = (label: string) =>
     <Ink accessibilityRole="header" style={[receipt.title, { color: theme.accent }]}>{label}</Ink>;
-  const signedAmount = (amount: number) => {
-    const value = formatMoney(Math.abs(amount), currency);
-    return amount === 0 ? value : `${amount > 0 ? '+' : '−'} ${value}`;
-  };
 
   const taxFree = events
     .flatMap((e) => (e.kind === 'spend' && e.taxFree && !e.prepaid && e.currency === currency ? [e] : []))
@@ -77,7 +73,7 @@ export function TripSettlement({ currency, events, trip, dayNames, memories, dat
       <View style={[styles.header, { backgroundColor: theme.paper, borderColor: theme.accent }]}>
         <View style={styles.headerActions}>
           <Pressable accessibilityRole="button" onPress={onBack} style={styles.action}><Ink>‹ 나의 여행</Ink></Pressable>
-          <Pressable accessibilityRole="button" onPress={onShare} style={styles.action}><Ink>최종 경비 공유</Ink></Pressable>
+          <Pressable accessibilityRole="button" onPress={onShare} style={styles.action}><Ink>경비 공유</Ink></Pressable>
         </View>
         {sectionTitle('총 정산')}
         {!!total.trip.title && <Ink muted style={receipt.center}>{total.trip.title}</Ink>}
@@ -116,26 +112,14 @@ export function TripSettlement({ currency, events, trip, dayNames, memories, dat
         </View>
         <View style={[styles.paper, { backgroundColor: theme.paper }]}>
           {sectionTitle('일자별 상세 내역')}
-          {total.days.map((date) => {
-            const transactions = dayItems(total.events, [], date, currency)
-              .flatMap((item) => item.kind === 'event' && item.event.kind !== 'reexchange' ? [item.event] : []);
-            const subtotal = spentOf(daySummary(total.events, currency, date).today);
-            return (
+          {total.days.map((date) => (
               <View key={date} style={styles.day}>
                 <Rule />
                 {sectionTitle(dayLabel(total.days, date))}
                 <Ink muted style={receipt.center}>{date}</Ink>
-                {transactions.map((event) => {
-                  const label = event.kind === 'spend'
-                    ? `${event.memo?.trim() || '지출'} · ${event.method === 'cash' ? '현금' : '카드'}`
-                    : event.kind === 'exchange' ? '환전' : '가져간 현금';
-                  const amount = event.kind === 'spend' ? -myShareOf(event) : event.amount;
-                  return <Row key={event.id} label={label} value={signedAmount(amount)} />;
-                })}
-                <Row label="하루 소계" value={signedAmount(-subtotal)} bold />
+                <DayExpenseRows events={total.events} date={date} currency={currency} />
               </View>
-            );
-          })}
+          ))}
         </View>
         <TripWrapUp currency={currency} taxFree={taxFree} memories={memories} review={trip.review ?? ''} rating={trip.rating ?? 0}
           onAddMemory={onAddMemory} onRemoveMemory={onRemoveMemory} onSaveReview={onSaveReview}

@@ -234,7 +234,9 @@ export function PlanRow({ plan, actions, date, timed }: {
  * 종이 왼쪽 여백에서 일정끼리 점을 찍고 점선으로 잇는다. 첫 일정부터 마지막 일정까지 선이 지나간다.
  * 점은 속이 빈 동그라미이고, 완료한 일정은 속을 채운다.
  */
-function Gutter({ dot, done, above, below }: { dot: boolean; done: boolean; above: boolean; below: boolean }) {
+export function ScheduleGutter({ dot, done, above, below, gap = 12 }: {
+  dot: boolean; done: boolean; above: boolean; below: boolean; gap?: number;
+}) {
   const theme = useTheme();
   // 점과 선의 가운데가 같은 화면 픽셀에 오도록 점은 짝수, 선은 짝수 두께로 한다.
   const DOT = 10;
@@ -243,12 +245,12 @@ function Gutter({ dot, done, above, below }: { dot: boolean; done: boolean; abov
   return (
     <View pointerEvents="none" style={styles.gutter}>
       {(above || below) && (
-        // 점선으로 그린 상자의 가운데만 잘라 보여 주고, 기록 사이 틈(12)도 이어 준다.
+        // 점선으로 그린 상자의 가운데만 잘라 보여 주고, 기록 사이 틈도 이어 준다.
         <View
           style={{
             position: 'absolute', overflow: 'hidden', left: (DOT - LINE) / 2, width: LINE,
-            top: above ? -12 : CENTER + DOT / 2,
-            ...(below ? { bottom: -12 } : { height: CENTER - DOT / 2 + 12 }),
+            top: above ? -gap : CENTER + DOT / 2,
+            ...(below ? { bottom: -gap } : { height: CENTER - DOT / 2 + gap }),
           }}
         >
           <View style={{ position: 'absolute', top: -4, bottom: -4, left: 0, width: 6, borderWidth: LINE, borderStyle: 'dashed', borderColor: theme.accent }} />
@@ -266,7 +268,13 @@ function Gutter({ dot, done, above, below }: { dot: boolean; done: boolean; abov
   );
 }
 /** 하루의 일정과 기록. 줄마다 왼쪽 여백에 일정 점과 선을 그리려고 한 줄씩 감싼다. */
-export function timelineRows(items: readonly Item[], actions: TimelineActions): ReactNode {
+export function StoreNameRow({ event, timed }: { event: WalletEvent; timed: boolean }) {
+  return event.kind === 'spend' && event.memo?.trim()
+    ? <Line name={event.memo.trim()} time={timed ? event.time ?? '' : undefined} readOnly />
+    : null;
+}
+
+export function timelineRows(items: readonly Item[], actions: TimelineActions, renderEvent?: (event: WalletEvent, timed: boolean) => ReactNode): ReactNode {
   const timed = items.some((item) => !!(item.kind === 'plan' ? item.plan.time : item.event.time));
   const planAt = items.map((item, i) => (item.kind === 'plan' ? i : -1)).filter((i) => i >= 0);
   const first = planAt[0] ?? -1;
@@ -277,7 +285,7 @@ export function timelineRows(items: readonly Item[], actions: TimelineActions): 
     const linked = planAt.length > 1;
     const above = linked && i > first && i <= last;
     const below = linked && i >= first && i < last;
-    const gutter = <Gutter dot={plan} done={plan && !!item.plan.done} above={above} below={below} />;
+    const gutter = <ScheduleGutter dot={plan} done={plan && !!item.plan.done} above={above} below={below} />;
     const rowStyle = [styles.row, i > 0 && styles.betweenRows];
     return plan ? (
       <View key={item.plan.id} style={rowStyle}>
@@ -287,7 +295,7 @@ export function timelineRows(items: readonly Item[], actions: TimelineActions): 
     ) : (
       <View key={item.event.id} style={rowStyle}>
         {gutter}
-        <EventRow event={item.event} actions={actions} timed={timed} />
+        {renderEvent ? renderEvent(item.event, timed) : <EventRow event={item.event} actions={actions} timed={timed} />}
       </View>
     );
   });

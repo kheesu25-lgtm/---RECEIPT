@@ -93,7 +93,7 @@
 <path d="M1050 413 H1075 V437 H1100" fill="none" stroke="#9b9b8e" stroke-width="2" marker-end="url(#a)"/>
 <path d="M1050 511 H1075 V467 H1100" fill="none" stroke="#9b9b8e" stroke-width="2" marker-end="url(#a)"/>
 <path d="M1320 452 H1350" fill="none" stroke="#9b9b8e" stroke-width="2"/>
-<path d="M1350 361 V524" fill="none" stroke="#9b9b8e" stroke-width="2"/>
+<path d="M1350 361 V452" fill="none" stroke="#9b9b8e" stroke-width="2"/>
 <rect x="1380" y="330" width="250" height="62" rx="14" fill="#f1f7ee" stroke="#7bb369" stroke-width="2"/>
 <text x="1505.0" y="359" text-anchor="middle" font-size="17" font-weight="700" fill="#1a1a1a">이미지 저장</text>
 <text x="1505.0" y="382" text-anchor="middle" font-size="13.5" fill="#666">긴 PNG</text>
@@ -102,11 +102,6 @@
 <text x="1505.0" y="435" text-anchor="middle" font-size="17" font-weight="700" fill="#1a1a1a">스티커로 붙여넣기</text>
 <text x="1505.0" y="458" text-anchor="middle" font-size="13.5" fill="#666">갤러리 사진 위에 올려 저장</text>
 <path d="M1350 437.0 H1380" fill="none" stroke="#9b9b8e" stroke-width="2" marker-end="url(#a)"/>
-<rect x="1380" y="482" width="250" height="84" rx="14" fill="#f1f7ee" stroke="#7bb369" stroke-width="2"/>
-<text x="1505.0" y="511" text-anchor="middle" font-size="17" font-weight="700" fill="#1a1a1a">SNS용으로 자르기</text>
-<text x="1505.0" y="534" text-anchor="middle" font-size="13.5" fill="#666">9:16 · 4:5 · 1:1 · 투명 조각</text>
-<text x="1505.0" y="554" text-anchor="middle" font-size="13.5" fill="#666">최종 경비는 일자별 피드도</text>
-<path d="M1350 524.0 H1380" fill="none" stroke="#9b9b8e" stroke-width="2" marker-end="url(#a)"/>
 <rect x="40" y="680" width="190" height="96" rx="14" fill="#ffffff" stroke="#c9c9bf" stroke-width="2"/>
 <text x="135.0" y="709" text-anchor="middle" font-size="17" font-weight="700" fill="#1a1a1a">영수증 찍기</text>
 <text x="135.0" y="732" text-anchor="middle" font-size="13.5" fill="#666">영수증 화면 · + 기록</text>

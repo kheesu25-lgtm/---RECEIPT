@@ -6,6 +6,8 @@ export type Trip = {
   startDate: string; endDate: string; title?: string; region?: string;
   /** 다녀온 뒤 적는 여행 한 줄 총평과 만족도(별 1~5개) */
   review?: string; rating?: number;
+  /** 여행 영수증에 공통으로 넣는 CODE128 문구 */
+  barcodeText?: string;
 };
 
 export const MAX_REVIEW = 60;
