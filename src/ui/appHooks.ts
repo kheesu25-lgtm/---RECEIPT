@@ -1,9 +1,32 @@
-// 길게 찍기: 첫 장을 찍은 뒤 이어서 여러 장을 찍는다. 이어 찍은 장은 첫 사진의 이어진 장으로 원본 그대로 보관한다.
-import { useState } from 'react';
+// App.tsx가 쓰는 상태 훅: 삭제 되돌리기, 길게 찍기 진행.
+import { useEffect, useState } from 'react';
 
-import { appendReceiptPhotos } from '../domain/changes.ts';
+import { appendReceiptPhotos } from '../domain/edits.ts';
 import type { SavedState } from '../domain/saved.ts';
 import type { Photo, PhotoSource } from './photoTypes.ts';
+
+type Undo = { label: string; tripId: string; restore: (current: SavedState) => Partial<SavedState> };
+
+/**
+ * 잘못 지웠을 때 잠깐(5초) 보여 주는 되돌리기. 지운 것만 다시 넣어 그 뒤에 한 다른 변경은 그대로 둔다.
+ * 다른 여행으로 옮겨 간 뒤에는 되돌리지 않는다.
+ */
+export function useUndo(tripId: string, update: (change: (current: SavedState) => Partial<SavedState>) => void) {
+  const [undo, setUndo] = useState<Undo>();
+  useEffect(() => {
+    if (!undo) return;
+    const timer = setTimeout(() => setUndo(undefined), 5000);
+    return () => clearTimeout(timer);
+  }, [undo]);
+  const offerUndo = (label: string, restore: Undo['restore']) => setUndo({ label, tripId, restore });
+  const runUndo = () => {
+    if (!undo) return;
+    const { tripId: from, restore } = undo;
+    setUndo(undefined);
+    update((current) => (current.tripId === from ? restore(current) : {}));
+  };
+  return { undo, offerUndo, runUndo };
+}
 
 export type LongRun = { photo: Photo; date?: string; count: number; from: 'page' | 'stages'; pages: string[] };
 

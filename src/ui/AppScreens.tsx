@@ -1,14 +1,19 @@
-// 여행 단계 화면(사전 설정·총 정산·동선 보기·바코드·위젯 미리보기·단계 목록)을 하나로 고른다. App.tsx에서 옮겨 온 화면 고르기다.
+// 앱의 전체 화면들(여행 단계, 친구·정산, 스티커로 붙이기, 컷 편집). App.tsx에서 옮겨 온 화면 고르기다.
 import { StatusBar } from 'expo-status-bar';
 import type { ComponentProps, ReactNode } from 'react';
 
-import { addMemoryChange, addPackingChange, reviewChange, togglePackingChange } from '../domain/changes.ts';
-import { without } from '../domain/edits.ts';
+import { addMemoryChange, addPackingChange, reviewChange, setSettledChange, setSplitChange, togglePackingChange, without } from '../domain/edits.ts';
 import type { SavedState } from '../domain/saved.ts';
 import { manualVisitsOf, sortVisits, unplacedSpendsOf, visitsOf } from '../domain/visits.ts';
 import { widgetSnapshot } from '../widget/snapshot.ts';
+import { CutEditor, type CutDraft } from './CutEditor.tsx';
 import { EdgeBack } from './EdgeBack.tsx';
+import { FriendsScreen } from './FriendsScreen.tsx';
+import { MyEmoticons } from './KaoInput.tsx';
+import type { Photo } from './photoTypes.ts';
 import { PreSetupPage } from './PreSetupPage.tsx';
+import { stickerChoices } from './stickerChoices.tsx';
+import { StickerScreen } from './StickerScreen.tsx';
 import { ThemeContext, type makeTheme } from './theme.ts';
 import { TripBarcodeEditor } from './TripBarcodeEditor.tsx';
 import { TripSettlement } from './TripSettlement.tsx';
@@ -16,10 +21,12 @@ import { TripStages } from './TripStages.tsx';
 import { TripVisits } from './TripVisits.tsx';
 import { WidgetPreview } from './WidgetPreview.tsx';
 
+type Theme = ReturnType<typeof makeTheme>;
+
 /** 단계 화면 하나. 없으면 단계 목록이다. */
 export type StageScreen = 'widget' | 'visits' | 'pre' | 'total' | 'barcode';
 
-type Props = {
+type StageProps = {
   theme: ReturnType<typeof makeTheme>;
   state: SavedState;
   update: (change: (current: SavedState) => Partial<SavedState>) => void;
@@ -58,7 +65,7 @@ type Props = {
 };
 
 /** 어느 단계 화면을 그릴지 고른다. */
-export function StageScreens(p: Props) {
+export function StageScreens(p: StageProps) {
   const { state, update, stageScreen, country, days, newId } = p;
   const { events, trip } = state;
   return (
@@ -125,6 +132,103 @@ export function StageScreens(p: Props) {
         <StatusBar style="dark" />
       </EdgeBack>
       {p.overlay}
+    </ThemeContext.Provider>
+  );
+}
+
+type FriendsProps = {
+  theme: Theme;
+  state: SavedState;
+  update: (change: (current: SavedState) => Partial<SavedState>) => void;
+  newId: () => string;
+  onRemoveMember: ComponentProps<typeof FriendsScreen>['onRemove'];
+  onClose: () => void;
+  /** 되돌리기 알림 */
+  overlay: ReactNode;
+};
+
+/** 친구와 나눠 낸 돈 정산 화면 */
+export function FriendsPage({ theme, state, update, newId, onRemoveMember, onClose, overlay }: FriendsProps) {
+  return (
+    <ThemeContext.Provider value={theme}>
+      <FriendsScreen
+        members={state.members}
+        myName={state.myName}
+        onRename={(myName) => update(() => ({ myName }))}
+        events={state.events}
+        onAdd={(name) => update((current) => ({ members: [...current.members, { id: `friend-${newId()}`, name }] }))}
+        onRemove={onRemoveMember}
+        onSplit={(eventId, split) => update((current) => setSplitChange(current, eventId, split))}
+        onSettle={(eventId, settled) => update((current) => setSettledChange(current, eventId, settled))}
+        onClose={onClose}
+      />
+      {overlay}
+    </ThemeContext.Provider>
+  );
+}
+
+type StickerProps = {
+  theme: Theme;
+  state: SavedState;
+  photos: readonly Photo[];
+  days: string[];
+  currency: string;
+  suggested: string;
+  /** 공유 미리보기 범위: 'all' | 'day:날짜' | 그 밖 */
+  share: string | null | undefined;
+  scheduleSticker: ComponentProps<typeof StickerScreen>['fixedImage'];
+  hideMoney: boolean;
+  onToggleHideMoney: () => void;
+  onClose: () => void;
+};
+
+/** 영수증·일정을 스티커로 골라 붙이는 화면 */
+export function StickerPage({ theme, state, photos, days, currency, suggested, share, scheduleSticker, hideMoney, onToggleHideMoney, onClose }: StickerProps) {
+  const selectedDay = share?.startsWith('day:') ? share.slice(4) : undefined;
+  const scope = share === 'all' ? 'whole' : selectedDay ? 'day' : 'any';
+  const choices = scheduleSticker ? [] : stickerChoices(state, photos, days, currency, selectedDay ?? suggested, scope);
+  return (
+    <ThemeContext.Provider value={theme}>
+      <StickerScreen
+        choices={choices}
+        fixedImage={scheduleSticker}
+        fixedChoice={scope === 'whole'}
+        hideMoney={hideMoney}
+        onHideMoney={scheduleSticker ? undefined : onToggleHideMoney}
+        onClose={onClose}
+      />
+    </ThemeContext.Provider>
+  );
+}
+
+type EditingProps = {
+  theme: Theme;
+  state: SavedState;
+  photos: readonly Photo[];
+  editing: { photo: Photo; eventId?: string; draft: CutDraft; merged?: { firstId: string; originals: string[] }; fresh?: boolean };
+  onSave: ComponentProps<typeof CutEditor>['onSave'];
+  onKeep: (photoId: string, frame: Parameters<NonNullable<ComponentProps<typeof CutEditor>['onKeep']>>[0]) => void;
+  /** 합치기 화면으로 돌아간다. 합쳐서 만든 사진은 버리고 원본으로 다시 맞춘다. */
+  onBackToMerge: () => void;
+  onCancel: () => void;
+};
+
+/** 영수증 오리기 화면 */
+export function EditingPage({ theme, state, photos, editing, onSave, onKeep, onBackToMerge, onCancel }: EditingProps) {
+  const pages = (state.receiptPages[editing.photo.id] ?? []).flatMap((id) => photos.find((p) => p.id === id) ?? []);
+  return (
+    <ThemeContext.Provider value={theme}>
+      <MyEmoticons.Provider value={state.myEmoticons}>
+        <CutEditor
+          photo={editing.photo}
+          pages={pages}
+          initial={editing.draft}
+          onSave={onSave}
+          onKeep={editing.eventId ? undefined : (frame) => onKeep(editing.photo.id, frame)}
+          onBack={editing.merged || pages.length ? onBackToMerge : undefined}
+          onCancel={onCancel}
+        />
+      </MyEmoticons.Provider>
     </ThemeContext.Provider>
   );
 }

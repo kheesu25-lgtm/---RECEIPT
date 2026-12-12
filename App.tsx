@@ -10,8 +10,7 @@ import { Barcode, TripBarcode } from './src/ui/Barcode.tsx';
 import { BottomBar } from './src/ui/BottomBar.tsx';
 import { frameMargins, type Box } from './src/domain/frame.ts';
 import { defaultLayout, moveAnchor, type PhotoLayout } from './src/domain/layout.ts';
-import { addMemoryChange, addPackingChange, adoptMerged, appendReceiptPhotos, keepForLaterChange, reviewChange, setSettledChange, setSplitChange, toInboxChange, togglePackingChange } from './src/domain/changes.ts';
-import { applyGachaEdit, applyRowEdit, eventRemoval, periodProblem, putBack, without } from './src/domain/edits.ts';
+import { adoptMerged, appendReceiptPhotos, applyGachaEdit, applyRowEdit, eventRemoval, keepForLaterChange, periodProblem, putBack, toInboxChange, without } from './src/domain/edits.ts';
 import type { Plan } from './src/domain/plan.ts';
 import { addRecent, newStamp, type Stamp } from './src/domain/emoticon.ts';
 import { newRatingStamp, ratingOf, starsText } from './src/domain/rating.ts';
@@ -41,11 +40,9 @@ import { EmoticonPicker, StampText, StampToolbar } from './src/ui/Emoticons.tsx'
 import { EntryForm, today, type Kind } from './src/ui/EntryForm.tsx';
 import { GachaForm } from './src/ui/GachaForm.tsx';
 import { EdgeBack } from './src/ui/EdgeBack.tsx';
-import { useLongShoot } from './src/ui/useLongShoot.ts';
-import { FriendsPage, StickerPage } from './src/ui/OverlayScreens.tsx';
+import { EditingPage, FriendsPage, StageScreens, StickerPage, type StageScreen } from './src/ui/AppScreens.tsx';
 import { Home } from './src/ui/Home.tsx';
 import { type TripStage } from './src/ui/TripStages.tsx';
-import { StageScreens, type StageScreen } from './src/ui/StageScreens.tsx';
 import { MyEmoticons } from './src/ui/KaoInput.tsx';
 import { MyTopics } from './src/ui/TopicChips.tsx';
 import { MAX_MY_TOPICS } from './src/domain/topics.ts';
@@ -76,7 +73,7 @@ import { TextForm } from './src/ui/TextForm.tsx';
 import { EditRowForm, type RowEdit } from './src/ui/EditRowForm.tsx';
 import { TripDatesForm } from './src/ui/TripDatesForm.tsx';
 import { useSavedState } from './src/ui/useSavedState.ts';
-import { useUndo } from './src/ui/useUndo.ts';
+import { useLongShoot, useUndo } from './src/ui/appHooks.ts';
 import { CAPTURE_URL, RECEIPTS_URL, widgetSnapshot } from './src/widget/snapshot.ts';
 import { syncWidget } from './src/widget/syncWidget';
 
@@ -1191,38 +1188,35 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
 
   if (editing) {
     return (
-      <ThemeContext.Provider value={theme}>
-        <MyEmoticons.Provider value={state.myEmoticons}>
-        <CutEditor
-          photo={editing.photo}
-          pages={(state.receiptPages[editing.photo.id] ?? []).flatMap((id) => photos.find((p) => p.id === id) ?? [])}
-          initial={editing.draft}
-          onSave={saveCut}
-          onKeep={editing.eventId ? undefined : (frame) => keepForLater(editing.photo.id, frame)}
-          onBack={editing.merged || (state.receiptPages[editing.photo.id] ?? []).length ? () => {
-            // 합치기 화면으로 돌아간다. 합쳐서 만든 사진은 버리고 원본으로 다시 맞춘다.
-            const ids = editing.merged?.originals
-              ?? [editing.photo.id, ...(state.receiptPages[editing.photo.id] ?? [])];
-            const list = ids.flatMap((id) => photos.find((p) => p.id === id) ?? []);
-            if (editing.merged) void removePhoto(editing.photo);
-            const event = editing.eventId ? events.find((e) => e.id === editing.eventId) : undefined;
-            setEditing(undefined);
-            if (list.length > 1) setMerging({ photos: list, date: editing.draft.date, event });
-          } : undefined}
-          onCancel={() => {
-            // 합쳐서 만든 사진은 확정 전이라 버리고, 원본은 그대로 둔다.
-            if (editing.merged) {
-              void removePhoto(editing.photo);
-              if (!editing.eventId) toInbox(editing.merged.firstId);
-            } else if (!editing.eventId && (editing.fresh || (state.receiptPages[editing.photo.id] ?? []).length)) {
-              toInbox(editing.photo.id);
-            }
-            setEditing(undefined);
-            jump(view === 'now' ? 'now' : focus);
-          }}
-        />
-        </MyEmoticons.Provider>
-      </ThemeContext.Provider>
+      <EditingPage
+        theme={theme}
+        state={state}
+        photos={photos}
+        editing={editing}
+        onSave={saveCut}
+        onKeep={keepForLater}
+        onBackToMerge={() => {
+          // 합치기 화면으로 돌아간다. 합쳐서 만든 사진은 버리고 원본으로 다시 맞춘다.
+          const ids = editing.merged?.originals
+            ?? [editing.photo.id, ...(state.receiptPages[editing.photo.id] ?? [])];
+          const list = ids.flatMap((id) => photos.find((p) => p.id === id) ?? []);
+          if (editing.merged) void removePhoto(editing.photo);
+          const event = editing.eventId ? events.find((e) => e.id === editing.eventId) : undefined;
+          setEditing(undefined);
+          if (list.length > 1) setMerging({ photos: list, date: editing.draft.date, event });
+        }}
+        onCancel={() => {
+          // 합쳐서 만든 사진은 확정 전이라 버리고, 원본은 그대로 둔다.
+          if (editing.merged) {
+            void removePhoto(editing.photo);
+            if (!editing.eventId) toInbox(editing.merged.firstId);
+          } else if (!editing.eventId && (editing.fresh || (state.receiptPages[editing.photo.id] ?? []).length)) {
+            toInbox(editing.photo.id);
+          }
+          setEditing(undefined);
+          jump(view === 'now' ? 'now' : focus);
+        }}
+      />
     );
   }
 
