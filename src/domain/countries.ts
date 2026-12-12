@@ -44,10 +44,15 @@ export function formatMoney(amount: number, currency: string): string {
   return `${amount < 0 ? '-' : ''}${symbol}${grouped}${fraction ? `.${fraction}` : ''}`;
 }
 
+/** 숫자 입력에서 쉼표·공백·통화 기호(₩ ¥ $ € £)와 끝의 `원`·`엔`을 걷어 낸다. 전각 글자도 바꾼다. */
+export function cleanNumberText(text: string): string {
+  return text.normalize('NFKC').trim().replace(/[,\s₩¥$€£]/g, '').replace(/(원|엔|円|KRW|JPY)$/i, '');
+}
+
 /** 입력한 글자를 통화의 자릿수에 맞는 금액으로 바꾼다. 맞지 않거나 0이면 null. 음수는 환불이다. */
 export function parseAmount(text: string, currency: string): number | null {
   const { digits } = currencyInfo(currency);
-  const cleaned = text.trim().replace(/,/g, '');
+  const cleaned = cleanNumberText(text);
   const pattern = digits === 0 ? /^-?\d+$/ : /^-?\d+(\.\d{1,2})?$/;
   if (!pattern.test(cleaned)) return null;
   const amount = Number(cleaned);

@@ -25,6 +25,15 @@ export const MAX_DAYS = 60;
 
 /** 날짜를 입력하는 동안 연·월·일 사이에 하이픈을 넣는다. */
 export function formatDateInput(text: string): string {
+  // `2027.1.15`처럼 점·빗금·하이픈으로 끊어 쓴 한 자리 월·일은 0을 채워 넣는다.
+  const normalized = text.normalize('NFKC');
+  const parts = normalized.match(/\d+/g) ?? [];
+  const trailing = /\D$/.test(normalized);
+  const done = (i: number) => i > 0 && i < 3 && (i < parts.length - 1 || trailing);
+  if (parts.length <= 3 && parts.every((p, i) => p.length <= (i === 0 ? 4 : 2)) && parts.some((p, i) => done(i) && p.length === 1)) {
+    const padded = parts.map((p, i) => (done(i) && p.length === 1 ? `0${p}` : p)).join('-');
+    return trailing && parts.length < 3 ? `${padded}-` : padded;
+  }
   const digits = text.normalize('NFKC').replace(/\D/g, '').slice(0, 8);
   return [digits.slice(0, 4), digits.slice(4, 6), digits.slice(6, 8)].filter(Boolean).join('-');
 }
@@ -132,3 +141,9 @@ export function dailyAllowance(balance: number, daysLeft: number): number | null
 }
 
 export const pageIds = (days: readonly string[]) => ['pre', ...days.map((d) => `day:${d}`), 'now', 'total'];
+
+/** 입력한 날짜에서 맨 끝에 한 자리로 남은 월·일에 0을 채운다(`2027-01-5` → `2027-01-05`). 날짜 모양이 아니면 그대로 둔다. */
+export function completeDate(text: string): string {
+  const match = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(text.trim());
+  return match ? `${match[1]}-${match[2].padStart(2, '0')}-${match[3].padStart(2, '0')}` : text.trim();
+}

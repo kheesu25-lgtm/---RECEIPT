@@ -140,7 +140,13 @@ export function PageBody(props: BodyProps) {
             <Row label="엔화 소계" value={yen(prepaid.find(([code]) => code === CURRENCY)?.[1].prepaidSpent ?? 0)} bold />
           </>
         ) : prepaidRows(true)}
-        {!!before && money('출발 전에 준비한 엔화', before.brought)}
+        {!!before && (() => {
+          // 환전·가져간 현금에 원화를 적었으면 그 합계를 그대로 보인다(어림값을 쓰면 낸 돈과 어긋난다).
+          const krw = broughtKrw(second, CURRENCY);
+          return krw === null
+            ? money('출발 전에 준비한 엔화', before.brought)
+            : <Amount label="출발 전에 준비한 엔화" value={yen(before.brought)} about={`원화 ${won(krw)}`} />;
+        })()}
         {!!before && spentOf(before) !== 0 && money('출발 전 지출', spentOf(before), false, second)}
         {plans.length > 0 && (
           <>

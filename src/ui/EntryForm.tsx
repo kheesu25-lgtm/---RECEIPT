@@ -5,7 +5,7 @@ import { countries, formatMoney, parseAmount, type Country } from '../domain/cou
 import { parseTime, type Plan } from '../domain/plan.ts';
 import { formatRate, parseRate, rateUnit, wonOf } from '../domain/rate.ts';
 import { buildSplit, draftOf, type Member, type SplitDraft } from '../domain/split.ts';
-import { formatDateInput, isDate } from '../domain/trip.ts';
+import { completeDate, formatDateInput, isDate } from '../domain/trip.ts';
 import type { PrepaidCategory, WalletEvent } from '../domain/types.ts';
 import type { VisitPoint } from '../domain/visits.ts';
 import { Chip, mono } from './Chip.tsx';
@@ -91,10 +91,10 @@ export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind 
 
   const submitPlan = () => {
     const clock = parseTime(time);
-    if (!isDate(date.trim())) return setError('달력에 있는 날짜를 2027-01-31 형식으로 입력하세요');
+    if (!isDate(completeDate(date))) return setError('달력에 있는 날짜를 2027-01-31 형식으로 입력하세요');
     if (clock === null) return setError('시각을 09:30 형식으로 입력하거나 비워 두세요');
     if (!memo.trim()) return setError('일정 내용을 입력하세요');
-    onAddPlan({ date: date.trim(), time: clock, title: memo.trim() });
+    onAddPlan({ date: completeDate(date), time: clock, title: memo.trim() });
     setTime('');
     setMemo('');
     setError('');
@@ -107,7 +107,7 @@ export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind 
       setError(digits === 0 ? '금액을 정수로 입력하세요' : '금액을 소수 둘째 자리까지 입력하세요');
       return;
     }
-    if (!isDate(date.trim())) {
+    if (!isDate(completeDate(date))) {
       setError('달력에 있는 날짜를 2027-01-31 형식으로 입력하세요');
       return;
     }
@@ -116,7 +116,7 @@ export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind 
       setError('시각을 09:30 형식으로 입력하거나 비워 두세요');
       return;
     }
-    const entry = { date: date.trim(), currency, amount: value, ...(clock ? { time: clock } : {}) };
+    const entry = { date: completeDate(date), currency, amount: value, ...(clock ? { time: clock } : {}) };
 
     const spending = activeKind === 'spend' || activeKind === 'prepaid';
     const built = spending && sharing ? buildSplit(sharing, value, currency) : {};

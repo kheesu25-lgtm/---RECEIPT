@@ -26,6 +26,7 @@ const keepOpen = Platform.OS === 'web'
 
 import { canBill } from '../domain/billed.ts';
 import { formatMoney } from '../domain/countries.ts';
+import { formatRate, rateUnit } from '../domain/rate.ts';
 import type { Plan } from '../domain/plan.ts';
 import type { Item } from '../domain/roll.ts';
 import { myShareOf } from '../domain/split.ts';
@@ -41,9 +42,9 @@ const titleOf = (event: WalletEvent) => describe(event).slice(event.date.length 
 
 /** 환전 줄은 이름만 두고, 이름 밑 한 줄에 낸 돈은 왼쪽, 적용 환율은 오른쪽에 둔다. */
 const exchangeName = (event: WalletEvent) => (event.kind === 'exchange' ? '환전' : '재환전');
-/** 외화 1단위당 원. 엔이면 `환율 9.3`처럼 적는다. */
+/** 입력 칸과 같은 단위로 적는다. 엔이면 `환율 ¥100 = ₩930`. */
 const exchangeRate = (event: Extract<WalletEvent, { kind: 'exchange' | 'reexchange' }>) =>
-  `환율 ${Number(((event.krw / event.amount)).toFixed(2))}`;
+  `환율 ${formatRate((event.krw * rateUnit(event.currency)) / event.amount, event.currency)}`;
 
 const exchangePaid = (event: Extract<WalletEvent, { kind: 'exchange' | 'reexchange' }>) =>
   `${event.kind === 'exchange' ? '낸 돈' : '받은 돈'} ${formatMoney(event.krw, 'KRW')}`;

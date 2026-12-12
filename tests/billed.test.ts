@@ -30,7 +30,17 @@ test('한 번 환전한 현금만 쓰면 실제 환전 결제액을 기준으로
   const sameRate = { ...exchanged, id: 'x2', amount: 5_000, krw: 47_500 } as WalletEvent;
   assert.equal(wonNote([exchanged, sameRate, cash], cash), '환전 기준 ₩19,000');
   const extra = { ...exchange, date: '2027-02-01', krw: 98_000 } as WalletEvent;
-  assert.equal(wonNote([exchanged, cash, extra], cash), '약 ₩19,600');
+  // 쓴 뒤에 한 환전은 그 지출의 환산에 영향을 주지 않는다.
+  assert.equal(wonNote([exchanged, cash, extra], cash), '환전 기준 ₩19,000');
+  // 환전한 뒤에 쓴 돈은 그날까지 환전한 돈의 평균 환율로 계산한다.
+  const later = { ...cash, id: 'm2', date: '2027-02-02' } as WalletEvent;
+  assert.equal(wonNote([exchanged, extra, later], later), '환전 기준 ₩19,300');
+});
+
+test('카드 지출과 섞인 합계에서도 현금 지출은 환전 기록으로 계산한다', () => {
+  const exchanged = { ...exchange, krw: 95_000 } as WalletEvent;
+  const billedCard = { ...card, billed: 9_800 } as WalletEvent;
+  assert.equal(totalNote([exchanged, billedCard, cash], 'JPY', 3_000, [billedCard, cash]), '약 ₩28,800');
 });
 
 test('합계는 청구분을 그대로 더하고 나머지만 어림한다', () => {

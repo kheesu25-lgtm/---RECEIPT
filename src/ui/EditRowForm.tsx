@@ -4,7 +4,7 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import { parseAmount } from '../domain/countries.ts';
 import { parseRate, rateUnit } from '../domain/rate.ts';
 import { parseTime } from '../domain/plan.ts';
-import { isDate } from '../domain/trip.ts';
+import { completeDate, isDate } from '../domain/trip.ts';
 import type { SpendTopic } from '../domain/topics.ts';
 import { TopicChips } from './TopicChips.tsx';
 import { Chip, mono } from './Chip.tsx';
@@ -56,7 +56,7 @@ export function EditRowForm({ date, name, amount, rate, topic, taxFree, method, 
     if (clock === null) return setError('시각은 09:30처럼 적어 주세요.');
     const edit: RowEdit = { time: clock };
     if (date) {
-      const day = dateText.trim();
+      const day = completeDate(dateText);
       if (!isDate(day)) return setError('날짜는 2026-12-20처럼 적어 주세요.');
       edit.date = day;
     }

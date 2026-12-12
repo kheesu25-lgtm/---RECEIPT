@@ -1,5 +1,5 @@
 /** 가져간 돈과 환전에 적는 환율. 환율로 원화를 계산하고, 낸 원화로 환율을 되짚는다. */
-import { formatMoney } from './countries.ts';
+import { cleanNumberText, formatMoney } from './countries.ts';
 import type { WalletEvent } from './types.ts';
 
 /** 환율을 말하는 외화의 단위. 한국에서 엔 환율은 100엔당 원이다. */
@@ -7,7 +7,7 @@ export const rateUnit = (currency: string) => (['JPY', 'VND', 'IDR'].includes(cu
 
 /** 입력한 글자를 환율(단위당 원)로 바꾼다. 소수 넷째 자리까지, 0보다 커야 한다. */
 export function parseRate(text: string): number | null {
-  const cleaned = text.trim().replace(/,/g, '');
+  const cleaned = cleanNumberText(text);
   if (!/^\d+(\.\d{1,4})?$/.test(cleaned)) return null;
   const rate = Number(cleaned);
   return rate > 0 && rate <= 1e7 ? rate : null;
@@ -39,9 +39,8 @@ export function rateNote(event: WalletEvent): string | null {
   const krw = recordedKrw(event);
   if (krw === null || event.kind === 'spend') return null;
   const typed = event.kind === 'reexchange' ? undefined : event.rate;
-  // 영수증에는 외화 1단위당 원으로 짧게 적는다(엔이면 100엔당 930원 → `환율 9.3`).
-  const perUnit = (typed ?? (krw * rateUnit(event.currency)) / event.amount) / rateUnit(event.currency);
-  const rate = `환율 ${Number(perUnit.toFixed(2))}`;
+  // 입력 칸과 같은 단위로 적는다(엔이면 `환율 ¥100 = ₩930`).
+  const rate = `환율 ${formatRate(typed ?? (krw * rateUnit(event.currency)) / event.amount, event.currency)}`;
   return event.kind === 'openingCash' ? `원화 ${formatMoney(krw, 'KRW')}\n${rate}` : rate;
 }
 

@@ -3,7 +3,6 @@
  */
 import { approxKrw } from './approx.ts';
 import { formatMoney } from './countries.ts';
-import { rateUnit } from './rate.ts';
 import { myShareOf, paidByOther } from './split.ts';
 import type { Exchange, WalletEvent } from './types.ts';
 
@@ -27,18 +26,21 @@ function matchingExchangeKrw(
     && (event.kind === 'exchange' || event.kind === 'openingCash') && event.amount > 0);
   const exchanges = funds.filter((event): event is Exchange => event.kind === 'exchange' && event.krw > 0);
   if (!exchanges.length || exchanges.length !== funds.length) return null;
-  const unit = rateUnit(currency);
-  const rateOf = (exchange: Exchange) => exchange.rate ?? exchange.krw * unit / exchange.amount;
-  const rate = rateOf(exchanges[0]);
-  if (exchanges.some((exchange) => Math.abs(rateOf(exchange) - rate) > 1e-9)) return null;
   const matching = spends.filter((event) => event.currency === currency);
   if (!matching.length || matching.some((event) => event.kind !== 'spend' || event.method !== 'cash'
     || paidByOther(event) || !exchanges.some((exchange) => exchange.date <= event.date))) return null;
   const sum = matching.reduce((amount, event) => amount + myShareOf(event), 0);
   const exchanged = exchanges.reduce((amount, exchange) => amount + exchange.amount, 0);
   if (Math.abs(sum - total) >= 0.000001 || Math.abs(total) > exchanged) return null;
-  const paid = exchanges.reduce((amount, exchange) => amount + exchange.krw, 0);
-  return Math.round((total * paid) / exchanged);
+  // 쓴 날까지 환전한 돈의 평균 환율로 계산한다. 나중에 환율이 다르게 한 환전은 그 전에 쓴 돈에 영향을 주지 않는다.
+  let won = 0;
+  for (const event of matching) {
+    const lots = exchanges.filter((exchange) => exchange.date <= event.date);
+    const lotAmount = lots.reduce((amount, exchange) => amount + exchange.amount, 0);
+    const lotPaid = lots.reduce((amount, exchange) => amount + exchange.krw, 0);
+    won += (myShareOf(event) * lotPaid) / lotAmount;
+  }
+  return Math.round(won);
 }
 
 /**
@@ -53,13 +55,20 @@ export function wonOf(
   if (exchangeWon !== null) return { won: exchangeWon, exact: false, exchangeBased: true };
   let rest = total;
   let won = 0;
+  const unbilled: WalletEvent[] = [];
   for (const event of spends) {
     const billed = event.currency === currency ? billedShare(event) : null;
-    if (billed === null) continue;
+    if (billed === null) {
+      unbilled.push(event);
+      continue;
+    }
     rest -= myShareOf(event);
     won += billed;
   }
   if (rest === 0) return { won, exact: true };
+  // 청구 원화를 적지 않은 현금 지출은 환전 기록으로 계산한다.
+  const dated = matchingExchangeKrw(events, currency, rest, unbilled);
+  if (dated !== null) return won === 0 ? { won: dated, exact: false, exchangeBased: true } : { won: won + dated, exact: false };
   const guess = approxKrw(events, currency, rest);
   return guess === null ? null : { won: won + guess, exact: false };
 }

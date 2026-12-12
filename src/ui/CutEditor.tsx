@@ -8,7 +8,7 @@ import {
   type Cut, type CutItem, type ReceiptFrame, type Rect,
 } from '../domain/cut.ts';
 import { parseTime } from '../domain/plan.ts';
-import { formatDateInput } from '../domain/trip.ts';
+import { completeDate, formatDateInput } from '../domain/trip.ts';
 import { isDate } from '../domain/trip.ts';
 import { Chip, mono } from './Chip.tsx';
 import { KaoInput } from './KaoInput.tsx';
@@ -184,11 +184,11 @@ export function CutEditor({ photo, pages = [], initial, onSave, onKeep, onBack, 
   const save = () => {
     const amount = parseAmount(draft.amount, 'JPY');
     if (amount === null || amount === 0) return setError('합계 조각을 보고 엔화 금액을 정수로 입력하세요');
-    if (!isDate(draft.date.trim())) return setError('달력에 있는 날짜를 2027-01-31 형식으로 입력하세요');
+    if (!isDate(completeDate(draft.date))) return setError('달력에 있는 날짜를 2027-01-31 형식으로 입력하세요');
     const time = parseTime(draft.time);
     if (time === null) return setError('시각을 1230처럼 숫자 4자리로 입력하거나 비워 두세요');
     onSave({
-      date: draft.date.trim(),
+      date: completeDate(draft.date),
       time,
       amount,
       label: draft.label.trim(),

@@ -18,8 +18,8 @@ test('엔 환율은 100엔당 원으로 계산하고 적는다', () => {
 });
 
 test('가져간 돈과 환전의 원화와 환율을 줄 아래에 적는다', () => {
-  assert.equal(rateNote(cash), '원화 ₩273,750\n환율 9.13');
-  assert.equal(rateNote(change), '환율 9.3');
+  assert.equal(rateNote(cash), '원화 ₩273,750\n환율 ¥100 = ₩912.5');
+  assert.equal(rateNote(change), '환율 ¥100 = ₩930');
   assert.equal(rateNote({ ...cash, rate: undefined }), null);
 });
 

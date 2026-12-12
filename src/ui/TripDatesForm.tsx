@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
-import { formatDateInput, MAX_DAYS, tripPeriod, type Trip } from '../domain/trip.ts';
+import { completeDate, formatDateInput, MAX_DAYS, tripPeriod, type Trip } from '../domain/trip.ts';
 import { Chip, mono } from './Chip.tsx';
 import { Ink } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
@@ -18,7 +18,7 @@ export function TripDatesForm({ start, count, onSave }: {
   const [days, setDays] = useState(String(count));
   const [error, setError] = useState('');
   const input = [styles.input, { color: theme.ink, borderColor: theme.muted }];
-  const period = tripPeriod(date.trim(), /^\d+$/.test(days.trim()) ? Number(days) : NaN);
+  const period = tripPeriod(completeDate(date), /^\d+$/.test(days.trim()) ? Number(days) : NaN);
 
   return (
     <View style={styles.form}>

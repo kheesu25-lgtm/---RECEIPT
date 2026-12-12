@@ -18,6 +18,10 @@ test('통화의 기호와 자릿수로 표기한다', () => {
 
 test('통화 자릿수에 맞지 않는 입력은 거부한다', () => {
   assert.equal(parseAmount('1,200', 'JPY'), 1200);
+  assert.equal(parseAmount('342,000원', 'KRW'), 342000);
+  assert.equal(parseAmount('¥5,480', 'JPY'), 5480);
+  assert.equal(parseAmount('5480엔', 'JPY'), 5480);
+  assert.equal(parseAmount('$12.50', 'USD'), 12.5);
   assert.equal(parseAmount('12.34', 'USD'), 12.34);
   assert.equal(parseAmount('-300', 'JPY'), -300);
   for (const [text, currency] of [['12.5', 'JPY'], ['1.234', 'USD'], ['', 'USD'], ['0', 'JPY'], ['abc', 'JPY']]) {

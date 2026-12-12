@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
-  dailyAllowance, daySummary, dayText, formatDateInput, removeLastDay, selectionLabel, settle, shortDay, spentOf, tripDays, tripPeriod,
+  completeDate, dailyAllowance, daySummary, dayText, formatDateInput, removeLastDay, selectionLabel, settle, shortDay, spentOf, tripDays, tripPeriod,
 } from '../src/domain/trip.ts';
 import type { WalletEvent } from '../src/domain/types.ts';
 
@@ -21,6 +21,15 @@ test('날짜를 숫자로 입력하거나 붙여넣으면 하이픈을 넣는다
   assert.equal(formatDateInput('2026-12-'), '2026-12');
   assert.equal(formatDateInput('20261206'), '2026-12-06');
   assert.equal(formatDateInput('２０２６/１２/０６'), '2026-12-06');
+  // 점·빗금으로 끊어 쓴 한 자리 월·일은 0을 채운다.
+  assert.equal(formatDateInput('2027.1.15'), '2027-01-15');
+  assert.equal(formatDateInput('2027.1.'), '2027-01-');
+  assert.equal(formatDateInput('2027/3/5'), '2027-03-5');
+  assert.equal(formatDateInput('2027-01-1'), '2027-01-1');
+  // 저장할 때 맨 끝 한 자리는 0을 채운다.
+  assert.equal(completeDate('2027-01-5'), '2027-01-05');
+  assert.equal(completeDate(' 2027-1-5 '), '2027-01-05');
+  assert.equal(completeDate('2027-01'), '2027-01');
 });
 
 test('출발일을 포함해 여행 일차를 한 번에 만들고 잘못된 기간을 거부한다', () => {
