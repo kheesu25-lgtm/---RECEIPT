@@ -1655,7 +1655,9 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
 
         {preview && (
           <View style={[styles.bar, { backgroundColor: theme.paper, borderColor: theme.accent }]}>
-            <Ink muted style={receipt.center}>종이 바깥은 투명한 PNG로 저장됩니다</Ink>
+            <Ink muted style={receipt.center}>
+              {share === 'all' ? '전체 영수증은 길어서 PDF로 저장하면 해상도가 줄지 않아요' : '종이 바깥은 투명한 PNG로 저장됩니다'}
+            </Ink>
             {!!saveError && <Ink style={[receipt.center, { color: theme.error }]}>{saveError}</Ink>}
             {hideMoney && shownIds.some((id) => photosOn(id).length > 0) && (
               <Ink muted style={receipt.center}>넣은 사진에 찍힌 금액은 가려지지 않으니 확인하세요.</Ink>
@@ -1663,8 +1665,8 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
             <View pointerEvents={saving ? 'none' : 'auto'} style={styles.chips}>
               <Chip label="금액 숨기기" selected={hideMoney} onPress={() => setHideMoney((on) => !on)} />
               {!scheduleReceipt && <Chip label="예정 일정 포함" selected={withPending} onPress={() => setWithPending((on) => !on)} />}
-              <Chip label={saving ? '저장 중…' : '이미지 저장'} selected onPress={() => !saving && save()} />
-              <Chip label="PDF로 저장" selected={false} onPress={() => !saving && savePdfFile()} />
+              <Chip label={saving ? '저장 중…' : '이미지 저장'} selected={share !== 'all'} onPress={() => !saving && save()} />
+              <Chip label={saving ? '저장 중…' : 'PDF로 저장'} selected={share === 'all'} onPress={() => !saving && savePdfFile()} />
               <Chip label="스티커로 붙여넣기" selected={false} onPress={() => { void openSticker(); }} />
               <Chip label="돌아가기" selected={false} onPress={closePreview} />
             </View>
