@@ -68,7 +68,13 @@ export function buildStatement(input: {
   const sorted = [...events].sort(byTime);
   const sheet: Sheet = { name: '명세서', rows: [[...statementHeader], ...sorted.map((event) => rowOf(event, days, dayNames))] };
 
-  const total = settle(events, currency, { days, prepaid: true });
+  const dayTotal = settle(events, currency, { days, prepaid: true });
+  // 출발일 전에 적은 지출은 일차에 들지 않지만 총 정산 화면의 여행 중 지출에는 들어가므로 명세서도 같게 센다.
+  const before = sorted.filter((e): e is Spend => e.kind === 'spend' && !e.prepaid && e.currency === currency && !days.includes(e.date));
+  const beforeOf = (way: 'cash' | 'card') => sumShares(before.filter((e) => e.method === way));
+  const add = (a: number, b: number) => Math.round((a + b) * 1000) / 1000;
+  const total = { ...dayTotal, cash: add(dayTotal.cash, beforeOf('cash')), card: add(dayTotal.card, beforeOf('card')) };
+  total.spent = add(total.cash, total.card);
   const topics = topicTotals(events, currency);
   const taxFree = sorted.flatMap((e) => (e.kind === 'spend' && e.taxFree && !e.prepaid && e.currency === currency ? [e] : []));
   const taxFreeSum = sumShares(taxFree);
@@ -102,6 +108,13 @@ export function buildStatement(input: {
       detail.push([shortDay(dayNames, days, date), date, e.time ?? '', e.memo?.trim() ?? '', e.method === 'cash' ? '현금' : '카드', topicLabel(topicOf(e)), currency, myShareOf(e), notes]);
     }
     detail.push([shortDay(dayNames, days, date), date, '', '하루 소계', '', '', currency, sumShares(day), '']);
+  }
+  if (before.length) {
+    for (const e of before) {
+      const notes = [e.taxFree ? '면세' : '', e.split ? `나눠 냄(전체 ${money(e.amount, currency)})` : ''].filter(Boolean).join(', ');
+      detail.push(['출발 전', e.date, e.time ?? '', e.memo?.trim() ?? '', e.method === 'cash' ? '현금' : '카드', topicLabel(topicOf(e)), currency, myShareOf(e), notes]);
+    }
+    detail.push(['출발 전', '', '', '출발 전 소계', '', '', currency, sumShares(before), '']);
   }
   detail.push(['', '', '', '여행 중 지출 합계', '', '', currency, total.spent, '']);
 

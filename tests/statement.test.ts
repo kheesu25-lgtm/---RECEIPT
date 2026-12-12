@@ -59,6 +59,20 @@ test('엑셀 파일은 zip 머리와 시트 파일을 담는다', () => {
   assert.ok(text.includes('라멘 3그릇'));
 });
 
+test('출발일 전에 적은 지출도 명세서의 여행 중 지출 합계에 넣는다', () => {
+  const early: WalletEvent[] = [
+    ...events,
+    { id: 'e', kind: 'spend', date: '2027-01-09', currency: 'JPY', amount: 700, method: 'cash', memo: '공항 편의점' },
+  ];
+  const { sheets } = buildStatement({ events: early, trip, currency: 'JPY', dayNames: {}, memories: [] });
+  const detail = sheets.find((x) => x.name === '일자별 상세')!.rows;
+  assert.ok(detail.some((r) => r[3] === '공항 편의점' && r[0] === '출발 전' && r[7] === 700));
+  assert.deepEqual(detail.at(-1)?.slice(3, 8), ['여행 중 지출 합계', '', '', 'JPY', 14500]);
+  const summary = sheets.find((x) => x.name === '요약')!.rows.map((r) => r.join(' '));
+  assert.ok(summary.some((t) => t.includes('현금 지출') && t.includes('2,500')));
+  assert.ok(summary.some((t) => t.includes('여행 중 지출 합계') && t.includes('14,500')));
+});
+
 test('면세·추억 품목·총평을 저장하고 되살린다. 잘못된 값은 버린다', () => {
   const state = { ...initialState, events, trip, memories: [{ id: 'm', text: '라멘 3그릇' }] };
   assert.deepEqual(deserialize(serialize(state)), state);
