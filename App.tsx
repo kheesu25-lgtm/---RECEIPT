@@ -1370,7 +1370,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
     };
     return (
       <ThemeContext.Provider value={theme}>
-        <ShareDateScreen title="일정 영수증 저장" onBack={() => setMenu({ type: 'share' })}>
+        <ShareDateScreen title="꾸민 일정 영수증 저장" onBack={() => setMenu({ type: 'share' })}>
           <Chip label="전체 일정" selected onPress={() => openScheduleReceipt(null)} tall />
           <Ink accessibilityRole="header" style={receipt.bold}>일자별 일정</Ink>
           {days.map((day) => (
@@ -1557,9 +1557,33 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
     // 일정 영수증에도 꾸미기로 붙인 사진·테이프·이모티콘을 그대로 보인다.
     const own = photosOn(id);
     const tapes = tapesOn(id);
-    const anchors = anchorsOn(id);
+    const date = id.startsWith('day:') ? id.slice(4) : '';
+    // 일정 영수증에 나오는 줄: 일정과, 이름이 있거나 오려 둔 영수증이 있는 지출
+    const scheduleItems = scheduleReceipt && date
+      ? dayItems(events, state.plans, date, country.currency).filter((item) =>
+        item.kind === 'plan' || (item.event.kind === 'spend' && (!!item.event.memo?.trim() || !!(item.event.id && state.cuts[item.event.id]))))
+      : [];
+    // 일정 영수증에 없는 줄 밑에 끼워 둔 사진·이모티콘은 가장 가까운 줄 밑에 보인다(맨 아래로 보내지 않는다).
+    const anchors = scheduleReceipt
+      ? ['top', ...scheduleItems.flatMap((item) => item.kind === 'plan' ? [] : [`event:${item.event.id}`]), 'records', 'totals', 'bottom']
+      : anchorsOn(id);
     const stamps = stampsOn(id);
-    const inlineAt = (layout: PhotoLayout, anchor: string) => layout.placement === 'inline' && anchorOf(layout, anchors) === anchor;
+    const fullAnchors = anchorsOn(id);
+    const resolveAnchor = (layout: PhotoLayout) => {
+      if (anchors.includes(layout.anchor) || !scheduleReceipt) return anchorOf(layout, anchors);
+      const at = fullAnchors.indexOf(layout.anchor);
+      if (at < 0) return 'records';
+      // 원래 자리에서 가까운 순으로 보이는 줄을 찾는다. 같은 거리면 위쪽 줄이 먼저다.
+      for (let gap = 1; gap < fullAnchors.length; gap++) {
+        for (const i of [at - gap, at + gap]) {
+          const near = fullAnchors[i];
+          if (near?.startsWith('event:') && anchors.includes(near)) return near;
+        }
+      }
+      // 보이는 줄이 하나도 없으면 일정 줄 바로 아래에 둔다.
+      return 'records';
+    };
+    const inlineAt = (layout: PhotoLayout, anchor: string) => layout.placement === 'inline' && resolveAnchor(layout) === anchor;
     // 글 사이에 넣은 사진과 이모티콘
     const photosAt = (anchor: string) => [
       ...own.filter((p) => inlineAt(layoutOf(p.id), anchor)).map(placed),
@@ -1568,11 +1592,8 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
     const actions = actionsFor(photosAt);
     const folded = id === 'pre' && !preview && !preOpen;
     const holdsSelected = own.some((p) => p.id === selectedId) || [...tapes, ...stamps].some(([key]) => key === selectedId);
-    const date = id.startsWith('day:') ? id.slice(4) : '';
     const scheduleContent = () => {
-      const items = dayItems(events, state.plans, date, country.currency).filter((item) =>
-        item.kind === 'plan' || (item.event.kind === 'spend' && (!!item.event.memo?.trim() || !!(item.event.id && state.cuts[item.event.id]))));
-      return date ? timelineRows(items, actions, (event, timed) => {
+      return date ? timelineRows(scheduleItems, actions, (event, timed) => {
         // 오려 둔 영수증이 있으면 상호 조각을 이름 아래에 함께 보인다.
         const cut = event.id ? state.cuts[event.id] : undefined;
         const original = cut && photos.find((p) => p.id === cut.photoId);
@@ -2106,7 +2127,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
             {view === 'now' && <Chip label="지금까지 정산" selected onPress={() => openPreview('now')} />}
             <Chip label={`선택한 하루 (${dayLabel(days, shareDay)})`} selected={view === 'roll'} onPress={() => openPreview(`day:${shareDay}`)} />
             <Chip label="전체 여행" selected={false} onPress={() => openPreview('all')} />
-            <Chip label="일정 영수증 저장" selected={false} onPress={() => setMenu({ type: 'scheduleReceiptDates' })} />
+            <Chip label="꾸민 일정 영수증 저장" selected={false} onPress={() => setMenu({ type: 'scheduleReceiptDates' })} />
             <Chip label="소비" selected={false} onPress={() => setMenu({ type: 'expenseShare' })} />
             <Chip label="일정" selected={false} onPress={() => setMenu({ type: 'scheduleShare' })} />
           </Sheet>
