@@ -41,7 +41,8 @@ import { EmoticonPicker, StampText, StampToolbar } from './src/ui/Emoticons.tsx'
 import { EntryForm, today, type Kind } from './src/ui/EntryForm.tsx';
 import { GachaForm } from './src/ui/GachaForm.tsx';
 import { EdgeBack } from './src/ui/EdgeBack.tsx';
-import { FriendsScreen } from './src/ui/FriendsScreen.tsx';
+import { useLongShoot } from './src/ui/useLongShoot.ts';
+import { FriendsPage, StickerPage } from './src/ui/OverlayScreens.tsx';
 import { Home } from './src/ui/Home.tsx';
 import { type TripStage } from './src/ui/TripStages.tsx';
 import { StageScreens, type StageScreen } from './src/ui/StageScreens.tsx';
@@ -60,8 +61,6 @@ import { ScrollStyle } from './src/ui/ScrollStyle.tsx';
 import { Sheet } from './src/ui/Sheet.tsx';
 import { Loading } from './src/ui/Loading.tsx';
 import { Splash } from './src/ui/Splash.tsx';
-import { stickerChoices } from './src/ui/stickerChoices.tsx';
-import { StickerScreen } from './src/ui/StickerScreen.tsx';
 import { ScheduleShare } from './src/ui/ScheduleShare.tsx';
 import { StoreCutImage } from './src/ui/StoreCutImage.tsx';
 import { ExpenseShare } from './src/ui/ExpenseShare.tsx';
@@ -635,38 +634,11 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
       setCapturingFromStages(false);
     }
   };
-  /** 길게 찍기: 첫 장을 찍은 뒤 이어서 여러 장을 찍는다. 이어 찍은 장은 첫 사진의 이어진 장으로 원본 그대로 보관한다. */
-  const [shoot, setShoot] = useState<'page' | 'stages'>();
-  const [longRun, setLongRun] = useState<{ photo: Photo; date?: string; count: number; from: 'page' | 'stages'; pages: string[] }>();
-  const [longBusy, setLongBusy] = useState(false);
-  const startLong = async (from: 'page' | 'stages') => {
-    setShoot(undefined);
-    const date = from === 'stages' ? (days.includes(now) ? now : days[0]) : undefined;
-    const [photo] = await addToPage(from === 'stages' ? `day:${date}` : focus, 'camera');
-    if (photo) setLongRun({ photo, date, count: 1, from, pages: [] });
-  };
-  const longNext = async () => {
-    if (!longRun || longBusy) return;
-    setLongBusy(true);
-    try {
-      const added = await addPhotos('camera');
-      if (!added.length) return;
-      const id = longRun.photo.id;
-      update((current) => appendReceiptPhotos(current, id, added.map((p) => p.id), true));
-      setLongRun({ ...longRun, count: longRun.count + added.length, pages: [...longRun.pages, ...added.map((p) => p.id)] });
-    } finally {
-      setLongBusy(false);
-    }
-  };
-  const longDone = () => {
-    if (!longRun || longBusy) return;
-    const run = longRun;
-    setLongRun(undefined);
-    if (run.from === 'stages') openStage('during');
-    const pages = run.pages.flatMap((id) => photos.find((p) => p.id === id) ?? []);
-    if (pages.length) setMerging({ photos: [run.photo, ...pages], date: run.date });
-    else startCut(run.photo, run.date, undefined, true);
-  };
+    const { shoot, setShoot, longRun, longBusy, startLong, longNext, longDone } = useLongShoot({
+    days, today: now, focus, photos, update, addToPage, addPhotos, openStage,
+    onMerge: (list, date) => setMerging({ photos: list, date }),
+    onCut: (photo, date) => startCut(photo, date, undefined, true),
+  });
   /** 긴 영수증을 휴대폰 사진 여러 장에서 가져온다. 첫 사진에 나머지를 이어진 장으로 보관하고 이어 붙이기로 간다. */
   const importLong = async () => {
     setMenu(undefined);
@@ -1256,46 +1228,41 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
 
   if (friends) {
     return (
-      <ThemeContext.Provider value={theme}>
-        <FriendsScreen
-          members={state.members}
-          myName={state.myName}
-          onRename={(myName) => update(() => ({ myName }))}
-          events={events}
-          onAdd={(name) => update((current) => ({ members: [...current.members, { id: `friend-${newId()}`, name }] }))}
-          onRemove={removeMember}
-          onSplit={(eventId, split) => update((current) => setSplitChange(current, eventId, split))}
-          onSettle={(eventId, settled) => update((current) => setSettledChange(current, eventId, settled))}
-          onClose={() => {
-            setFriends(false);
-            jump(view === 'now' ? 'now' : focus);
-          }}
-        />
-      {undoToast}
-      </ThemeContext.Provider>
+      <FriendsPage
+        theme={theme}
+        state={state}
+        update={update}
+        newId={newId}
+        onRemoveMember={removeMember}
+        onClose={() => {
+          setFriends(false);
+          jump(view === 'now' ? 'now' : focus);
+        }}
+        overlay={undoToast}
+      />
     );
   }
 
   if (stickering) {
-    const selectedDay = share?.startsWith('day:') ? share.slice(4) : undefined;
-    const scope = share === 'all' ? 'whole' : selectedDay ? 'day' : 'any';
-    const choices = scheduleSticker ? [] : stickerChoices(state, photos, days, country.currency, selectedDay ?? suggested, scope);
     return (
-      <ThemeContext.Provider value={theme}>
-        <StickerScreen
-          choices={choices}
-          fixedImage={scheduleSticker}
-          fixedChoice={scope === 'whole'}
-          hideMoney={hideMoney}
-          onHideMoney={scheduleSticker ? undefined : () => setHideMoney((on) => !on)}
-          onClose={() => {
-            // 영수증 화면을 다시 그리므로 공유 미리보기는 닫는다.
-            setStickering(false);
-            setScheduleSticker(undefined);
-            if (!scheduleReceipt) closePreview();
-          }}
-        />
-      </ThemeContext.Provider>
+      <StickerPage
+        theme={theme}
+        state={state}
+        photos={photos}
+        days={days}
+        currency={country.currency}
+        suggested={suggested}
+        share={share}
+        scheduleSticker={scheduleSticker}
+        hideMoney={hideMoney}
+        onToggleHideMoney={() => setHideMoney((on) => !on)}
+        onClose={() => {
+          // 영수증 화면을 다시 그리므로 공유 미리보기는 닫는다.
+          setStickering(false);
+          setScheduleSticker(undefined);
+          if (!scheduleReceipt) closePreview();
+        }}
+      />
     );
   }
 
