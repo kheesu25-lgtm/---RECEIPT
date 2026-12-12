@@ -7,10 +7,10 @@ import { setBilled, wonNote } from './src/domain/billed.ts';
 import { rateNote, rateUnit } from './src/domain/rate.ts';
 import { countries, formatMoney } from './src/domain/countries.ts';
 import { Barcode, TripBarcode } from './src/ui/Barcode.tsx';
-import { TripBarcodeEditor } from './src/ui/TripBarcodeEditor.tsx';
 import { BottomBar } from './src/ui/BottomBar.tsx';
 import { frameMargins, type Box } from './src/domain/frame.ts';
 import { defaultLayout, moveAnchor, type PhotoLayout } from './src/domain/layout.ts';
+import { addMemoryChange, addPackingChange, adoptMerged, appendReceiptPhotos, keepForLaterChange, reviewChange, setSettledChange, setSplitChange, toInboxChange, togglePackingChange } from './src/domain/changes.ts';
 import { applyGachaEdit, applyRowEdit, eventRemoval, periodProblem, putBack, without } from './src/domain/edits.ts';
 import type { Plan } from './src/domain/plan.ts';
 import { addRecent, newStamp, type Stamp } from './src/domain/emoticon.ts';
@@ -19,7 +19,7 @@ import { defaultPageTotal, intoFrame, isWhole, WHOLE, type ReceiptFrame } from '
 import { pendingOf, receiptsOf } from './src/domain/receipts.ts';
 import { ROLLCUT_FACE, rollcutFaces } from './src/domain/rollcut.ts';
 import { dayItems, dayLabel, sectionLabel, startSection } from './src/domain/roll.ts';
-import { MAX_MEMORIES, MAX_PACKING, type Mode, type SavedState } from './src/domain/saved.ts';
+import { type Mode, type SavedState } from './src/domain/saved.ts';
 import { dropTrip, listTrips, openTrip, pinnedTrip, startTrip, tripPhotoIds } from './src/domain/shelf.ts';
 import { newTape, type Tape } from './src/domain/tape.ts';
 import {
@@ -27,7 +27,7 @@ import {
 } from './src/domain/trip.ts';
 import { myShareOf, splitNote } from './src/domain/split.ts';
 import type { WalletEvent } from './src/domain/types.ts';
-import { eventPointKey, manualVisitsOf, sortVisits, unplacedSpendsOf, visitsOf, type VisitPoint } from './src/domain/visits.ts';
+import { eventPointKey, type VisitPoint } from './src/domain/visits.ts';
 import { runWallet } from './src/domain/wallet.ts';
 import { Chip } from './src/ui/Chip.tsx';
 import { ColorPicker } from './src/ui/ColorPicker.tsx';
@@ -43,10 +43,8 @@ import { GachaForm } from './src/ui/GachaForm.tsx';
 import { EdgeBack } from './src/ui/EdgeBack.tsx';
 import { FriendsScreen } from './src/ui/FriendsScreen.tsx';
 import { Home } from './src/ui/Home.tsx';
-import { TripStages, type TripStage } from './src/ui/TripStages.tsx';
-import { TripSettlement } from './src/ui/TripSettlement.tsx';
-import { TripVisits } from './src/ui/TripVisits.tsx';
-import { WidgetPreview } from './src/ui/WidgetPreview.tsx';
+import { type TripStage } from './src/ui/TripStages.tsx';
+import { StageScreens, type StageScreen } from './src/ui/StageScreens.tsx';
 import { MyEmoticons } from './src/ui/KaoInput.tsx';
 import { MyTopics } from './src/ui/TopicChips.tsx';
 import { MAX_MY_TOPICS } from './src/domain/topics.ts';
@@ -77,7 +75,6 @@ import { useInputScroll } from './src/ui/useInputScroll.ts';
 import { TornEdge } from './src/ui/TornEdge.tsx';
 import { TextForm } from './src/ui/TextForm.tsx';
 import { EditRowForm, type RowEdit } from './src/ui/EditRowForm.tsx';
-import { PreSetupPage } from './src/ui/PreSetupPage.tsx';
 import { TripDatesForm } from './src/ui/TripDatesForm.tsx';
 import { useSavedState } from './src/ui/useSavedState.ts';
 import { useUndo } from './src/ui/useUndo.ts';
@@ -98,7 +95,6 @@ type Menu =
   | { type: 'dayName'; date: string }
   | { type: 'editRow'; plan: Plan; event?: undefined }
   | { type: 'editRow'; event: WalletEvent; plan?: undefined };
-type StageScreen = 'widget' | 'visits' | 'pre' | 'total' | 'barcode';
 type ForwardScreen = StageScreen | 'stages' | 'receipt';
 
 export default function App() {
@@ -605,24 +601,6 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
     quiet();
     setEditing({ photo, fresh, draft: { ...newDraft(date), frame: state.inboxFrames[photo.id] ?? WHOLE, ...(totalPhotoId ? { totalPhotoId, total: defaultPageTotal } : {}) } });
   };
-  /**
-   * 합친 사진을 확정할 때: 원래 있던 뒷면 사진(메뉴판 등)만 합친 사진의 뒷면으로 옮긴다.
-   * 합치기에 쓴 원본(첫 장·이어진 장)은 뒷면에 남기지 않는다(2026-12-10). 파일은 discardOriginals가 지운다.
-   */
-  const adoptMerged = (current: typeof state, mergedId: string, { firstId, originals }: { firstId: string; originals: string[] }) => {
-    const related = (current.receiptPhotos[firstId] ?? []).filter((id) => !originals.includes(id));
-    const rest = without(current.receiptPhotos, firstId);
-    return {
-      receiptPhotos: related.length ? { ...rest, [mergedId]: related } : rest,
-      receiptPages: without(current.receiptPages, firstId),
-      photoLayouts: Object.fromEntries(Object.entries(current.photoLayouts).filter(([id]) => !originals.includes(id))),
-      inbox: current.inbox.filter((id) => !originals.includes(id)),
-      inboxFrames: without(current.inboxFrames, firstId),
-      visitPoints: current.visitPoints[firstId]
-        ? { ...without(current.visitPoints, firstId), [mergedId]: current.visitPoints[firstId] }
-        : current.visitPoints,
-    };
-  };
   /** 합치기에 쓴 원본 사진 파일을 지운다. 합친 사진이 확정된 뒤에만 부른다. */
   const discardOriginals = ({ originals }: { originals: string[] }) => {
     for (const id of originals) {
@@ -633,14 +611,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
   /** 지금 정리하지 않고 갤러리에 둔다. */
   const keepForLater = (photoId: string, frame: ReceiptFrame) => {
     const merged = editing?.merged;
-    update((raw) => {
-      const current = merged ? { ...raw, ...adoptMerged(raw, photoId, merged) } : raw;
-      return {
-        ...(merged ? adoptMerged(raw, photoId, merged) : {}),
-        inbox: current.inbox.includes(photoId) ? current.inbox : [...current.inbox, photoId],
-        inboxFrames: isWhole(frame) && !frame.angle ? without(current.inboxFrames, photoId) : { ...current.inboxFrames, [photoId]: frame },
-      };
-    });
+    update((raw) => keepForLaterChange(raw, photoId, frame, merged));
     if (merged) discardOriginals(merged);
     setEditing(undefined);
     setGallery(true);
@@ -681,10 +652,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
       const added = await addPhotos('camera');
       if (!added.length) return;
       const id = longRun.photo.id;
-      update((current) => ({
-        receiptPhotos: { ...current.receiptPhotos, [id]: [...(current.receiptPhotos[id] ?? []), ...added.map((p) => p.id)] },
-        receiptPages: { ...current.receiptPages, [id]: [...(current.receiptPages[id] ?? []), ...added.map((p) => p.id)] },
-      }));
+      update((current) => appendReceiptPhotos(current, id, added.map((p) => p.id), true));
       setLongRun({ ...longRun, count: longRun.count + added.length, pages: [...longRun.pages, ...added.map((p) => p.id)] });
     } finally {
       setLongBusy(false);
@@ -709,10 +677,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
       startCut(first, undefined, undefined, true);
       return;
     }
-    update((current) => ({
-      receiptPhotos: { ...current.receiptPhotos, [first.id]: [...(current.receiptPhotos[first.id] ?? []), ...pages.map((p) => p.id)] },
-      receiptPages: { ...current.receiptPages, [first.id]: [...(current.receiptPages[first.id] ?? []), ...pages.map((p) => p.id)] },
-    }));
+    update((current) => appendReceiptPhotos(current, first.id, pages.map((p) => p.id), true));
     setMerging({ photos: added });
   };
   const mergeReceipt = async (dataUri: string) => {
@@ -739,9 +704,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
     return merged;
   };
   /** 취소해도 찍은 사진이 메인 영수증에 꾸미기 사진으로 남지 않게 `정리할 영수증`으로 둔다. */
-  const toInbox = (id: string) => update((current) => ({
-    inbox: current.inbox.includes(id) ? current.inbox : [...current.inbox, id],
-  }));
+  const toInbox = (id: string) => update((current) => toInboxChange(current, id));
   const cancelMerge = () => {
     const first = merging?.photos[0];
     setMerging(undefined);
@@ -877,18 +840,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
     onAdd: async (source: PhotoSource = 'photos') => {
       const added = await addPhotos(source);
       // 카메라로 이어 찍은 것은 긴 영수증의 이어진 장으로 기록한다.
-      if (added.length) update((current) => ({
-        receiptPhotos: {
-          ...current.receiptPhotos,
-          [originalId]: [...(current.receiptPhotos[originalId] ?? []), ...added.map((photo) => photo.id)],
-        },
-        ...(source === 'camera' ? {
-          receiptPages: {
-            ...current.receiptPages,
-            [originalId]: [...(current.receiptPages[originalId] ?? []), ...added.map((photo) => photo.id)],
-          },
-        } : {}),
-      }));
+      if (added.length) update((current) => appendReceiptPhotos(current, originalId, added.map((photo) => photo.id), source === 'camera'));
     },
     onMerge: (state.receiptPages[originalId] ?? []).length ? () => {
       const first = photos.find((item) => item.id === originalId);
@@ -1231,74 +1183,37 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
 
   if (atStages && !preview) {
     return (
-      <ThemeContext.Provider value={theme}>
-        <EdgeBack key={stageScreen ?? 'stages'} enabled={!capturingFromStages && stageScreen !== 'pre' && stageScreen !== 'visits' && stageScreen !== 'barcode'}
-          onBack={backFromStage} onForward={onForward}>
-        {stageScreen === 'pre' ? (
-          <PreSetupPage
-            country={country}
-            title={trip.title}
-            onSaveTitle={(title) => update((current) => ({ trip: { ...current.trip, title: title || undefined } }))}
-            destination={destination}
-            region={trip.region}
-            days={days}
-            tripStart={trip.startDate}
-            today={now}
-            events={events}
-            plans={state.plans}
-            members={state.members}
-            myName={state.myName}
-            packing={state.packing}
-            onAddPacking={(text) => update((current) => current.packing.length >= MAX_PACKING ? {} : { packing: [...current.packing, { id: newId(), text, done: false }] })}
-            onTogglePacking={(id) => update((current) => ({ packing: current.packing.map((item) => (item.id === id ? { ...item, done: !item.done } : item)) }))}
-            onRemovePacking={removePacking}
-            onBack={backFromStage}
-            onSaveRegion={(region) => update((current) => ({ trip: { ...current.trip, region: region || undefined } }))}
-            onAddEvent={(event) => update(() => ({ events: [...events, { ...event, id: newId() }] }))}
-            onAddPlan={(plan) => update((current) => ({ plans: [...current.plans, { ...plan, id: newId() }] }))}
-            onRemovePlan={removePlan}
-            onRemoveEvent={removeEvent}
-            onSaveRow={saveRow}
-            onSaveDates={saveDates}
-          />
-        ) : stageScreen === 'total' ? (
-          <TripSettlement currency={country.currency} events={events} trip={trip} dayNames={state.dayNames} memories={state.memories}
-            dataFor={dataFor} actions={actionsFor(() => [], true)}
-            onBack={backFromStage} onShare={() => setMenu({ type: 'expenseShare' })}
-            onAddMemory={(text) => update((current) => current.memories.length >= MAX_MEMORIES ? {} : { memories: [...current.memories, { id: newId(), text }] })}
-            onRemoveMemory={(id) => update((current) => ({ memories: current.memories.filter((m) => m.id !== id) }))}
-            onSaveReview={(review, rating) => update((current) => {
-              const { review: _review, rating: _rating, ...rest } = current.trip;
-              return { trip: { ...rest, ...(review ? { review } : {}), ...(rating ? { rating } : {}) } };
-            })} />
-        ) : stageScreen === 'visits' ? (
-          <TripVisits
-            visits={sortVisits([...visitsOf(receipts, state.visitPoints), ...manualVisitsOf(events, state.cuts, state.visitPoints), ...unplacedSpendsOf(events, state.cuts, state.visitPoints)])}
-            mapStart={Object.values(state.visitPoints).slice(-1)[0]}
-            onSetPoint={(key, point) => update((current) => ({
-              visitPoints: point ? { ...current.visitPoints, [key]: point } : without(current.visitPoints, key),
-            }))}
-            onBack={backFromStage} />
-        ) : stageScreen === 'barcode' ? (
-          <TripBarcodeEditor value={trip.barcodeText} onBack={() => setStageScreen(undefined)} onSave={(text) => {
-            update((current) => ({ trip: { ...current.trip, barcodeText: text || undefined } }));
-            setStageScreen(undefined);
-          }} />
-        ) : stageScreen === 'widget' ? (
-          <WidgetPreview snapshot={widgetSnapshot(events, country.currency, theme)}
-            capturing={capturingFromStages} notice={photoError}
-            onBack={backFromStage} onCapture={captureFromStages} onReceipts={() => openStage('during')} />
-        ) : <TripStages title={trip.title} destination={destination}
-          period={trip.startDate ? `${trip.startDate} ~ ${trip.endDate}` : ''}
-          capturing={capturingFromStages} notice={photoError}
-          onBack={backFromStage} onOpen={openStage} onCapture={() => setShoot('stages')}
-          onBarcode={() => { setForwardScreens([]); setStageScreen('barcode'); }}
-          onPreviewWidget={() => { setForwardScreens([]); setStageScreen('widget'); }} />}
-        <StatusBar style="dark" />
-        </EdgeBack>
-        {shootSheets}
-        {undoToast}
-      </ThemeContext.Provider>
+      <StageScreens
+        theme={theme}
+        state={state}
+        update={update}
+        stageScreen={stageScreen}
+        country={country}
+        destination={destination}
+        days={days}
+        today={now}
+        receipts={receipts}
+        capturing={capturingFromStages}
+        photoError={photoError}
+        newId={newId}
+        dataFor={dataFor}
+        actions={actionsFor(() => [], true)}
+        removePacking={removePacking}
+        removePlan={removePlan}
+        removeEvent={removeEvent}
+        saveRow={saveRow}
+        saveDates={saveDates}
+        onBack={backFromStage}
+        onForward={onForward}
+        onOpenStage={openStage}
+        onCapture={captureFromStages}
+        onShootLong={() => setShoot('stages')}
+        onShareTotal={() => setMenu({ type: 'expenseShare' })}
+        onBarcode={() => { setForwardScreens([]); setStageScreen('barcode'); }}
+        onPreviewWidget={() => { setForwardScreens([]); setStageScreen('widget'); }}
+        onCloseScreen={() => setStageScreen(undefined)}
+        overlay={<>{shootSheets}{undoToast}</>}
+      />
     );
   }
 
@@ -1349,12 +1264,8 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
           events={events}
           onAdd={(name) => update((current) => ({ members: [...current.members, { id: `friend-${newId()}`, name }] }))}
           onRemove={removeMember}
-          onSplit={(eventId, split) =>
-            update((current) => ({ events: current.events.map((e) => (e.id === eventId && e.kind === 'spend' ? { ...e, split, settled: undefined } : e)) }))
-          }
-          onSettle={(eventId, settled) =>
-            update((current) => ({ events: current.events.map((e) => (e.id === eventId && e.kind === 'spend' && e.split ? { ...e, settled: settled || undefined } : e)) }))
-          }
+          onSplit={(eventId, split) => update((current) => setSplitChange(current, eventId, split))}
+          onSettle={(eventId, settled) => update((current) => setSettledChange(current, eventId, settled))}
           onClose={() => {
             setFriends(false);
             jump(view === 'now' ? 'now' : focus);
