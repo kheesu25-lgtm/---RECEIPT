@@ -33,6 +33,12 @@ test('ZIP으로 사진과 이어 찍은 장, 위치, 여행 기록을 함께 복
   assert.throws(() => readBackup(Uint8Array.of(1, 2, 3)), /백업 파일을 읽을 수 없습니다/);
 });
 
+test('내 이름도 백업과 복원에 들어간다', () => {
+  const state = { ...initialState, myName: '희수', members: [{ id: 'a', name: '민지' }], events: [{ id: 'e', kind: 'openingCash' as const, date: '2027-01-10', currency: 'JPY', amount: 1000 }] };
+  const [trip] = tripsToRestore(readBackup(makeBackup('name-key', backupTrips(state, []), [])), []);
+  assert.equal(trip.myName, '희수');
+});
+
 test('중단된 복원의 사진은 다른 여행에 배정하지 않는다', () => {
   const staged = '1797043200000-restore-0000-photo.jpg';
   assert.deepEqual(tripPhotoIds(initialState, [staged, 'existing.jpg']), ['existing.jpg']);

@@ -41,8 +41,6 @@ export type SavedState = {
   currentId: string | null;
   /** 고정한 여행. 앱을 열면 목록 대신 이 여행의 메인 페이지로 간다. */
   pinnedId: string | null;
-  /** 나눠 내기에 보이는 내 이름. 비어 있으면 '나' */
-  myName: string;
   /** 직접 등록한 이모티콘과 단축어 */
   myEmoticons: Emoticon[];
   /** 직접 적어 둔 지출 항목 이름. 새 지출에서 다시 고를 수 있다. */
@@ -79,6 +77,8 @@ export type TripRecord = {
   stamps: Record<string, Stamp>;
   /** 이름만 등록한 동행 */
   members: Member[];
+  /** 나눠 내기에 보이는 내 이름. 여행마다 따로 두고 백업에도 들어간다. 비어 있으면 '나' */
+  myName: string;
   /** 사전 설정의 준비물 체크리스트. 적은 순서대로 둔다. */
   packing: PackItem[];
   /** 추억 품목. 경비에는 더하지 않는다. */
@@ -195,7 +195,7 @@ function tidy(event: WalletEvent): WalletEvent {
 }
 
 /** 여행 한 번의 기록을 읽는다. 지출 기록을 믿을 수 없으면 null. */
-function readRecord(data: any): TripRecord | null {
+function readRecord(data: any, inheritedName = ''): TripRecord | null {
   if (!Array.isArray(data?.events) || !data.events.every(isEvent)) return null;
   runWallet(data.events.map(tidy)); // 금액이 계산 규칙에 맞지 않으면 예외가 난다.
   // 예전의 '기간 표기'는 여행 제목으로 옮긴다.
@@ -248,6 +248,8 @@ function readRecord(data: any): TripRecord | null {
     ),
     plans: Array.isArray(data.plans) ? data.plans.filter(isPlan) : [],
     members: Array.isArray(data.members) ? data.members.filter(isMember) : [],
+    // 내 이름이 여행마다 따로 저장되기 전의 기록에는 없어, 그때 앱 전체로 쓰던 이름을 이어받는다.
+    myName: typeof data.myName === 'string' ? data.myName.trim() : inheritedName,
     packing: Array.isArray(data.packing) ? data.packing.filter(isPackItem).slice(0, MAX_PACKING) : [],
     memories: Array.isArray(data.memories) ? data.memories.filter(isMemory).slice(0, MAX_MEMORIES) : [],
     stamps: Object.fromEntries(
@@ -264,8 +266,9 @@ export function deserialize(text: string): SavedState | null {
     if (!record) return null;
     // 보관한 여행 하나라도 읽지 못하면 조용히 버리지 않고 전체를 따로 보관하게 한다.
     const shelf: ShelvedTrip[] = [];
+    const oldName = typeof data.myName === 'string' ? data.myName.trim() : '';
     for (const item of data.shelf ?? []) {
-      const past = readRecord(item);
+      const past = readRecord(item, oldName);
       if (!past || typeof item.id !== 'string') return null;
       shelf.push({ id: item.id, ...past });
     }
@@ -282,7 +285,6 @@ export function deserialize(text: string): SavedState | null {
       currentId: data.currentId === null ? null : typeof data.currentId === 'string' && data.currentId ? data.currentId : tripId,
       shelf,
       pinnedId: typeof data.pinnedId === 'string' && data.pinnedId ? data.pinnedId : null,
-      myName: typeof data.myName === 'string' ? data.myName.trim() : '',
       myEmoticons: Array.isArray(data.myEmoticons) ? data.myEmoticons.filter(isEmoticon) : [],
       myTopics: Array.isArray(data.myTopics)
         ? [...new Set<string>((data.myTopics as unknown[]).flatMap((name) => (typeof name === 'string' ? cleanTopicName(name) ?? [] : [])))].slice(0, MAX_MY_TOPICS)

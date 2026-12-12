@@ -33,8 +33,10 @@ function matchingExchangeKrw(
   const exchanged = exchanges.reduce((amount, exchange) => amount + exchange.amount, 0);
   if (Math.abs(sum - total) >= 0.000001 || Math.abs(total) > exchanged) return null;
   // 쓴 날까지 환전한 돈의 평균 환율로 계산한다. 나중에 환율이 다르게 한 환전은 그 전에 쓴 돈에 영향을 주지 않는다.
+  // 더하는 순서가 달라도 같은 값이 나오게 날짜·id 순으로 센다(부동소수 합이 순서에 따라 1원 달라질 수 있다).
+  const ordered = [...matching].sort((a, b) => (a.date + (a.id ?? '')).localeCompare(b.date + (b.id ?? '')));
   let won = 0;
-  for (const event of matching) {
+  for (const event of ordered) {
     const lots = exchanges.filter((exchange) => exchange.date <= event.date);
     const lotAmount = lots.reduce((amount, exchange) => amount + exchange.amount, 0);
     const lotPaid = lots.reduce((amount, exchange) => amount + exchange.krw, 0);

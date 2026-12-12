@@ -5,8 +5,8 @@ import { runWallet } from './wallet.ts';
 
 /** 지금 펼친 여행의 기록만 떼어 낸다. */
 export function recordOf(state: TripRecord): TripRecord {
-  const { events, trip, dayNames, separateCard, photoLayouts, cuts, receiptPhotos, receiptPages, visitPoints, inbox, inboxFrames, tapes, plans, stamps, members, packing, memories } = state;
-  return { events, trip, dayNames, separateCard, photoLayouts, cuts, receiptPhotos, receiptPages, visitPoints, inbox, inboxFrames, tapes, plans, stamps, members, packing, memories };
+  const { events, trip, dayNames, separateCard, photoLayouts, cuts, receiptPhotos, receiptPages, visitPoints, inbox, inboxFrames, tapes, plans, stamps, members, myName, packing, memories } = state;
+  return { events, trip, dayNames, separateCard, photoLayouts, cuts, receiptPhotos, receiptPages, visitPoints, inbox, inboxFrames, tapes, plans, stamps, members, myName, packing, memories };
 }
 
 const blank = recordOf(initialState);

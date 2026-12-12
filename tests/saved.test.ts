@@ -20,7 +20,7 @@ test('저장한 기록과 설정을 그대로 되살린다', () => {
     tripId: 'second', pinnedId: 'first',
     shelf: [{
       id: 'first', events: [], trip: { startDate: '', endDate: '', title: '교토' }, dayNames: {}, separateCard: false,
-      photoLayouts: { p3: defaultLayout }, cuts: {}, receiptPhotos: {}, receiptPages: {}, visitPoints: {}, inbox: [], inboxFrames: {}, tapes: {}, plans: [], stamps: {}, members: [], packing: [], memories: [],
+      photoLayouts: { p3: defaultLayout }, cuts: {}, receiptPhotos: {}, receiptPages: {}, visitPoints: {}, inbox: [], inboxFrames: {}, tapes: {}, plans: [], stamps: {}, members: [], myName: '아빠', packing: [], memories: [],
     }],
     tapes: { t1: { kind: 'tape', color: 1, pattern: 'dot', layout: { ...defaultLayout, placement: 'float', rotation: 45 } } },
     cuts: { 'saved-0': { photoId: 'p2', store: { x: 0, y: 0, w: 1, h: 0.2 }, total: { x: 0.1, y: 0.5, w: 0.8, h: 0.1 }, totalPhotoId: 'menu' } },
@@ -29,6 +29,19 @@ test('저장한 기록과 설정을 그대로 되살린다', () => {
     visitPoints: { p2: { latitude: 34.69, longitude: 135.5 } },
   };
   assert.deepEqual(deserialize(serialize(state)), state);
+});
+
+test('내 이름은 여행마다 따로 저장하고, 따로 저장하기 전의 기록은 예전 이름을 이어받는다', () => {
+  const trip = (extra: object) => ({ id: 'old', events: [], ...extra });
+  // 새 기록: 지금 여행과 보관한 여행이 각자 이름을 가진다(빈 이름도 그대로)
+  const now = deserialize(JSON.stringify({ version: 1, events: [], myName: ' 희수 ', shelf: [trip({ myName: '아빠' }), { ...trip({ myName: '' }), id: 'b' }] }));
+  assert.equal(now?.myName, '희수');
+  assert.deepEqual(now?.shelf.map((t) => t.myName), ['아빠', '']);
+  // 예전 기록: 보관한 여행에 이름이 없으면 그때 앱 전체 이름을 이어받는다
+  const legacy = deserialize(JSON.stringify({ version: 1, events: [], myName: '희수', shelf: [trip({})] }));
+  assert.equal(legacy?.myName, '희수');
+  assert.equal(legacy?.shelf[0].myName, '희수');
+  assert.equal(deserialize(JSON.stringify({ version: 1, events: [], shelf: [trip({})] }))?.shelf[0].myName, '');
 });
 
 test('사진에 포인트 색을 입히는 정도는 없던 기록과 이상한 값에서 없음으로 읽는다', () => {

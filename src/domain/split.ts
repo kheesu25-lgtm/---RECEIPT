@@ -1,5 +1,5 @@
 /** 친구와 나눠 내기. 서버 없이 이름만 등록한 친구와 같이 계산한 지출을 정산한다. */
-import { countries, formatMoney, parseAmount } from './countries.ts';
+import { countries, formatMoney, parseAmount, unitProblem } from './countries.ts';
 import type { Split, WalletEvent } from './types.ts';
 
 /** 지갑의 주인 */
@@ -118,15 +118,17 @@ export function settleSplits(events: readonly WalletEvent[]): Settlement[] {
   });
 }
 
-/** 그 지출에서 주고받을 돈. 내가 냈으면 받을 돈(친구 몫), 친구가 냈으면 줄 돈(내 몫). 주고받을 것이 없으면 null */
+/** 그 지출에서 주고받을 돈. 내가 냈으면 받을 돈(친구 몫), 친구가 냈으면 줄 돈(내 몫). 환불은 반대다. 주고받을 것이 없으면 null */
 export function settleInfo(event: WalletEvent): { direction: 'receive' | 'pay'; amount: number } | null {
   if (event.kind !== 'spend' || !event.split) return null;
   const mine = Math.abs(myShareOf(event));
+  // 환불(음수)은 돈이 거꾸로 오가서, 내가 돌려받았으면 친구 몫을 내가 주고, 친구가 돌려받았으면 내 몫을 받는다.
+  const refund = event.amount < 0;
   if (event.split.payer === ME) {
     const others = Math.abs(event.amount) - mine;
-    return others > 0 ? { direction: 'receive', amount: Math.round(others * 1000) / 1000 } : null;
+    return others > 0 ? { direction: refund ? 'pay' : 'receive', amount: Math.round(others * 1000) / 1000 } : null;
   }
-  return mine > 0 ? { direction: 'pay', amount: mine } : null;
+  return mine > 0 ? { direction: refund ? 'receive' : 'pay', amount: mine } : null;
 }
 
 /** 영수증 줄 아래에 적는 말 */
@@ -162,7 +164,7 @@ export function buildSplit(draft: SplitDraft, amount: number, currency: string):
       const text = (draft.fixed[id] ?? '').trim();
       if (!text || text === '0') continue;
       const value = parseAmount(text, currency);
-      if (value === null || Math.sign(value) !== Math.sign(amount)) return { error: '각자의 금액을 확인하세요' };
+      if (value === null || Math.sign(value) !== Math.sign(amount)) return { error: unitProblem(text, currency) ?? '각자의 금액을 확인하세요' };
       sum += Math.round(value * scale);
       shares[id] = Math.abs(value);
     }

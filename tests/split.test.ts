@@ -64,6 +64,9 @@ test('정산을 마친 지출은 주고받을 돈에서 빠지고, 받을 돈·�
   assert.deepEqual(settleInfo(mine), { direction: 'receive', amount: 1500 });
   assert.deepEqual(settleInfo(theirs), { direction: 'pay', amount: 1000 });
   assert.equal(settleInfo(spend(900, ME, { [ME]: 1 })), null);
+  // 환불은 거꾸로: 내가 돌려받았으면 친구 몫을 주고, 친구가 돌려받았으면 내 몫을 받는다
+  assert.deepEqual(settleInfo(spend(-1000, ME, { [ME]: 1, a: 1 })), { direction: 'pay', amount: 500 });
+  assert.deepEqual(settleInfo(spend(-1000, 'a', { [ME]: 1, a: 1 })), { direction: 'receive', amount: 500 });
 });
 
 test('금액을 직접 나누면 합이 맞아야 하고 다시 열어도 그대로다', () => {
