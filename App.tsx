@@ -14,7 +14,7 @@ import { adoptMerged, appendReceiptPhotos, applyGachaEdit, applyRowEdit, eventRe
 import type { Plan } from './src/domain/plan.ts';
 import { addRecent, newStamp, type Stamp } from './src/domain/emoticon.ts';
 import { newRatingStamp, ratingOf, starsText } from './src/domain/rating.ts';
-import { defaultPageTotal, intoFrame, isWhole, WHOLE, type ReceiptFrame } from './src/domain/cut.ts';
+import { defaultPageTotal, intoFrame, WHOLE, type ReceiptFrame } from './src/domain/cut.ts';
 import { pendingOf, receiptsOf } from './src/domain/receipts.ts';
 import { ROLLCUT_FACE, rollcutFaces } from './src/domain/rollcut.ts';
 import { dayItems, dayLabel, sectionLabel, startSection } from './src/domain/roll.ts';
@@ -35,7 +35,7 @@ import { ReceiptGallery } from './src/ui/ReceiptGallery.tsx';
 import { ReceiptViewer } from './src/ui/ReceiptViewer.tsx';
 import { TravelBackup } from './src/ui/TravelBackup.tsx';
 import { ReceiptMerge } from './src/ui/ReceiptMerge.tsx';
-import { CutEditor, newDraft,type CutDraft, type CutResult } from './src/ui/CutEditor.tsx';
+import { newDraft, type CutDraft, type CutResult } from './src/ui/CutEditor.tsx';
 import { EmoticonPicker, StampText, StampToolbar } from './src/ui/Emoticons.tsx';
 import { EntryForm, today, type Kind } from './src/ui/EntryForm.tsx';
 import { GachaForm } from './src/ui/GachaForm.tsx';

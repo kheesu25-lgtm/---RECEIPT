@@ -1,7 +1,7 @@
 import { createContext, useContext, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
-import { cleanTopicName, customTopic, isCustomTopic, MAX_TOPIC_NAME, spendTopics, topicLabel, type SpendTopic } from '../domain/topics.ts';
+import { customTopic, isCustomTopic, MAX_TOPIC_NAME, spendTopics, topicLabel, type SpendTopic } from '../domain/topics.ts';
 import { Chip, mono } from './Chip.tsx';
 import { Ink } from './Receipt.tsx';
 import { useTheme } from './theme.ts';

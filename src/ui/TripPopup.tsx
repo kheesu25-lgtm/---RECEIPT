@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { BackHandler, Pressable, StyleSheet, View } from 'react-native';
 
 import type { TripCard } from '../domain/shelf.ts';
-import { boldFace, mono } from './Chip.tsx';
+import { boldFace } from './Chip.tsx';
 import { Ink, styles as receipt } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
 
