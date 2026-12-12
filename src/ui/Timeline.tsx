@@ -149,6 +149,7 @@ export function EventRow({ event, actions, dated, timed }: {
           // 사전비용 구역에는 여러 날의 기록이 모여 날짜를 함께 적는다.
           name={rateLine ? (dated ? `${event.date} ${exchangeName(event)}` : exchangeName(event)) : dated ? describe(event) : titleOf(event)}
           value={formatMoney(myShareOf(event), event.currency)}
+          tag={event.kind === 'spend' && event.taxFree ? '면세' : undefined}
           // 이름을 누르면 이름·금액·시각을 고칠 수 있다.
           onPress={canTime ? toggle : undefined}
           label={`${describe(event)} 수정`}
@@ -182,7 +183,7 @@ export function EventRow({ event, actions, dated, timed }: {
       {canBill(event) && !actions.readOnly
         ? <BillRow event={event} about={gacha ? null : about} locked={actions.locked} onBill={(won) => actions.onBill(event, won)} />
         : !gacha && (rateLine
-          // 환전·가져간 돈의 적용 환율은 이름 바로 밑에 왼쪽으로 붙인다.
+          // 환전·준비한 현금의 적용 환율은 이름 바로 밑에 왼쪽으로 붙인다.
           ? <View style={[styles.gachaLine, timed && styles.afterTime]}><View style={styles.paidBox}>
             {/* 날짜가 이름 앞에 붙는 구역에서는 이름과 같은 글자로 날짜 폭만큼 투명하게 비워 `환전` 글자 시작선에 맞춘다. */}
             {dated && <Ink style={[receipt.text, styles.invisible]}>{`${event.date}\u00A0`}</Ink>}
@@ -277,7 +278,7 @@ export function StoreNameRow({ event, timed, piece }: { event: WalletEvent; time
     ? (
       <View style={styles.storeRow}>
         {/* 금액은 내 몫 기준이고, 공유에서 금액 숨기기를 켜면 가려진다. */}
-        <Line name={name} time={timed ? event.time ?? '' : undefined} value={String(money(formatMoney(myShareOf(event), event.currency)))} readOnly />
+        <Line name={name} tag={event.taxFree ? '면세' : undefined} time={timed ? event.time ?? '' : undefined} value={String(money(formatMoney(myShareOf(event), event.currency)))} readOnly />
         {piece}
       </View>
     )

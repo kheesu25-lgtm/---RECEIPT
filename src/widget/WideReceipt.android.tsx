@@ -5,7 +5,7 @@ import { initialWidgetSnapshot, type WidgetSnapshot } from './snapshot.ts';
 
 function WideReceipt(props: WidgetSnapshot) {
   'widget';
-  const rows = [['가져간 돈', props.funded], ['지출 현금', props.cashSpent ?? '—']];
+  const rows = [['준비한 현금', props.funded], ['지출 현금', props.cashSpent ?? '—']];
   return (
     <Row modifiers={[fillMaxSize(), background(props.paper), paddingAll(10)]}
       horizontalArrangement="spaceBetween" verticalAlignment="center">

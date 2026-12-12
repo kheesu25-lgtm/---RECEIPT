@@ -1127,7 +1127,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
   };
 
   const aboutOf = (e: WalletEvent) => {
-    // 환전과 환율을 적은 가져간 돈은 적어 둔 환율을 보인다.
+    // 환전과 환율을 적은 준비한 현금은 적어 둔 환율을 보인다.
     const noted = rateNote(e);
     if (noted !== null) return noted;
     if (e.kind === 'spend') return myShareOf(e) === 0 ? null : wonNote(events, e);
@@ -2086,7 +2086,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
         )}
         {menu?.type === 'entry' && (
           <Sheet title={menu.kind === 'plan' ? '일정 추가'
-            : menu.locked ? (menu.kind === 'prepaid' ? '사전 비용 기록' : '가져간 돈 기록')
+            : menu.locked ? (menu.kind === 'prepaid' ? '사전 비용 기록' : '준비한 현금 기록')
               : country.currency === 'KRW' ? '지출 입력' : '지출·환전 입력'} onClose={() => setMenu(undefined)}>
             <EntryForm
               country={country}

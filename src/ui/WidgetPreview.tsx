@@ -22,7 +22,7 @@ export function WidgetPreview({ snapshot, capturing, notice, onCapture, onReceip
   const theme = useTheme();
   const [group, setGroup] = useState<typeof groups[number]>('아이폰 홈');
   const rows = [
-    { label: '가져간 돈', value: snapshot.funded },
+    { label: '준비한 현금', value: snapshot.funded },
     { label: '지출 현금', value: snapshot.cashSpent },
   ];
   const summary = (

@@ -60,7 +60,7 @@ export function pageLists(data: PageData): { first: WalletEvent[]; second: Walle
   if (page === 'pre') {
     return {
       first: events.filter(isPrepaid),
-      // 출발 전에 한 환전처럼 일차에 들지 않는 기록. 가져간 현금은 날짜가 여행 첫날이어도 여기에 보인다.
+      // 출발 전에 한 환전처럼 일차에 들지 않는 기록. 준비한 현금은 날짜가 여행 첫날이어도 여기에 보인다.
       second: events.filter((e) => !isPrepaid(e) && e.currency === CURRENCY && (!days.includes(e.date) || e.kind === 'openingCash')),
     };
   }
@@ -87,7 +87,7 @@ export function PageBody(props: BodyProps) {
   );
   const spendsOn = (list: readonly string[]) => events.filter((e) => !isPrepaid(e) && e.kind === 'spend' && list.includes(e.date));
   const allSpends = events.filter((e) => e.kind === 'spend');
-  /** 그날까지 가져간 돈. 원화나 환율을 모두 적었으면 원화 합계를 함께 보인다. */
+  /** 그날까지 준비한 현금. 원화나 환율을 모두 적었으면 원화 합계를 함께 보인다. */
   const brought = (value: number, until?: string) => {
     const krw = broughtKrw(until ? events.filter((e) => e.date <= until) : events, CURRENCY);
     // 여행 중에 더 환전한 돈이 있으면 출발 전에 준비한 돈과 나눠 보인다.
@@ -141,7 +141,7 @@ export function PageBody(props: BodyProps) {
           </>
         ) : prepaidRows(true)}
         {!!before && (() => {
-          // 환전·가져간 현금에 원화를 적었으면 그 합계를 그대로 보인다(어림값을 쓰면 낸 돈과 어긋난다).
+          // 환전·준비한 현금에 원화를 적었으면 그 합계를 그대로 보인다(어림값을 쓰면 낸 돈과 어긋난다).
           const krw = broughtKrw(second, CURRENCY);
           return krw === null
             ? money('출발 전에 준비한 엔화', before.brought)

@@ -8,7 +8,7 @@ import { initialWidgetSnapshot, type WidgetSnapshot } from './snapshot.ts';
  */
 function MiniReceipt(props: WidgetSnapshot) {
   'widget';
-  const rows = [['가져간 돈', props.funded], ['지출 현금', props.cashSpent ?? '—']];
+  const rows = [['준비한 현금', props.funded], ['지출 현금', props.cashSpent ?? '—']];
   return (
     <Button {...{ target: 'receiptcut.capture' }} modifiers={[fillMaxSize()]}
       colors={{ containerColor: props.paper, contentColor: props.ink }}>

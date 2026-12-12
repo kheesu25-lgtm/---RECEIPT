@@ -41,7 +41,7 @@ type Props = {
   myName: string;
 };
 
-/** 영수증이 없어도 지출·사전비용(항공·숙소·티켓 등)·가져간 돈·환전·일정을 직접 적는다. */
+/** 영수증이 없어도 지출·사전비용(항공·숙소·티켓 등)·준비한 현금·환전·일정을 직접 적는다. */
 export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind = 'spend', locked = false, members, myName, mapStart }: Props) {
   // null이면 나누지 않는 지출이다.
   const [sharing, setSharing] = useState<SplitDraft | null>(null);
@@ -76,7 +76,7 @@ export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind 
   const currency = activeKind === 'prepaid' && paidInKrw ? 'KRW' : country.currency;
   const digits = countries.find((c) => c.currency === currency)?.digits;
 
-  // 가져간 돈과 환전은 환율을 적으면 원화가 계산된다.
+  // 준비한 현금과 환전은 환율을 적으면 원화가 계산된다.
   const rated = !domestic && (activeKind === 'openingCash' || activeKind === 'exchange');
   const unit = formatMoney(rateUnit(country.currency), country.currency);
   const wonPreview = () => {

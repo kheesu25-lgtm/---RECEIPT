@@ -152,7 +152,7 @@ export function TopBar({ days, tab, events, today, onTab, onEdit, onShare, onSet
           {canOpen && <View style={styles.dayRow}>
             {pre ? (
               <>
-                <Ink muted style={styles.caption}>가져간 돈</Ink>
+                <Ink muted style={styles.caption}>준비한 현금</Ink>
                 <Ink style={[styles.dayFigure, { color: theme.accent }]}>{`+ ${yen(openingCash.reduce((sum, e) => sum + (e.currency === 'JPY' ? e.amount : 0), 0))}`}</Ink>
               </>
             ) : (
@@ -177,7 +177,7 @@ export function TopBar({ days, tab, events, today, onTab, onEdit, onShare, onSet
             {openingCash.length > 0 && <View style={[styles.rule, { borderColor: theme.accent }]} />}
             {openingCash.map((e, i) => (
               <View key={e.id ?? i} style={styles.ledgerRow}>
-                <Ink style={styles.ledgerName}>가져간 돈</Ink>
+                <Ink style={styles.ledgerName}>준비한 현금</Ink>
                 <Ink style={[styles.ledgerValue, { color: theme.accent }]}>{`+ ${formatMoney(e.amount, e.currency)}`}</Ink>
               </View>
             ))}
@@ -203,7 +203,7 @@ export function TopBar({ days, tab, events, today, onTab, onEdit, onShare, onSet
             <Amount label="준비한 현금 합계" value={`+ ${yen(wallet?.brought ?? 0)}`} about={broughtWon === null ? null : `원화 ${formatMoney(broughtWon, 'KRW')}`} />
             {!!wallet?.lentCash && <Row label="친구 몫 대신 낸 현금" value={yen(wallet.lentCash)} />}
             {!!wallet?.borrowedCash && <Row label="친구가 내 준 현금" value={yen(wallet.borrowedCash)} />}
-            {money.length === 0 && <Ink muted style={receipt.center}>아직 환전·가져간 돈 기록이 없습니다</Ink>}
+            {money.length === 0 && <Ink muted style={receipt.center}>아직 환전·준비한 현금 기록이 없습니다</Ink>}
             {money.map((e, i) => (
               <Amount key={e.id ?? i} label={describe(e).slice(5)} value={formatMoney(e.amount, e.currency)} about={rateNote(e)} />
             ))}

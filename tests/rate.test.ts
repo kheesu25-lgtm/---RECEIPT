@@ -17,28 +17,28 @@ test('엔 환율은 100엔당 원으로 계산하고 적는다', () => {
   for (const bad of ['', '0', '-9', 'abc', '9.12345']) assert.equal(parseRate(bad), null);
 });
 
-test('가져간 돈과 환전의 원화와 환율을 줄 아래에 적는다', () => {
+test('준비한 현금과 환전의 원화와 환율을 줄 아래에 적는다', () => {
   assert.equal(rateNote(cash), '원화 ₩273,750\n환율 ¥100 = ₩912.5');
   assert.equal(rateNote(change), '환율 ¥100 = ₩930');
   assert.equal(rateNote({ ...cash, rate: undefined }), null);
 });
 
-test('원화를 모두 알 때만 가져간 돈을 원화로 합친다', () => {
+test('원화를 모두 알 때만 준비한 현금을 원화로 합친다', () => {
   assert.equal(broughtKrw([cash, change], 'JPY'), 366_750);
   assert.equal(broughtKrw([{ ...cash, rate: undefined }, change], 'JPY'), null);
   assert.equal(broughtKrw([], 'JPY'), null);
 });
 
-test('가져간 돈을 출발 전에 준비한 돈과 여행 중 환전으로 나눈다', () => {
+test('준비한 현금을 출발 전에 준비한 돈과 여행 중 환전으로 나눈다', () => {
   const inTrip: WalletEvent = { kind: 'exchange', date: '2027-01-12', currency: 'JPY', amount: 20_000, krw: 186_000 };
   assert.deepEqual(broughtSplit([cash, change, inTrip], 'JPY', '2027-01-12'), { before: 40_000, during: 20_000 });
   // 그날까지만 센다
   assert.deepEqual(broughtSplit([cash, change, inTrip], 'JPY', '2027-01-12', '2027-01-11'), { before: 40_000, during: 0 });
-  // 첫날에 적은 가져간 현금은 출발 전 준비한 돈이다
+  // 첫날에 적은 준비한 현금은 출발 전 준비한 돈이다
   assert.deepEqual(broughtSplit([{ ...cash, date: '2027-01-12' }, inTrip], 'JPY', '2027-01-12'), { before: 30_000, during: 20_000 });
 });
 
-test('환율을 적은 가져간 돈도 약 얼마의 기준이 된다', () => {
+test('환율을 적은 준비한 현금도 약 얼마의 기준이 된다', () => {
   assert.equal(approxKrw([cash], 'JPY', 1_000), 9_125);
   assert.equal(approxKrw([cash, change], 'JPY', 1_000), 9_300);
 });

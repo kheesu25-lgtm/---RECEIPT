@@ -32,29 +32,29 @@ type Props = {
 export function PreSetup({ title, onTitle, destination, region, onRegion, days, plans, onTripDates, onAddPlan, onRemovePlan, onPrepaid, onOpeningCash, onExchange, events, onRemoveEvent, onEditPlan, onEditEvent }: Props) {
   const theme = useTheme();
   const prepaid = events.filter(isPrepaid);
-  // 가져간 돈은 집에서 챙긴 현금과 출발 전에 환전한 돈을 나눠 보인다.
+  // 준비한 현금은 집에서 챙긴 현금과 출발 전에 환전한 돈을 나눠 보인다.
   const opening = events.filter((e) => e.kind === 'openingCash');
   const exchanged = events.filter((e) => e.kind === 'exchange' && e.date < (days[0] ?? ''));
   // 일정처럼 한 줄에 날짜·내용·금액을 놓고 지울 수 있게 한다.
   const ledgerRow = (e: WalletEvent, i: number, plus: boolean) => {
-    // 사전 비용·가져간 현금·출발 전 환전 모두 이름을 눌러 고친다.
+    // 사전 비용·준비한 현금·출발 전 환전 모두 이름을 눌러 고친다.
     const editable = true;
     return (
     <View key={e.id ?? i} style={styles.plan}>
       <Ink style={styles.time}>{e.date.slice(5)}</Ink>
-      {/* 영수증처럼 이름을 누르면 고친다. 가져간 돈 줄은 고치지 않는다. */}
+      {/* 영수증처럼 이름을 누르면 고친다. 준비한 현금 줄은 고치지 않는다. */}
       <Pressable
         accessibilityRole={editable ? 'button' : undefined}
-        accessibilityLabel={editable ? `수정 ${plus ? (e.kind === 'exchange' ? '환전' : '가져간 현금') : describe(e)}` : undefined}
+        accessibilityLabel={editable ? `수정 ${plus ? (e.kind === 'exchange' ? '환전' : '준비한 현금') : describe(e)}` : undefined}
         disabled={!editable}
         onPress={() => onEditEvent(e)}
         style={styles.planTitle}
       >
-        <Ink style={styles.titleText}>{!plus ? describe(e).replace(/^\S+\s/, '') : e.kind === 'exchange' ? `환전 (${formatMoney(e.krw, 'KRW')})` : '가져간 현금'}</Ink>
+        <Ink style={styles.titleText}>{!plus ? describe(e).replace(/^\S+\s/, '') : e.kind === 'exchange' ? `환전 (${formatMoney(e.krw, 'KRW')})` : '준비한 현금'}</Ink>
       </Pressable>
       <Ink style={[styles.amount, plus && { color: theme.accent }]}>{`${plus ? '+' : '−'} ${formatMoney(e.amount, e.currency)}`}</Ink>
 
-      <Pressable accessibilityRole="button" accessibilityLabel={`삭제 ${plus ? '가져간 돈' : describe(e)}`} hitSlop={8} onPress={() => onRemoveEvent(e)}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`삭제 ${plus ? '준비한 현금' : describe(e)}`} hitSlop={8} onPress={() => onRemoveEvent(e)}>
         <Ink muted style={styles.remove}>삭제</Ink>
       </Pressable>
     </View>
@@ -110,11 +110,11 @@ export function PreSetup({ title, onTitle, destination, region, onRegion, days, 
         <Chip label="사전 비용 기록" selected={false} onPress={onPrepaid} />
       </View>
       <View style={[styles.section, { borderColor: theme.muted }]}>
-        <Ink muted style={styles.heading}>가져간 돈</Ink>
-        {opening.length + exchanged.length === 0 && <Ink muted style={styles.empty}>아직 가져간 돈이 없습니다</Ink>}
+        <Ink muted style={styles.heading}>준비한 현금</Ink>
+        {opening.length + exchanged.length === 0 && <Ink muted style={styles.empty}>아직 준비한 현금이 없습니다</Ink>}
         {opening.map((e, i) => ledgerRow(e, i, true))}
         {exchanged.map((e, i) => ledgerRow(e, i, true))}
-        <Chip label="가져간 현금 기록" selected={false} onPress={onOpeningCash} />
+        <Chip label="준비한 현금 기록" selected={false} onPress={onOpeningCash} />
         <Chip label="환전 기록" selected={false} onPress={onExchange} />
       </View>
     </View>

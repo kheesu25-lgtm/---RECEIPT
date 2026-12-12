@@ -54,7 +54,7 @@ type Props = {
   onSaveDates: (period: Period) => string | undefined;
 };
 
-/** 여행 전 단계의 새 화면. 여행지·일정·사전 비용·가져간 돈만 모아 놓았다. */
+/** 여행 전 단계의 새 화면. 여행지·일정·사전 비용·준비한 현금만 모아 놓았다. */
 export function PreSetupPage({
   country, title, onSaveTitle, destination, region, days, tripStart, today, events, plans, members, myName, packing, onAddPacking, onTogglePacking, onRemovePacking, onBack, onSaveRegion,
   onAddEvent, onAddPlan, onRemovePlan, onRemoveEvent, onSaveRow, onSaveDates,
@@ -78,7 +78,7 @@ export function PreSetupPage({
             <Ink style={[styles.big, { color: theme.accent }]}>{prepaidText}</Ink>
           </View>
           <View style={styles.right}>
-            <Ink muted style={styles.caption}>가져간 돈</Ink>
+            <Ink muted style={styles.caption}>준비한 현금</Ink>
             <Ink style={styles.brought}>{`+ ${formatMoney(brought, country.currency)}`}</Ink>
           </View>
         </View>
@@ -123,7 +123,7 @@ export function PreSetupPage({
       )}
       {form?.type === 'entry' && (
         <Sheet
-          title={form.kind === 'plan' ? '일정 추가' : form.kind === 'prepaid' ? '사전 비용 기록' : form.kind === 'exchange' ? '환전 기록' : '가져간 현금 기록'}
+          title={form.kind === 'plan' ? '일정 추가' : form.kind === 'prepaid' ? '사전 비용 기록' : form.kind === 'exchange' ? '환전 기록' : '준비한 현금 기록'}
           onClose={() => setForm(undefined)}
         >
           <EntryForm
@@ -139,7 +139,7 @@ export function PreSetupPage({
         </Sheet>
       )}
       {form?.type === 'edit' && (
-        <Sheet title={form.plan ? '일정 수정' : form.event?.kind === 'openingCash' ? '가져간 현금 수정' : form.event?.kind === 'exchange' ? '환전 수정' : '사전 비용 수정'} onClose={() => setForm(undefined)}>
+        <Sheet title={form.plan ? '일정 수정' : form.event?.kind === 'openingCash' ? '준비한 현금 수정' : form.event?.kind === 'exchange' ? '환전 수정' : '사전 비용 수정'} onClose={() => setForm(undefined)}>
           <EditRowForm
             time={form.plan?.time ?? form.event?.time ?? ''}
             date={form.event ? { value: form.event.date } : undefined}

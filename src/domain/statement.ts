@@ -26,7 +26,7 @@ function kindOf(event: WalletEvent): string {
     case 'spend': return event.prepaid ? `사전비용·${categoryNames[event.category ?? 'other']}` : '지출';
     case 'exchange': return '환전';
     case 'reexchange': return '재환전';
-    case 'openingCash': return '가져간 돈';
+    case 'openingCash': return '준비한 현금';
   }
 }
 
@@ -45,7 +45,7 @@ function rowOf(event: WalletEvent, days: readonly string[], dayNames: Readonly<R
     spend ? (spend.method === 'cash' ? '현금' : '카드') : '',
     spend && !spend.prepaid ? topicLabel(topicOf(spend)) : '',
     event.currency,
-    // 환전·가져간 돈은 경비가 아니라서 '내 몫'을 비워 두어, 이 열만 더하면 지출 합계가 된다.
+    // 환전·준비한 현금은 경비가 아니라서 '내 몫'을 비워 두어, 이 열만 더하면 지출 합계가 된다.
     spend ? myShareOf(spend) : '',
     event.amount,
     spend?.taxFree ? '면세' : '',

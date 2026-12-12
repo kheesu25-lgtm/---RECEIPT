@@ -7,7 +7,7 @@ function MiniReceipt(props: WidgetSnapshot, env?: { widgetFamily?: string }) {
   'widget';
   const family = env?.widgetFamily;
   if (family === 'accessoryRectangular') {
-    const rows = [['가져간 돈', props.funded], ['지출 현금', props.cashSpent ?? '—']];
+    const rows = [['준비한 현금', props.funded], ['지출 현금', props.cashSpent ?? '—']];
     return (
       <VStack spacing={1} modifiers={[frame({ maxWidth: Infinity, maxHeight: Infinity }), padding({ horizontal: 15, vertical: 10 }), widgetURL('receiptcut://receipts')]}>
         <HStack spacing={0}>
@@ -37,7 +37,7 @@ function MiniReceipt(props: WidgetSnapshot, env?: { widgetFamily?: string }) {
       </VStack>
     );
   }
-  const rows = [['가져간 돈', props.funded], ['지출 현금', props.cashSpent ?? '—']];
+  const rows = [['준비한 현금', props.funded], ['지출 현금', props.cashSpent ?? '—']];
   if (family === 'systemMedium') {
     // 4×2: 왼쪽에 남은 현금과 두 숫자, 오른쪽에 영수증 찍기. 숫자와 순서는 작은 위젯과 같다.
     return (

@@ -60,7 +60,7 @@ export function Amount({ label, value, about, bold }: { label: string; value: st
 
 export const Rule = () => <View style={styles.rule} />;
 
-/** 가져간 돈 가운데 현금으로 쓴 비율. 금액을 숨기면 비율도 보이지 않게 막대를 뺀다. */
+/** 준비한 현금 가운데 현금으로 쓴 비율. 금액을 숨기면 비율도 보이지 않게 막대를 뺀다. */
 export function UsageBar({ ratio }: { ratio: number }) {
   const theme = useTheme();
   const hidden = useContext(HideMoney);
@@ -80,7 +80,7 @@ export function Heading({ children }: { children: ReactNode }) {
 export function describe(event: WalletEvent): string {
   switch (event.kind) {
     case 'openingCash':
-      return `${event.date} 가져간 돈`;
+      return `${event.date} 준비한 현금`;
     case 'exchange':
       return `${event.date} 환전 (낸 돈 ${formatMoney(event.krw, 'KRW')})`;
     case 'reexchange':

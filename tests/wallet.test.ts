@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { osakaEvents } from '../src/domain/sample.ts';
 import { runWallet } from '../src/domain/wallet.ts';
 
-test('추가 환전은 현금과 가져간 돈을 늘리고 이전 지출은 유지한다', () => {
+test('추가 환전은 현금과 준비한 현금을 늘리고 이전 지출은 유지한다', () => {
   const before = runWallet(osakaEvents.slice(0, 3)).get('JPY');
   const after = runWallet(osakaEvents.slice(0, 4)).get('JPY');
   assert.deepEqual(before, {

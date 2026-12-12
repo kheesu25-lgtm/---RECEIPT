@@ -22,7 +22,7 @@ export function DayExpenseRows({ events, date, currency, spendingOnly = false }:
       {transactions.map((event) => {
         const label = event.kind === 'spend'
           ? `${event.memo?.trim() || '지출'} · ${event.method === 'cash' ? '현금' : '카드'}`
-          : event.kind === 'exchange' ? '환전' : '가져간 현금';
+          : event.kind === 'exchange' ? '환전' : '준비한 현금';
         const amount = event.kind === 'spend' ? -myShareOf(event) : event.amount;
         return <Row key={event.id} label={label} value={spendingOnly ? formatMoney(-amount, currency) : signedAmount(amount)} />;
       })}

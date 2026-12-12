@@ -1,4 +1,4 @@
-/** 가져간 돈과 환전에 적는 환율. 환율로 원화를 계산하고, 낸 원화로 환율을 되짚는다. */
+/** 준비한 현금과 환전에 적는 환율. 환율로 원화를 계산하고, 낸 원화로 환율을 되짚는다. */
 import { cleanNumberText, formatMoney } from './countries.ts';
 import type { WalletEvent } from './types.ts';
 
@@ -15,7 +15,7 @@ export function parseRate(text: string): number | null {
 
 export const wonOf = (amount: number, rate: number, currency: string) => Math.round((amount * rate) / rateUnit(currency));
 
-/** 그 기록에 적어 둔 원화. 환율을 적지 않은 가져간 돈과 지출은 null */
+/** 그 기록에 적어 둔 원화. 환율을 적지 않은 준비한 현금과 지출은 null */
 export function recordedKrw(event: WalletEvent): number | null {
   switch (event.kind) {
     case 'exchange':
@@ -34,7 +34,7 @@ export function formatRate(rate: number, currency: string): string {
   return `${formatMoney(rateUnit(currency), currency)} = ₩${grouped}${fraction ? `.${fraction}` : ''}`;
 }
 
-/** 가져간 돈·환전 줄 아래에 적는 말. 환전은 낸 원화가 줄에 이미 있어 환율만 적는다. */
+/** 준비한 현금·환전 줄 아래에 적는 말. 환전은 낸 원화가 줄에 이미 있어 환율만 적는다. */
 export function rateNote(event: WalletEvent): string | null {
   const krw = recordedKrw(event);
   if (krw === null || event.kind === 'spend') return null;
@@ -44,7 +44,7 @@ export function rateNote(event: WalletEvent): string | null {
   return event.kind === 'openingCash' ? `원화 ${formatMoney(krw, 'KRW')}\n${rate}` : rate;
 }
 
-/** 가져간 돈을 원화로 합친 값. 원화를 알 수 없는 기록이 하나라도 있으면 null */
+/** 준비한 현금을 원화로 합친 값. 원화를 알 수 없는 기록이 하나라도 있으면 null */
 export function broughtKrw(events: readonly WalletEvent[], currency: string): number | null {
   let total: number | null = null;
   for (const event of events) {
@@ -57,8 +57,8 @@ export function broughtKrw(events: readonly WalletEvent[], currency: string): nu
 }
 
 /**
- * 가져간 돈을 출발 전에 준비한 돈과 여행 중에 더 환전한 돈으로 나눈다.
- * 준비한 돈은 가져간 현금과 여행 첫날 전의 환전이고, 나머지(until까지)는 여행 중 환전이다.
+ * 준비한 현금을 출발 전에 준비한 돈과 여행 중에 더 환전한 돈으로 나눈다.
+ * 준비한 돈은 준비한 현금과 여행 첫날 전의 환전이고, 나머지(until까지)는 여행 중 환전이다.
  */
 export function broughtSplit(events: readonly WalletEvent[], currency: string, firstDay: string, until?: string): { before: number; during: number } {
   let before = 0;
