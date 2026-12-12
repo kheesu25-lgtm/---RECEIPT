@@ -93,7 +93,7 @@ const SIDE = 32;
 type Menu =
   | { type: 'edit' | 'add' | 'import' | 'share' | 'scheduleShare' | 'scheduleReceiptDates' | 'expenseShare' | 'decor' | 'decorSettings' | 'title' | 'emoticon' | 'rating' | 'tripDates' }
   | { type: 'entry'; kind: Kind; date: string; locked?: boolean }
-  | { type: 'gacha'; date: string }
+  | { type: 'gacha'; date: string; crane?: boolean }
   | { type: 'dayName'; date: string }
   | { type: 'editRow'; plan: Plan; event?: undefined }
   | { type: 'editRow'; event: WalletEvent; plan?: undefined };
@@ -2050,7 +2050,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
           const editable = !!event && (event.kind === 'openingCash' || exchange || (spend && !spend.gacha));
           if (spend?.gacha) {
             return (
-              <Sheet title="가챠 수정" onClose={() => setMenu(undefined)}>
+              <Sheet title={spend.gacha.crane ? '크레인 뽑기 수정' : '가챠 수정'} onClose={() => setMenu(undefined)}>
                 <GachaForm country={country} date={spend.date} onSave={addGacha} editing={spend}
                   onEdit={(next, time) => { saveGacha(spend, next, time); setMenu(undefined); }} />
               </Sheet>
@@ -2097,12 +2097,16 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
             <Chip label="영수증 사진에서 가져오기" selected={false} onPress={() => setMenu({ type: 'import' })} />
             <Chip label={country.currency === 'KRW' ? '지출 입력' : '지출·환전 입력'} selected={false} onPress={() => setMenu({ type: 'entry', kind: 'spend', date: suggested })} />
             <Chip label="일정 추가" selected={false} onPress={() => setMenu({ type: 'entry', kind: 'plan', date: suggested })} />
-            <Chip label="가챠" selected={false} onPress={() => setMenu({ type: 'gacha', date: suggested })} />
+            <Chip label="가챠 · 크레인 뽑기" selected={false} onPress={() => setMenu({ type: 'gacha', date: suggested })} />
           </Sheet>
         )}
         {menu?.type === 'gacha' && (
-          <Sheet title={`가챠 · ${menu.date}`} onClose={() => setMenu(undefined)}>
-            <GachaForm country={country} date={menu.date} onSave={addGacha} />
+          <Sheet title={`${menu.crane ? '크레인 뽑기' : '가챠'} · ${menu.date}`} onClose={() => setMenu(undefined)}>
+            <View style={styles.chips}>
+              <Chip label="가챠" selected={!menu.crane} onPress={() => setMenu({ type: 'gacha', date: menu.date })} />
+              <Chip label="크레인 뽑기" selected={!!menu.crane} onPress={() => setMenu({ type: 'gacha', date: menu.date, crane: true })} />
+            </View>
+            <GachaForm key={menu.crane ? 'crane' : 'gacha'} country={country} date={menu.date} onSave={addGacha} crane={!!menu.crane} />
           </Sheet>
         )}
         {menu?.type === 'entry' && (

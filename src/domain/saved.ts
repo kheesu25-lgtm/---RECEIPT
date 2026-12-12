@@ -189,7 +189,8 @@ function tidy(event: WalletEvent): WalletEvent {
     if (!gacha || !Number.isFinite(gacha.unitPrice) || gacha.unitPrice <= 0
       || !Number.isSafeInteger(gacha.count) || gacha.count < 1
       || Math.round(gacha.unitPrice * 1000) * gacha.count !== Math.round(event.amount * 1000)
-      || (gacha.result !== undefined && typeof gacha.result !== 'string')) delete next.gacha;
+      || (gacha.result !== undefined && typeof gacha.result !== 'string')
+      || (gacha.crane !== undefined && gacha.crane !== true)) delete next.gacha;
   }
   return next as WalletEvent;
 }

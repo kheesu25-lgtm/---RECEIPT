@@ -103,7 +103,7 @@ export function buildStatement(input: {
       const notes = [
         e.taxFree ? '면세' : '',
         e.split ? `나눠 냄(전체 ${money(e.amount, currency)})` : '',
-        e.gacha ? `가챠 ${money(e.gacha.unitPrice, currency)} × ${e.gacha.count}${e.gacha.result ? ` → ${e.gacha.result}` : ''}` : '',
+        e.gacha ? `${e.gacha.crane ? '크레인 뽑기' : '가챠'} ${money(e.gacha.unitPrice, currency)} × ${e.gacha.count}${e.gacha.result ? ` → ${e.gacha.result}` : ''}` : '',
       ].filter(Boolean).join(', ');
       detail.push([shortDay(dayNames, days, date), date, e.time ?? '', e.memo?.trim() ?? '', e.method === 'cash' ? '현금' : '카드', topicLabel(topicOf(e)), currency, myShareOf(e), notes]);
     }

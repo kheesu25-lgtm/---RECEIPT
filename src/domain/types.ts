@@ -22,7 +22,8 @@ export type Split = { payer: string; shares: Record<string, number> };
 
 /** 출발 전에 결제하는 예약의 종류. ticket은 입장권·교통권, other는 그 밖의 예약이다. */
 export type PrepaidCategory = 'flight' | 'lodging' | 'ticket' | 'other';
-export type Gacha = { unitPrice: number; count: number; result?: string };
+/** 캡슐 뽑기와 크레인 뽑기 지출. crane이 true면 크레인 뽑기다. */
+export type Gacha = { unitPrice: number; count: number; result?: string; crane?: true };
 
 export type WalletEvent =
   | Exchange

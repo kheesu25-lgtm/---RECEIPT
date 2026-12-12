@@ -80,6 +80,14 @@ test('정산 완료 표시는 나눈 지출에서 참·거짓일 때만 읽는�
   assert.equal(read({ ...spend, settled: true }).settled, undefined);
 });
 
+test('크레인 뽑기 표시는 참일 때만 읽고, 이상하면 뽑기 정보를 버린다', () => {
+  const spend = { kind: 'spend', date: '2027-01-10', currency: 'JPY', amount: 600, method: 'cash', memo: '크레인 뽑기' };
+  const read = (event: object) => deserialize(JSON.stringify({ version: 1, events: [event] }))?.events[0] as Record<string, unknown>;
+  assert.deepEqual(read({ ...spend, gacha: { unitPrice: 200, count: 3, crane: true } }).gacha, { unitPrice: 200, count: 3, crane: true });
+  assert.equal(read({ ...spend, gacha: { unitPrice: 200, count: 3 } }).gacha !== undefined, true);
+  assert.equal(read({ ...spend, gacha: { unitPrice: 200, count: 3, crane: 'yes' } }).gacha, undefined);
+});
+
 test('준비물은 글자가 있고 길이가 맞는 것만 읽는다', () => {
   const read = (packing: unknown) => deserialize(JSON.stringify({ version: 1, events: [], packing }))?.packing;
   const ok = { id: 'a', text: '여권', done: false };

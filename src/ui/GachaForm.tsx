@@ -8,8 +8,10 @@ import { KaoInput } from './KaoInput.tsx';
 import { Ink, Row } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
 
-export function GachaForm({ country, date, onSave, editing, onEdit }: {
+export function GachaForm({ country, date, onSave, editing, onEdit, crane }: {
   country: Country;
+  /** 새로 적을 때 크레인 뽑기로 적는다. 고칠 때는 기록에 적힌 종류를 따른다. */
+  crane?: boolean;
   date: string;
   onSave: (event: WalletEvent, photo: boolean) => void;
   /** 있으면 새로 적지 않고 이 가챠 기록을 같은 입력 형식으로 고친다. */
@@ -18,9 +20,12 @@ export function GachaForm({ country, date, onSave, editing, onEdit }: {
 }) {
   const theme = useTheme();
   const old = editing?.kind === 'spend' ? editing : undefined;
+  const isCrane = old ? old.gacha?.crane === true : crane === true;
+  const kindName = isCrane ? '크레인 뽑기' : '가챠';
+  const craneFlag = isCrane ? { crane: true as const } : {};
   const [price, setPrice] = useState(old?.gacha ? String(old.gacha.unitPrice) : '');
   const [count, setCount] = useState(old?.gacha ? String(old.gacha.count) : '1');
-  const [name, setName] = useState(old?.memo && old.memo !== '가챠' ? old.memo : '');
+  const [name, setName] = useState(old?.memo && old.memo !== '가챠' && old.memo !== '크레인 뽑기' ? old.memo : '');
   const [result, setResult] = useState(old?.gacha?.result ?? '');
   const [method, setMethod] = useState<'cash' | 'card'>(old?.method === 'card' ? 'card' : 'cash');
   const [timeText, setTimeText] = useState(old?.time ?? '');
@@ -36,11 +41,11 @@ export function GachaForm({ country, date, onSave, editing, onEdit }: {
     if (old && onEdit) {
       const clock = parseTime(timeText);
       if (clock === null) return setTimeError(true);
-      return onEdit({ kind: 'spend', date: old.date, currency: old.currency, method, amount: total, memo: name.trim() || '가챠', topic: old.topic ?? 'shopping',
-        gacha: { unitPrice, count: quantity, ...(result.trim() ? { result: result.trim() } : {}) } }, clock);
+      return onEdit({ kind: 'spend', date: old.date, currency: old.currency, method, amount: total, memo: name.trim() || kindName, topic: old.topic ?? 'shopping',
+        gacha: { unitPrice, count: quantity, ...(result.trim() ? { result: result.trim() } : {}), ...craneFlag } }, clock);
     }
-    onSave({ kind: 'spend', date, currency: country.currency, method, amount: total, memo: name.trim() || '가챠', topic: 'shopping',
-      gacha: { unitPrice, count: quantity, ...(result.trim() ? { result: result.trim() } : {}) } }, photo);
+    onSave({ kind: 'spend', date, currency: country.currency, method, amount: total, memo: name.trim() || kindName, topic: 'shopping',
+      gacha: { unitPrice, count: quantity, ...(result.trim() ? { result: result.trim() } : {}), ...craneFlag } }, photo);
   };
 
   return (
@@ -60,11 +65,11 @@ export function GachaForm({ country, date, onSave, editing, onEdit }: {
         <Chip label="현금" selected={method === 'cash'} onPress={() => setMethod('cash')} />
         <Chip label="카드" selected={method === 'card'} onPress={() => setMethod('card')} />
       </View>
-      <KaoInput style={input} value={name} onChangeText={setName} accessibilityLabel="가챠 이름" placeholder="가챠 이름 (선택)" placeholderTextColor={theme.muted} />
-      <KaoInput style={input} value={result} onChangeText={setResult} accessibilityLabel="뽑은 물건" placeholder="뽑은 물건 (선택)" placeholderTextColor={theme.muted} />
+      <KaoInput style={input} value={name} onChangeText={setName} accessibilityLabel={`${kindName} 이름`} placeholder={`${kindName} 이름 (선택)`} placeholderTextColor={theme.muted} />
+      <KaoInput style={input} value={result} onChangeText={setResult} accessibilityLabel="뽑은 물건" placeholder={isCrane ? '뽑은 경품 (선택)' : '뽑은 물건 (선택)'} placeholderTextColor={theme.muted} />
       {error && total === null && <Ink accessibilityRole="alert" style={{ color: theme.error }}>1회 가격과 횟수를 확인해 주세요.</Ink>}
       {timeError && <Ink accessibilityRole="alert" style={{ color: theme.error }}>시각은 09:30처럼 적어 주세요.</Ink>}
-      <Chip label={old ? '저장' : '가챠 저장'} selected onPress={() => save(false)} tall />
+      <Chip label={old ? '저장' : isCrane ? '뽑기 저장' : '가챠 저장'} selected onPress={() => save(false)} tall />
       {!old && <Chip label="저장하고 사진 붙이기" selected={false} onPress={() => save(true)} tall />}
     </View>
   );
