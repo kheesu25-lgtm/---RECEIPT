@@ -10,11 +10,10 @@ import { Barcode, TripBarcode } from './src/ui/Barcode.tsx';
 import { BottomBar } from './src/ui/BottomBar.tsx';
 import { frameMargins, type Box } from './src/domain/frame.ts';
 import { defaultLayout, moveAnchor, type PhotoLayout } from './src/domain/layout.ts';
-import { adoptMerged, appendReceiptPhotos, applyGachaEdit, applyRowEdit, eventRemoval, keepForLaterChange, periodProblem, putBack, toInboxChange, without } from './src/domain/edits.ts';
+import { appendReceiptPhotos, applyGachaEdit, applyRowEdit, eventRemoval, periodProblem, putBack, without } from './src/domain/edits.ts';
 import type { Plan } from './src/domain/plan.ts';
 import { addRecent, newStamp, type Stamp } from './src/domain/emoticon.ts';
 import { newRatingStamp, ratingOf, starsText } from './src/domain/rating.ts';
-import { defaultPageTotal, intoFrame, WHOLE, type ReceiptFrame } from './src/domain/cut.ts';
 import { pendingOf, receiptsOf } from './src/domain/receipts.ts';
 import { ROLLCUT_FACE, rollcutFaces } from './src/domain/rollcut.ts';
 import { dayItems, dayLabel, sectionLabel, startSection } from './src/domain/roll.ts';
@@ -35,7 +34,6 @@ import { ReceiptGallery } from './src/ui/ReceiptGallery.tsx';
 import { ReceiptViewer } from './src/ui/ReceiptViewer.tsx';
 import { TravelBackup } from './src/ui/TravelBackup.tsx';
 import { ReceiptMerge } from './src/ui/ReceiptMerge.tsx';
-import { newDraft, type CutDraft, type CutResult } from './src/ui/CutEditor.tsx';
 import { EmoticonPicker, StampText, StampToolbar } from './src/ui/Emoticons.tsx';
 import { EntryForm, today, type Kind } from './src/ui/EntryForm.tsx';
 import { GachaForm } from './src/ui/GachaForm.tsx';
@@ -73,7 +71,7 @@ import { TextForm } from './src/ui/TextForm.tsx';
 import { EditRowForm, type RowEdit } from './src/ui/EditRowForm.tsx';
 import { TripDatesForm } from './src/ui/TripDatesForm.tsx';
 import { useSavedState } from './src/ui/useSavedState.ts';
-import { useLongShoot, useUndo } from './src/ui/appHooks.ts';
+import { useCutFlow, useUndo } from './src/ui/appHooks.ts';
 import { CAPTURE_URL, RECEIPTS_URL, widgetSnapshot } from './src/widget/snapshot.ts';
 import { syncWidget } from './src/widget/syncWidget';
 
@@ -391,11 +389,34 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
   const [gallery, setGallery] = useState(false);
   // 한 번 눌러 삭제를 확인 중인 정리 전 사진
   const [dropping, setDropping] = useState<string>();
-  // 영수증 오리기 화면. eventId가 있으면 이미 저장한 지출을 다시 오린다.
-  /** merged: 합쳐서 만든 사진. 저장할 때 원본들을 그 사진의 뒷면 보관으로 옮기고, 취소하면 합친 사진을 지운다. */
-  const [editing, setEditing] = useState<{ photo: Photo; eventId?: string; draft: CutDraft; merged?: { firstId: string; originals: string[] }; /** 방금 찍은 사진. 취소하면 꾸미기 사진으로 남지 않고 정리할 영수증으로 간다. */ fresh?: boolean }>();
-  /** 영수증 합치기 화면. photos는 찍은 순서(첫 장 먼저). */
-  const [merging, setMerging] = useState<{ photos: Photo[]; date?: string; event?: WalletEvent }>();
+  const newId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  /** 그 날짜의 기록이 보이는 구역 */
+  const sectionFor = (date: string, nextEvents: readonly WalletEvent[], nextPlanDates: readonly string[]) =>
+    tripDays(nextEvents, trip, country.currency, nextPlanDates).includes(date) ? `day:${date}` : 'pre';
+  const pointsOf = (items: readonly Photo[]) =>
+    Object.fromEntries(items.flatMap((photo) => photo.point ? [[photo.id, photo.point] as const] : []));
+
+  const addToPage = async (section: string, source: PhotoSource = 'photos') => {
+    const added = await addPhotos(source);
+    if (added.length === 0) return added;
+    update((current) => ({
+      photoLayouts: {
+        ...current.photoLayouts, ...Object.fromEntries(added.map((p) => [p.id, { ...defaultLayout, page: section }])),
+      },
+      ...(source !== 'photos' ? { visitPoints: { ...current.visitPoints, ...pointsOf(added) } } : {}),
+    }));
+    return added;
+  };
+  // 영수증을 찍거나 가져와 합치고 오려 저장하는 흐름. 오리기 화면(editing)과 합치기 화면(merging)의 상태도 여기서 온다.
+  const {
+    editing, setEditing, merging, setMerging, shoot, setShoot, longRun, longBusy, startLong, longNext, longDone,
+    startCut, keepForLater, captureReceipt, captureFromStages, importLong, mergeReceipt, cancelMerge,
+    backToMerge, cancelEditing, editCut, saveCut,
+  } = useCutFlow({
+    state, update, photos, days, events, planDates, currency: country.currency, today: now, suggested, focus, view,
+    addPhotos, addImage, removePhoto, addToPage, pointsOf, sectionFor, newId, quiet, jump, celebrate, openStage,
+    setMenu, setGallery, capturingFromStages, setCapturingFromStages,
+  });
 
   /** 사진을 끼워 넣을 수 있는 자리를 화면에 보이는 순서대로 나열한다. */
   const anchorsOn = (section: string) => {
@@ -565,21 +586,6 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
     </Placed>
   );
 
-  const pointsOf = (items: readonly Photo[]) =>
-    Object.fromEntries(items.flatMap((photo) => photo.point ? [[photo.id, photo.point] as const] : []));
-
-  const addToPage = async (section: string, source: PhotoSource = 'photos') => {
-    const added = await addPhotos(source);
-    if (added.length === 0) return added;
-    update((current) => ({
-      photoLayouts: {
-        ...current.photoLayouts, ...Object.fromEntries(added.map((p) => [p.id, { ...defaultLayout, page: section }])),
-      },
-      ...(source !== 'photos' ? { visitPoints: { ...current.visitPoints, ...pointsOf(added) } } : {}),
-    }));
-    return added;
-  };
-
   const { undo, offerUndo, runUndo } = useUndo(state.tripId, update);
   const [confirmPhoto, setConfirmPhoto] = useState<Photo>();
   const deletePhoto = async (photo: Photo) => {
@@ -590,94 +596,6 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
       const { [photo.id]: _removed, ...rest } = current.photoLayouts;
       return { photoLayouts: rest, visitPoints: without(current.visitPoints, photo.id) };
     });
-  };
-  const newId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  /** totalPhotoId: 긴 영수증에서 합계가 있는 장(보통 마지막 장). 처음부터 그 장에서 합계를 오리게 한다. */
-  const startCut = (photo: Photo, date = suggested, totalPhotoId?: string, fresh = false) => {
-    quiet();
-    setEditing({ photo, fresh, draft: { ...newDraft(date), frame: state.inboxFrames[photo.id] ?? WHOLE, ...(totalPhotoId ? { totalPhotoId, total: defaultPageTotal } : {}) } });
-  };
-  /** 합치기에 쓴 원본 사진 파일을 지운다. 합친 사진이 확정된 뒤에만 부른다. */
-  const discardOriginals = ({ originals }: { originals: string[] }) => {
-    for (const id of originals) {
-      const photo = photos.find((item) => item.id === id);
-      if (photo) void removePhoto(photo);
-    }
-  };
-  /** 지금 정리하지 않고 갤러리에 둔다. */
-  const keepForLater = (photoId: string, frame: ReceiptFrame) => {
-    const merged = editing?.merged;
-    update((raw) => keepForLaterChange(raw, photoId, frame, merged));
-    if (merged) discardOriginals(merged);
-    setEditing(undefined);
-    setGallery(true);
-    jump(view === 'now' ? 'now' : focus);
-  };
-  const captureReceipt = async (source: PhotoSource) => {
-    setMenu(undefined);
-    const [photo] = await addToPage(focus, source);
-    if (photo) startCut(photo, undefined, undefined, true);
-  };
-  const captureFromStages = async () => {
-    if (capturingFromStages) return;
-    const date = days.includes(now) ? now : days[0];
-    setCapturingFromStages(true);
-    try {
-      const [photo] = await addToPage(`day:${date}`, 'camera');
-      if (!photo) return;
-      openStage('during');
-      startCut(photo, date, undefined, true);
-    } finally {
-      setCapturingFromStages(false);
-    }
-  };
-    const { shoot, setShoot, longRun, longBusy, startLong, longNext, longDone } = useLongShoot({
-    days, today: now, focus, photos, update, addToPage, addPhotos, openStage,
-    onMerge: (list, date) => setMerging({ photos: list, date }),
-    onCut: (photo, date) => startCut(photo, date, undefined, true),
-  });
-  /** 긴 영수증을 휴대폰 사진 여러 장에서 가져온다. 첫 사진에 나머지를 이어진 장으로 보관하고 이어 붙이기로 간다. */
-  const importLong = async () => {
-    setMenu(undefined);
-    const added = await addToPage(focus);
-    if (added.length === 0) return;
-    const [first, ...pages] = added;
-    if (pages.length === 0) {
-      startCut(first, undefined, undefined, true);
-      return;
-    }
-    update((current) => appendReceiptPhotos(current, first.id, pages.map((p) => p.id), true));
-    setMerging({ photos: added });
-  };
-  const mergeReceipt = async (dataUri: string) => {
-    const target = merging;
-    if (!target) return undefined;
-    const first = target.photos[0];
-    const merged = await addImage(dataUri, first);
-    if (!merged) return undefined;
-    quiet();
-    const event = target.event;
-    setMerging(undefined);
-    setEditing({
-      photo: merged,
-      eventId: event?.id,
-      merged: { firstId: first.id, originals: target.photos.map((p) => p.id) },
-      draft: {
-        ...newDraft(event?.date ?? target.date ?? suggested),
-        frame: WHOLE,
-        ...(event && event.kind === 'spend'
-          ? { time: event.time ?? '', amount: String(event.amount), label: event.memo ?? '', method: event.method, topic: event.topic }
-          : {}),
-      },
-    });
-    return merged;
-  };
-  /** 취소해도 찍은 사진이 메인 영수증에 꾸미기 사진으로 남지 않게 `정리할 영수증`으로 둔다. */
-  const toInbox = (id: string) => update((current) => toInboxChange(current, id));
-  const cancelMerge = () => {
-    const first = merging?.photos[0];
-    setMerging(undefined);
-    if (first && !merging?.event) toInbox(first.id);
   };
   const undoToast = undo?.tripId === state.tripId && (
     <View style={styles.undoSpot} pointerEvents="box-none">
@@ -753,28 +671,6 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
     }));
     setViewing(undefined);
   };
-  const editCut = (event: WalletEvent) => {
-    const cut = event.id ? state.cuts[event.id] : undefined;
-    const photo = photos.find((p) => p.id === cut?.photoId);
-    if (!cut || !photo || event.kind !== 'spend') return;
-    setEditing({
-      photo,
-      eventId: event.id,
-      draft: {
-        date: event.date, time: event.time ?? '', amount: String(event.amount), label: event.memo ?? '', method: event.method, topic: event.topic,
-        frame: cut.frame ?? WHOLE,
-        store: cut.local ? cut.store : intoFrame(cut.store, cut.frame ?? WHOLE),
-        total: cut.totalPhotoId || cut.local ? cut.total : intoFrame(cut.total, cut.frame ?? WHOLE),
-        items: cut.local ? cut.items ?? [] : [],
-        totalPhotoId: cut.totalPhotoId,
-      },
-    });
-  };
-
-  /** 그 날짜의 기록이 보이는 구역 */
-  const sectionFor = (date: string, nextEvents: readonly WalletEvent[], nextPlanDates: readonly string[]) =>
-    tripDays(nextEvents, trip, country.currency, nextPlanDates).includes(date) ? `day:${date}` : 'pre';
-
   const detachReceiptPhoto = (id: string) =>
     update((current) => ({ photoLayouts: without(current.photoLayouts, id) }));
 
@@ -829,38 +725,6 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
       });
     } : undefined,
   });
-
-  const saveCut = ({ date, time, amount, label, method, topic, cut }: CutResult) => {
-    const id = editing?.eventId ?? newId();
-    const fields = { date, time: time || undefined, amount, method, memo: label || undefined, topic };
-    const next: WalletEvent[] = editing?.eventId
-      ? events.map((e) => (e.id === id && e.kind === 'spend' ? { ...e, ...fields } : e))
-      : [...events, { id, kind: 'spend', currency: country.currency, ...fields }];
-    const target = sectionFor(date, next, planDates);
-    update((current) => ({
-      events: next,
-      cuts: { ...current.cuts, [id]: cut },
-      photoLayouts: {
-        ...current.photoLayouts,
-        ...Object.fromEntries((current.receiptPhotos[cut.photoId] ?? []).flatMap((photoId) => {
-          const layout = current.photoLayouts[photoId];
-          return layout?.anchor === `event:${id}` ? [[photoId, { ...layout, page: target }]] : [];
-        })),
-        [cut.photoId]: { ...defaultLayout, page: target },
-      },
-      inbox: current.inbox.filter((photo) => photo !== cut.photoId),
-      inboxFrames: without(current.inboxFrames, cut.photoId),
-      visitPoints: { ...current.visitPoints, ...pointsOf(editing ? [editing.photo] : []) },
-    }));
-    const merged = editing?.merged;
-    if (merged) {
-      update((current) => adoptMerged(current, cut.photoId, merged));
-      discardOriginals(merged);
-    }
-    setEditing(undefined);
-    jump(target);
-    celebrate();
-  };
 
   const addEvent = (event: WalletEvent, point?: VisitPoint) => {
     const id = newId();
@@ -1195,27 +1059,8 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
         editing={editing}
         onSave={saveCut}
         onKeep={keepForLater}
-        onBackToMerge={() => {
-          // 합치기 화면으로 돌아간다. 합쳐서 만든 사진은 버리고 원본으로 다시 맞춘다.
-          const ids = editing.merged?.originals
-            ?? [editing.photo.id, ...(state.receiptPages[editing.photo.id] ?? [])];
-          const list = ids.flatMap((id) => photos.find((p) => p.id === id) ?? []);
-          if (editing.merged) void removePhoto(editing.photo);
-          const event = editing.eventId ? events.find((e) => e.id === editing.eventId) : undefined;
-          setEditing(undefined);
-          if (list.length > 1) setMerging({ photos: list, date: editing.draft.date, event });
-        }}
-        onCancel={() => {
-          // 합쳐서 만든 사진은 확정 전이라 버리고, 원본은 그대로 둔다.
-          if (editing.merged) {
-            void removePhoto(editing.photo);
-            if (!editing.eventId) toInbox(editing.merged.firstId);
-          } else if (!editing.eventId && (editing.fresh || (state.receiptPages[editing.photo.id] ?? []).length)) {
-            toInbox(editing.photo.id);
-          }
-          setEditing(undefined);
-          jump(view === 'now' ? 'now' : focus);
-        }}
+        onBackToMerge={backToMerge}
+        onCancel={cancelEditing}
       />
     );
   }
