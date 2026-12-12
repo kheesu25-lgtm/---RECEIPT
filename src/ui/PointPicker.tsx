@@ -8,10 +8,12 @@ import { createMap, JAPAN_CENTER } from './mapBase.ts';
 
 // 'use dom' 모듈은 기본 내보내기 하나만 둘 수 있다. 높이를 바꾸면 EntryForm.tsx의 pickerMap도 함께 바꾼다.
 const HEIGHT = 300;
+/** 시작 위치가 있으면 그 둘레 이 반경(미터)이 한눈에 들어오게 연다. */
+const START_RADIUS_M = 1500;
 
 /** 지도를 눌러 위치를 고른다. 고른 위치는 onPick으로 앱에 알린다(휴대폰에서는 앱이 실행하는 동작). */
 export default function PointPicker({ start, accent, onPick, dom: _dom }: {
-  /** 처음 보여 줄 위치. 없으면 일본 전체. */
+  /** 처음 보여 줄 위치(저장해 둔 마지막 위치). 있으면 그 둘레 1.5km를 보이고, 없으면 일본 전체. */
   start?: { latitude: number; longitude: number };
   accent: string;
   onPick: (latitude: number, longitude: number) => Promise<void>;
@@ -26,6 +28,7 @@ export default function PointPicker({ start, accent, onPick, dom: _dom }: {
     if (!container.current) return;
     setStatus('loading');
     const { map, layer, dispose } = createMap(container.current, start ? [start.latitude, start.longitude] : JAPAN_CENTER, start ? 14 : 4);
+    if (start) map.fitBounds(L.latLng(start.latitude, start.longitude).toBounds(START_RADIUS_M * 2), { animate: false });
     const timer = setTimeout(() => setStatus('failed'), 12000);
     layer.once('load', () => { clearTimeout(timer); setStatus('ready'); });
     let marker: L.Marker | undefined;

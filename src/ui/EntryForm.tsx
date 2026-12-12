@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { countries, formatMoney, parseAmount, type Country } from '../domain/countries.ts';
+import { countries, formatMoney, parseAmount, unitProblem, type Country } from '../domain/countries.ts';
 import { parseTime, type Plan } from '../domain/plan.ts';
 import { formatRate, parseRate, rateUnit, wonOf } from '../domain/rate.ts';
 import { buildSplit, draftOf, type Member, type SplitDraft } from '../domain/split.ts';
@@ -88,6 +88,8 @@ export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind 
     return typed === null || (activeKind === 'exchange' && krw.trim()) ? '' : `원화 ${formatMoney(wonOf(value, typed, country.currency), 'KRW')}`;
   };
   const preview = wonPreview();
+  const amountNote = activeKind === 'plan' ? null : unitProblem(amount, currency);
+  const krwNote = activeKind === 'exchange' && krw.trim() ? unitProblem(krw, 'KRW') : null;
 
   const submitPlan = () => {
     const clock = parseTime(time);
@@ -104,7 +106,7 @@ export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind 
     if (activeKind === 'plan') return submitPlan();
     const value = parseAmount(amount, currency);
     if (value === null || ((activeKind === 'openingCash' || activeKind === 'exchange') && value < 0)) {
-      setError(digits === 0 ? '금액을 정수로 입력하세요' : '금액을 소수 둘째 자리까지 입력하세요');
+      setError(unitProblem(amount, currency) ?? (digits === 0 ? '금액을 정수로 입력하세요' : '금액을 소수 둘째 자리까지 입력하세요'));
       return;
     }
     if (!isDate(completeDate(date))) {
@@ -135,7 +137,7 @@ export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind 
       // 낸 원화를 적었으면 수수료까지 든 그 값을 쓰고, 비웠으면 환율로 계산한다.
       if (krw.trim()) {
         const paid = parseAmount(krw, 'KRW');
-        if (paid === null || paid < 0) return setError('낸 원화를 정수로 입력하세요');
+        if (paid === null || paid < 0) return setError(unitProblem(krw, 'KRW') ?? '낸 원화를 정수로 입력하세요');
         onAdd({ ...entry, kind: 'exchange', krw: paid });
       } else {
         if (!rate.trim()) return setError('환율이나 낸 원화를 입력하세요');
@@ -228,6 +230,7 @@ export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind 
           keyboardType="numbers-and-punctuation"
         />
       )}
+      {!!amountNote && <Text style={[styles.error, { color: theme.error }]}>{amountNote}</Text>}
       {rated && (
         <TextInput
           style={inputStyle}
@@ -248,6 +251,7 @@ export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind 
           keyboardType="number-pad"
         />
       )}
+      {!!krwNote && <Text style={[styles.error, { color: theme.error }]}>{krwNote}</Text>}
       {!!preview && <Text style={[styles.error, { color: theme.accent }]}>{preview}</Text>}
       {(activeKind === 'spend' || activeKind === 'prepaid') && (
         <>
@@ -288,7 +292,7 @@ export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind 
           )}
         </>
       )}
-      {!!error && <Text style={[styles.error, { color: theme.error }]}>{error}</Text>}
+      {!!error && error !== amountNote && error !== krwNote && <Text style={[styles.error, { color: theme.error }]}>{error}</Text>}
       <Chip label={activeKind === 'plan' ? '일정 저장' : '직접 입력 저장'} selected onPress={submit} />
     </View>
   );

@@ -1329,7 +1329,10 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
           onPin={(id) => update(() => ({ pinnedId: id }))}
           onBack={back}
           onForward={onForward}
-          onNew={() => enter(startTrip(state, allIds, `trip-${newId()}`))}
+          onNew={(setup) => {
+            const started = startTrip(state, allIds, `trip-${newId()}`);
+            enter(Object.keys(setup).length ? { ...started, trip: { ...(started.trip ?? state.trip), ...setup } } : started);
+          }}
           onOpen={(id) => enter(openTrip(state, id, allIds))}
           onDelete={deleteTrip}
           onMakeCurrent={(id) => update(() => ({ currentId: id }))}
@@ -1433,7 +1436,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
         ) : stageScreen === 'visits' ? (
           <TripVisits
             visits={sortVisits([...visitsOf(receipts, state.visitPoints), ...manualVisitsOf(events, state.cuts, state.visitPoints), ...unplacedSpendsOf(events, state.cuts, state.visitPoints)])}
-            mapStart={Object.values(state.visitPoints)[0]}
+            mapStart={Object.values(state.visitPoints).slice(-1)[0]}
             onSetPoint={(key, point) => update((current) => ({
               visitPoints: point ? { ...current.visitPoints, [key]: point } : without(current.visitPoints, key),
             }))}
@@ -2093,7 +2096,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
               members={state.members}
               myName={state.myName}
               onAdd={addEvent}
-              mapStart={Object.values(state.visitPoints)[0]}
+              mapStart={Object.values(state.visitPoints).slice(-1)[0]}
               onAddPlan={addPlan}
             />
           </Sheet>

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
-import { parseAmount } from '../domain/countries.ts';
+import { parseAmount, unitProblem } from '../domain/countries.ts';
 import { parseRate, rateUnit } from '../domain/rate.ts';
 import { parseTime } from '../domain/plan.ts';
 import { completeDate, isDate } from '../domain/trip.ts';
@@ -48,6 +48,7 @@ export function EditRowForm({ date, name, amount, rate, topic, taxFree, method, 
   const [methodValue, setMethodValue] = useState(method?.value ?? 'cash');
   const [taxFreeValue, setTaxFreeValue] = useState(taxFree?.value ?? false);
   const [error, setError] = useState('');
+  const amountNote = amount ? unitProblem(amountText, amount.currency) : null;
   const input = [styles.input, { color: theme.ink, borderColor: theme.muted }];
   const change = (set: (text: string) => void) => (text: string) => { set(text); setError(''); };
 
@@ -67,7 +68,7 @@ export function EditRowForm({ date, name, amount, rate, topic, taxFree, method, 
     }
     if (amount) {
       const value = parseAmount(amountText, amount.currency);
-      if (value === null) return setError('금액을 올바르게 적어 주세요.');
+      if (value === null) return setError(unitProblem(amountText, amount.currency) ?? '금액을 올바르게 적어 주세요.');
       edit.amount = value;
     }
     if (rate && rateText.trim() !== rate.value) {
@@ -131,6 +132,7 @@ export function EditRowForm({ date, name, amount, rate, topic, taxFree, method, 
           keyboardType="numbers-and-punctuation"
         />
       )}
+      {!!amountNote && <Ink style={[receipt.center, { color: theme.error }]}>{amountNote}</Ink>}
       {rate && (
         <TextInput
           style={input}
@@ -151,7 +153,7 @@ export function EditRowForm({ date, name, amount, rate, topic, taxFree, method, 
       {topic && <TopicChips value={topicValue} onChange={setTopicValue} />}
       {taxFree && <Chip label={taxFreeValue ? '면세 영수증 ✓' : '면세 영수증'} selected={taxFreeValue} onPress={() => setTaxFreeValue((on) => !on)} />}
       {placeHint && <Ink muted>동선 위치는 '동선 보기'에서 고쳐요</Ink>}
-      {!!error && <Ink style={[receipt.center, { color: theme.error }]}>{error}</Ink>}
+      {!!error && error !== amountNote && <Ink style={[receipt.center, { color: theme.error }]}>{error}</Ink>}
       <Chip label="저장" selected onPress={save} />
     </View>
   );

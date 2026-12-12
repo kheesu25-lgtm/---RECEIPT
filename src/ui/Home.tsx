@@ -10,6 +10,7 @@ import { boldFace, Chip, mono } from './Chip.tsx';
 import { Ink, Rule, styles as receipt } from './Receipt.tsx';
 import { topPad } from './safeTop.ts';
 import { useTheme } from './theme.ts';
+import { NewTripPopup, type NewTripSetup } from './NewTripPopup.tsx';
 import { TripPopup } from './TripPopup.tsx';
 
 type Props = {
@@ -19,7 +20,8 @@ type Props = {
   busy: boolean;
   notice: string;
   pinnedId: string | null;
-  onNew: () => void;
+  /** 새 여행을 만든다. 시작 창에서 적은 사전 설정이 있으면 함께 넘긴다. */
+  onNew: (setup: NewTripSetup) => void;
   onOpen: (id: string) => void;
   /** 여행을 지운다. 지우지 못했으면 false */
   onDelete: (id: string) => Promise<boolean>;
@@ -142,6 +144,9 @@ export function Home({ current, past, busy, notice, pinnedId, onNew, onOpen, onP
   const [openedId, setOpenedId] = useState<string>();
   const [doomedId, setDoomedId] = useState<string>();
   const closePopup = useCallback(() => setDoomedId(undefined), []);
+  const [starting, setStarting] = useState(false);
+  const closeStart = useCallback(() => setStarting(false), []);
+  const startPopup = starting && <NewTripPopup onStart={(setup) => { setStarting(false); onNew(setup); }} onClose={closeStart} />;
   const doomed = [...(current ? [current] : []), ...past].find((card) => card.id === doomedId);
   const cardOf = (card: TripCard, strong?: boolean) => (
     <Card
@@ -166,16 +171,17 @@ export function Home({ current, past, busy, notice, pinnedId, onNew, onOpen, onP
   );
   if (!busy && !current && past.length === 0) {
     return (
-      <EdgeBack onForward={onForward} enabled={!help && !backupOpen}>
+      <EdgeBack onForward={onForward} enabled={!help && !backupOpen && !starting}>
       <View style={styles.screen}>
-        <Welcome notice={notice} onStart={onNew} onHelp={() => setHelp(true)} onBackup={onBackup} />
+        <Welcome notice={notice} onStart={() => setStarting(true)} onHelp={() => setHelp(true)} onBackup={onBackup} />
         {help && <About onClose={closeHelp} />}
+        {startPopup}
       </View>
       </EdgeBack>
     );
   }
   return (
-    <EdgeBack onForward={onForward} enabled={!busy && !help && !openedId && !doomed && !backupOpen}>
+    <EdgeBack onForward={onForward} enabled={!busy && !help && !openedId && !doomed && !backupOpen && !starting}>
     <View style={[styles.screen, { backgroundColor: theme.screen }]}>
       <View style={[styles.head, { backgroundColor: theme.paper, borderColor: theme.accent }]}>
         <Ink style={[receipt.title, { color: theme.accent }]}>RECEIPT CUT</Ink>
@@ -190,7 +196,7 @@ export function Home({ current, past, busy, notice, pinnedId, onNew, onOpen, onP
         <Pressable
           accessibilityRole="button"
           disabled={busy}
-          onPress={onNew}
+          onPress={() => setStarting(true)}
           style={[styles.add, { backgroundColor: theme.accent }]}
         >
           <Ink style={[styles.addText, { color: theme.onAccent }]}>+ 새 여행 추가</Ink>
@@ -208,6 +214,7 @@ export function Home({ current, past, busy, notice, pinnedId, onNew, onOpen, onP
         </Pressable>
       </View>
       {help && <About onClose={closeHelp} />}
+      {startPopup}
       {doomed && <TripPopup key={doomed.id} card={doomed} onDelete={() => onDelete(doomed.id)} onClose={closePopup} />}
     </View>
     </EdgeBack>

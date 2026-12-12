@@ -34,7 +34,7 @@ export function TripBarcodeEditor({ value, onSave, onBack }: {
           value={input} onChangeText={setInput} onSubmitEditing={save}
           style={[styles.input, { color: theme.ink, backgroundColor: theme.paper, borderColor: theme.muted }]} />
         <Ink muted style={receipt.center}>{`이 여행의 영수증과 공유 이미지에 적용돼요. 비우고 저장하면 ${DEFAULT_BARCODE_TEXT}으로 돌아가요.`}</Ink>
-        {invalid && <Ink accessibilityLiveRegion="polite" style={{ color: theme.error }}>영문·숫자·기본 기호를 입력해 주세요.</Ink>}
+        {invalid && <Ink accessibilityLiveRegion="polite" style={{ color: theme.error }}>영문 숫자 기본 기호만 입력해 주세요</Ink>}
         <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
           <TextBarcode text={text || DEFAULT_BARCODE_TEXT} availableWidth={width} />
         </View>

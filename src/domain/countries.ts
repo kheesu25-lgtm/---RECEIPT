@@ -49,9 +49,22 @@ export function cleanNumberText(text: string): string {
   return text.normalize('NFKC').trim().replace(/[,\s₩¥$€£]/g, '').replace(/(원|엔|円|KRW|JPY)$/i, '');
 }
 
-/** 입력한 글자를 통화의 자릿수에 맞는 금액으로 바꾼다. 맞지 않거나 0이면 null. 음수는 환불이다. */
+/** 칸의 통화와 다른 나라 돈 표시(`원` `₩` / `엔` `円` `¥`)가 글자에 섞여 있으면 안내 문구를, 아니면 null. */
+export function unitProblem(text: string, currency: string): string | null {
+  const t = text.normalize('NFKC');
+  const korean = /원|₩|KRW/i.test(t);
+  const japanese = /엔|円|JPY/i.test(t);
+  const yenSign = /¥/.test(t);
+  const wrong = (currency !== 'KRW' && korean) || (currency !== 'JPY' && japanese) || (yenSign && currency !== 'JPY' && currency !== 'CNY');
+  if (!wrong) return null;
+  const name = currency === 'KRW' ? '원' : currency === 'JPY' ? '엔' : currency;
+  return `이 칸은 ${name} 금액을 적는 곳이에요`;
+}
+
+/** 입력한 글자를 통화의 자릿수에 맞는 금액으로 바꾼다. 맞지 않거나 0이면 null. 음수는 환불이다. 칸과 다른 통화 표시가 있어도 null. */
 export function parseAmount(text: string, currency: string): number | null {
   const { digits } = currencyInfo(currency);
+  if (unitProblem(text, currency)) return null;
   const cleaned = cleanNumberText(text);
   const pattern = digits === 0 ? /^-?\d+$/ : /^-?\d+(\.\d{1,2})?$/;
   if (!pattern.test(cleaned)) return null;

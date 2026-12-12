@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { parseAmount } from '../domain/countries.ts';
+import { parseAmount, unitProblem } from '../domain/countries.ts';
 import type { WalletEvent } from '../domain/types.ts';
 import { Chip, mono } from './Chip.tsx';
 import { describe, Ink, styles as receipt } from './Receipt.tsx';
@@ -21,6 +21,7 @@ export function BillRow({ event, about, onBill, locked }: Props) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
   const [error, setError] = useState('');
+  const note = unitProblem(text, 'KRW');
 
   const toggle = () => {
     setText(billed === undefined ? '' : String(billed));
@@ -29,7 +30,7 @@ export function BillRow({ event, about, onBill, locked }: Props) {
   };
   const save = () => {
     const won = parseAmount(text, 'KRW');
-    if (won === null || won < 0) return setError('청구된 원화를 정수로 적어 주세요');
+    if (won === null || won < 0) return setError(unitProblem(text, 'KRW') ?? '청구된 원화를 정수로 적어 주세요');
     onBill(won);
     setOpen(false);
   };
@@ -55,7 +56,7 @@ export function BillRow({ event, about, onBill, locked }: Props) {
             placeholder="예: 18420"
             keyboardType="numbers-and-punctuation"
           />
-          {!!error && <Ink style={[receipt.center, { color: theme.error }]}>{error}</Ink>}
+          {!!(note ?? error) && <Ink style={[receipt.center, { color: theme.error }]}>{note ?? error}</Ink>}
           <View style={styles.chips}>
             <Chip label="청구액 저장" selected onPress={save} />
             {billed !== undefined && (

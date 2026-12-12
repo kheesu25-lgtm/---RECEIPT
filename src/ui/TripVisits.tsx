@@ -32,7 +32,7 @@ function DayVisits({ date, dayLabel, items: all, showMap, onToggleMap, onOpen, o
   // 위치를 고치고 있는 방문의 id
   const [editing, setEditing] = useState<string>();
   const editor = (visit: VisitItem) => visit.pointKey && editing === visit.id && (
-    <PointEditor point={visit.point} start={visit.point ?? items.find((v) => v.point)?.point ?? mapStart}
+    <PointEditor point={visit.point} start={visit.point ?? [...items].reverse().find((v) => v.point)?.point ?? mapStart}
       onSave={(point) => { onSetPoint(visit.pointKey!, point); setEditing(undefined); }}
       onClose={() => setEditing(undefined)} />
   );

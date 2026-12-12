@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Image, PanResponder, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type ViewStyle } from 'react-native';
 
-import { parseAmount } from '../domain/countries.ts';
+import { parseAmount, unitProblem } from '../domain/countries.ts';
 import { useInputScroll } from './useInputScroll.ts';
 import {
   centerAt, defaultPageTotal, defaultStore, defaultTotal, framedRect, isWhole, MAX_ITEMS, MAX_ITEM_NAME, nextItem, rectBetween, rectInFrame, rotatedCropBox, rotatedRatio, WHOLE,
@@ -183,7 +183,7 @@ export function CutEditor({ photo, pages = [], initial, onSave, onKeep, onBack, 
 
   const save = () => {
     const amount = parseAmount(draft.amount, 'JPY');
-    if (amount === null || amount === 0) return setError('합계 조각을 보고 엔화 금액을 정수로 입력하세요');
+    if (amount === null || amount === 0) return setError(unitProblem(draft.amount, 'JPY') ?? '합계 조각을 보고 엔화 금액을 정수로 입력하세요');
     if (!isDate(completeDate(draft.date))) return setError('달력에 있는 날짜를 2027-01-31 형식으로 입력하세요');
     const time = parseTime(draft.time);
     if (time === null) return setError('시각을 1230처럼 숫자 4자리로 입력하거나 비워 두세요');
@@ -365,6 +365,7 @@ export function CutEditor({ photo, pages = [], initial, onSave, onKeep, onBack, 
         placeholder="조각에 적힌 합계 (¥)"
         keyboardType="numbers-and-punctuation"
       />
+      {!!unitProblem(draft.amount, 'JPY') && <Ink style={[receipt.center, { color: theme.error }]}>{unitProblem(draft.amount, 'JPY')}</Ink>}
       {draft.items.length > 0 && <Ink style={receipt.center}>품목 조각</Ink>}
       {draft.items.map((it, i) => (
         <View key={i} style={styles.itemRow}>
@@ -403,7 +404,7 @@ export function CutEditor({ photo, pages = [], initial, onSave, onKeep, onBack, 
         <Chip label="카드" selected={draft.method === 'card'} onPress={() => change({ method: 'card' })} />
       </View>
       <TopicChips value={draft.topic} onChange={(topic) => change({ topic })} />
-      {!!error && <Ink style={[receipt.center, { color: theme.error }]}>{error}</Ink>}
+      {!!error && error !== unitProblem(draft.amount, 'JPY') && <Ink style={[receipt.center, { color: theme.error }]}>{error}</Ink>}
       <Chip label="영수증 저장" selected onPress={save} />
       <View style={styles.line}>
         <Chip label="다시 오리기" selected={false} onPress={() => setStep('cut')} />
