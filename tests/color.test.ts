@@ -28,7 +28,7 @@ test('흰 배경에서 대비 3:1을 지키는 색만 가려낸다', () => {
 
 test('포인트 색 색상표는 모든 색이 기준을 지키고 겹치지 않는다', () => {
   const colors = [...cuteWheel().map((d) => d.color), ...cuteGrays];
-  assert.equal(cuteWheel().length, 18);
+  assert.equal(cuteWheel().length, 19);
   assert.equal(cuteGrays.length, 3);
   assert.equal(new Set(colors).size, colors.length);
   for (const c of colors) {
