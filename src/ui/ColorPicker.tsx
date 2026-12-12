@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { aaColorWheel, aaGrays, normalizeHex } from '../domain/color.ts';
+import { cuteGrays, cuteWheel, normalizeHex } from '../domain/color.ts';
 import { Chip, mono } from './Chip.tsx';
 import { useTheme } from './theme.ts';
 
-const dots = aaColorWheel();
-const DOT = 22;
-const STEP = 26;
+const dots = cuteWheel();
+const DOT = 30;
+const STEP = 38;
 const RINGS = 2;
 const SIZE = STEP * RINGS * 2 + DOT;
 
@@ -34,7 +34,7 @@ type Props = {
   onPick: (color: string | null) => void;
 };
 
-/** 포인트 색을 원형 색상표에서 고르거나 색상 코드를 직접 입력한다. 색상표는 흰 배경 AA 대비를 지키는 색뿐이다. */
+/** 포인트 색을 귀여운 색의 원형 색상표에서 고르거나 색상 코드를 직접 입력한다. */
 export function ColorPicker({ value, onPick }: Props) {
   const theme = useTheme();
   const [text, setText] = useState(value);
@@ -65,11 +65,10 @@ export function ColorPicker({ value, onPick }: Props) {
         ))}
       </View>
       <View style={styles.line}>
-        {aaGrays.map((color) => (
+        {cuteGrays.map((color) => (
           <Swatch key={color} color={color} selected={color === value} onPress={() => onPick(color)} />
         ))}
       </View>
-      <Text style={[styles.text, { color: theme.muted }]}>흰 배경에서 읽히는 색(대비 4.5:1 이상)만 모았어요</Text>
       <View style={styles.line}>
         <TextInput
           style={[styles.input, { color: theme.ink, borderColor: theme.muted }]}

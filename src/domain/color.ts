@@ -26,10 +26,10 @@ export function contrastRatio(a: string, b: string): number {
   return (high + 0.05) / (low + 0.05);
 }
 
-/** 흰 배경에서 일반 글자가 읽히는 명암 대비(WCAG AA) */
-export const AA_CONTRAST = 4.5;
+/** 흰 배경에서 큰 글씨·아이콘이 읽히는 명암 대비(WCAG AA 큰 글씨·UI 기준) */
+export const AA_CONTRAST = 3;
 
-/** 흰 배경 위에 글자나 포인트로 써도 WCAG AA 대비(4.5 이상)를 지키는 색인지. 입력은 `#aabbcc` 형식이다. */
+/** 흰 배경 위에 포인트 색으로 써도 대비(3 이상)를 지키는 색인지. 입력은 `#aabbcc` 형식이다. */
 export function meetsAAOnWhite(color: string): boolean {
   return contrastRatio(color, '#ffffff') >= AA_CONTRAST;
 }
@@ -60,35 +60,27 @@ export function colorWheel(): WheelDot[] {
   return dots;
 }
 
-/** 흰 배경에서 목표 대비를 지키는 가장 밝은 색. 색상 코드로 바꾼 뒤에도 기준을 지킨다. */
-function lightestOnWhite(hue: number, saturation: number, target: number): string {
-  let low = 0;
-  let high = 1;
-  for (let i = 0; i < 24; i++) {
-    const mid = (low + high) / 2;
-    if (contrastRatio(hslToHex(hue, saturation, mid), '#ffffff') >= target) low = mid;
-    else high = mid;
-  }
-  return hslToHex(hue, saturation, low);
-}
+/** 포인트 색 색상환의 두 고리(가운데는 비움). 귀여운 느낌의 색으로, 모두 흰 배경에서 대비 3:1 이상이다. */
+const cuteRings = [
+  ['#e2692b', '#b8860b', '#1fa57a', '#3b8fe0', '#9a6fe0', '#e8506e'],
+  ['#ea6552', '#d97706', '#5f9e1f', '#2a9d8f', '#1a9aa0', '#1f94c9', '#4c6ef5', '#6c78e8', '#b565d9', '#8e44ad', '#e0509f', '#d6336c'],
+];
 
-/** 포인트 색·글씨 색용 색상표. 모든 색이 흰 배경에서 AA 대비를 지키고, 바깥 고리로 갈수록 진하다. */
-export function aaColorWheel(): WheelDot[] {
-  const dots: WheelDot[] = [{ color: '#111111', x: 0, y: 0 }];
-  [5, 9].forEach((target, index) => {
+/** 포인트 색 색상환의 점들. x, y는 중심에서의 칸 수. */
+export function cuteWheel(): WheelDot[] {
+  const dots: WheelDot[] = [];
+  cuteRings.forEach((colors, index) => {
     const ring = index + 1;
-    const count = ring * 6;
-    for (let i = 0; i < count; i++) {
-      const hue = (360 / count) * i;
-      const angle = (hue * Math.PI) / 180;
-      dots.push({ color: lightestOnWhite(hue, 0.78, target), x: Math.sin(angle) * ring, y: -Math.cos(angle) * ring });
-    }
+    colors.forEach((color, i) => {
+      const angle = (2 * Math.PI * i) / colors.length;
+      dots.push({ color, x: Math.sin(angle) * ring, y: -Math.cos(angle) * ring });
+    });
   });
   return dots;
 }
 
-/** 포인트 색·글씨 색용 회색 (모두 AA 이상) */
-export const aaGrays = ['#767676', '#444444', '#111111'];
+/** 색상환 아래의 흑백 3가지 (모두 대비 3:1 이상) */
+export const cuteGrays = ['#949494', '#595959', '#111111'];
 
 /** 배경색 위에서 더 잘 읽히는 글자색. 입력은 `#aabbcc` 형식이다. */
 export function readableInk(background: string): '#000000' | '#ffffff' {
