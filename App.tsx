@@ -1,16 +1,17 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { BackHandler, Linking, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { BackHandler, Linking, Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 
 import { approxKrw } from './src/domain/approx.ts';
 import { setBilled, wonNote } from './src/domain/billed.ts';
-import { rateNote, rateUnit, wonOf } from './src/domain/rate.ts';
+import { rateNote, rateUnit } from './src/domain/rate.ts';
 import { countries, formatMoney } from './src/domain/countries.ts';
 import { Barcode, TripBarcode } from './src/ui/Barcode.tsx';
 import { TripBarcodeEditor } from './src/ui/TripBarcodeEditor.tsx';
 import { BottomBar } from './src/ui/BottomBar.tsx';
 import { frameMargins, type Box } from './src/domain/frame.ts';
 import { defaultLayout, moveAnchor, type PhotoLayout } from './src/domain/layout.ts';
+import { applyGachaEdit, applyRowEdit, eventRemoval, periodProblem, putBack, without } from './src/domain/edits.ts';
 import type { Plan } from './src/domain/plan.ts';
 import { addRecent, newStamp, type Stamp } from './src/domain/emoticon.ts';
 import { newRatingStamp, ratingOf, starsText } from './src/domain/rating.ts';
@@ -28,7 +29,7 @@ import { myShareOf, splitNote } from './src/domain/split.ts';
 import type { WalletEvent } from './src/domain/types.ts';
 import { eventPointKey, manualVisitsOf, sortVisits, unplacedSpendsOf, visitsOf, type VisitPoint } from './src/domain/visits.ts';
 import { runWallet } from './src/domain/wallet.ts';
-import { boldFace, Chip } from './src/ui/Chip.tsx';
+import { Chip } from './src/ui/Chip.tsx';
 import { ColorPicker } from './src/ui/ColorPicker.tsx';
 import { CutCard } from './src/ui/CutCard.tsx';
 import { ReceiptGallery } from './src/ui/ReceiptGallery.tsx';
@@ -54,8 +55,8 @@ import { PageBody, pageLists, pagePlans, type PageData } from './src/ui/pages.ts
 import { PhotoControls, PhotoToolbar, Placed, PlacedPhoto, TintControls, usePhotos } from './src/ui/Photos.tsx';
 import type { Photo, PhotoSource } from './src/ui/photoTypes.ts';
 import { HideMoney, Ink, Row, Rule, styles as receipt } from './src/ui/Receipt.tsx';
-// 확장자를 빼야 웹에서 saveImage.web.ts가 선택된다.
-import { captureImage, saveImage, savePdf, type PaperBox, type SliceClip } from './src/ui/saveImage';
+import { SIDE, styles } from './src/ui/appStyles.ts';
+import { receiptSaveActions } from './src/ui/receiptSave.ts';
 import { chosenOf, defaultPick, SettlePicker } from './src/ui/SettlePicker.tsx';
 import { ScrollStyle } from './src/ui/ScrollStyle.tsx';
 import { Sheet } from './src/ui/Sheet.tsx';
@@ -79,6 +80,7 @@ import { EditRowForm, type RowEdit } from './src/ui/EditRowForm.tsx';
 import { PreSetupPage } from './src/ui/PreSetupPage.tsx';
 import { TripDatesForm } from './src/ui/TripDatesForm.tsx';
 import { useSavedState } from './src/ui/useSavedState.ts';
+import { useUndo } from './src/ui/useUndo.ts';
 import { CAPTURE_URL, RECEIPTS_URL, widgetSnapshot } from './src/widget/snapshot.ts';
 import { syncWidget } from './src/widget/syncWidget';
 
@@ -88,7 +90,6 @@ const country = countries[0];
 /** 스크롤 내용 위쪽에서 영수증 종이가 시작하는 곳까지의 거리 */
 const ROLL_TOP = 20;
 /** 영수증 구역의 좌우 여백. 본문 글자 한 칸(8)만큼 안쪽으로 들였다(2026-12-08, 24 → 32). */
-const SIDE = 32;
 
 type Menu =
   | { type: 'edit' | 'add' | 'import' | 'share' | 'scheduleShare' | 'scheduleReceiptDates' | 'expenseShare' | 'decor' | 'decorSettings' | 'title' | 'emoticon' | 'rating' | 'tripDates' }
@@ -587,26 +588,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
     return added;
   };
 
-  // 잘못 지웠을 때 잠깐 보여 주는 되돌리기. 지운 것만 다시 넣어 그 뒤에 한 다른 변경은 그대로 둔다.
-  const [undo, setUndo] = useState<{ label: string; tripId: string; restore: (current: SavedState) => Partial<SavedState> }>();
-  useEffect(() => {
-    if (!undo) return;
-    const timer = setTimeout(() => setUndo(undefined), 5000);
-    return () => clearTimeout(timer);
-  }, [undo]);
-  const offerUndo = (label: string, restore: (current: SavedState) => Partial<SavedState>) =>
-    setUndo({ label, tripId: state.tripId, restore });
-  const runUndo = () => {
-    if (!undo) return;
-    const { tripId, restore } = undo;
-    setUndo(undefined);
-    update((current) => (current.tripId === tripId ? restore(current) : {}));
-  };
-  const putBack = <T,>(list: readonly T[], item: T, index: number) => {
-    const next = [...list];
-    next.splice(Math.min(index, next.length), 0, item);
-    return next;
-  };
+  const { undo, offerUndo, runUndo } = useUndo(state.tripId, update);
   const [confirmPhoto, setConfirmPhoto] = useState<Photo>();
   const deletePhoto = async (photo: Photo) => {
     setConfirmPhoto(undefined);
@@ -622,10 +604,6 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
   const startCut = (photo: Photo, date = suggested, totalPhotoId?: string, fresh = false) => {
     quiet();
     setEditing({ photo, fresh, draft: { ...newDraft(date), frame: state.inboxFrames[photo.id] ?? WHOLE, ...(totalPhotoId ? { totalPhotoId, total: defaultPageTotal } : {}) } });
-  };
-  const without = <T,>(items: Record<string, T>, id: string) => {
-    const { [id]: _removed, ...rest } = items;
-    return rest;
   };
   /**
    * 합친 사진을 확정할 때: 원래 있던 뒷면 사진(메뉴판 등)만 합친 사진의 뒷면으로 옮긴다.
@@ -996,20 +974,8 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
   };
   /** 출발일과 여행 일수를 바꾼다. 기록이나 꾸밈이 있는 날짜가 빠지면 이유를 돌려준다. */
   const saveDates = (period: Pick<typeof trip, 'startDate' | 'endDate'>): string | undefined => {
-    const datedPages = [
-      ...Object.values(state.photoLayouts),
-      ...Object.values(state.tapes).map((tape) => tape.layout),
-      ...Object.values(state.stamps).map((stamp) => stamp.layout),
-    ].flatMap(({ page }) => page?.startsWith('day:') ? [page.slice(4)] : []);
-    const occupied = [
-      ...events.filter((event) => event.kind === 'spend' && !isPrepaid(event)).map((event) => event.date),
-      ...state.plans.filter((plan) => days.includes(plan.date)).map((plan) => plan.date),
-      ...Object.keys(state.dayNames),
-      ...datedPages,
-    ];
-    if (occupied.some((date) => date < period.startDate || date > period.endDate)) {
-      return '기록이나 꾸밈이 있는 날짜를 포함해 주세요.';
-    }
+    const problem = periodProblem(state, days, period);
+    if (problem) return problem;
     update((current) => ({ trip: { ...current.trip, ...period } }));
     return undefined;
   };
@@ -1022,88 +988,16 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
   };
   /** 일정이나 기록의 시각·이름·금액을 고친다. 시각이 빈 글자면 지운다. */
   const saveRow = (target: { plan: Plan } | { event: WalletEvent }, edit: RowEdit) =>
-    update((current) => {
-      if ('plan' in target) {
-        return {
-          plans: current.plans.map((p) => (
-            p.id === target.plan.id ? { ...p, time: edit.time, ...(edit.name ? { title: edit.name } : {}) } : p
-          )),
-        };
-      }
-      return {
-        events: current.events.map((e) => {
-          if (e !== target.event && (target.event.id === undefined || e.id !== target.event.id)) return e;
-          const { time: _time, ...rest } = e as WalletEvent & { time?: string };
-          let next = (edit.time ? { ...rest, time: edit.time } : rest) as WalletEvent;
-          if (edit.date) next = { ...next, date: edit.date };
-          if (edit.amount !== undefined) next = { ...next, amount: edit.amount };
-          if (next.kind === 'exchange' && e.kind === 'exchange' && (edit.rate !== undefined || (edit.amount !== undefined && edit.amount !== e.amount))) {
-            // 환율을 고치면 그 환율로, 금액만 고치면 지금 적용된 환율 그대로 낸 원화를 다시 계산한다.
-            const applied = edit.rate ?? e.rate ?? (e.krw * rateUnit(e.currency)) / e.amount;
-            const { rate: _rate, ...others } = next;
-            next = { ...others, krw: wonOf(next.amount, applied, next.currency), ...(edit.rate ? { rate: edit.rate } : e.rate !== undefined ? { rate: e.rate } : {}) };
-          }
-          if (edit.rate !== undefined && next.kind === 'openingCash') {
-            const { rate: _rate, ...others } = next;
-            next = (edit.rate === null ? others : { ...others, rate: edit.rate }) as WalletEvent;
-          }
-          if (edit.topic !== undefined && next.kind === 'spend') {
-            const { topic: _topic, ...others } = next;
-            next = (edit.topic ? { ...others, topic: edit.topic } : others) as WalletEvent;
-          }
-          if (edit.method !== undefined && next.kind === 'spend') next = { ...next, method: edit.method };
-          if (edit.taxFree !== undefined && next.kind === 'spend') {
-            const { taxFree: _taxFree, ...others } = next;
-            next = (edit.taxFree ? { ...others, taxFree: true } : others) as WalletEvent;
-          }
-          if (edit.name !== undefined && next.kind === 'spend') {
-            const { memo: _memo, ...others } = next;
-            next = (edit.name ? { ...others, memo: edit.name } : others) as WalletEvent;
-          }
-          return next;
-        }),
-      };
-    });
+    update((current) => applyRowEdit(current, target, edit));
 
   /** 가챠 기록을 가챠 입력 형식 그대로 고친다. 사진 붙임과 위치는 id가 같아 그대로 따라온다. */
   const saveGacha = (target: WalletEvent, next: WalletEvent, time: string) =>
-    update((current) => ({
-      events: current.events.map((e) => {
-        if (e !== target && (target.id === undefined || e.id !== target.id)) return e;
-        return { ...next, ...(e.id ? { id: e.id } : {}), ...(time ? { time } : {}) } as WalletEvent;
-      }),
-    }));
+    update((current) => applyGachaEdit(current, target, next, time));
 
   const removeEvent = (event: WalletEvent) => {
-    const index = state.events.indexOf(event);
-    const cutBefore = state.cuts[event.id ?? ''];
-    const pointKey = event.id ? eventPointKey(event.id) : '';
-    const pointBefore = pointKey ? state.visitPoints[pointKey] : undefined;
-    const inboxBefore = cutBefore ? state.inbox.includes(cutBefore.photoId) : false;
-    offerUndo('기록을 지웠어요', (current) => ({
-      events: current.events.includes(event) ? current.events : putBack(current.events, event, index < 0 ? current.events.length : index),
-      ...(cutBefore && event.id ? { cuts: { ...current.cuts, [event.id]: cutBefore } } : {}),
-      ...(pointBefore ? { visitPoints: { ...current.visitPoints, [pointKey]: pointBefore } } : {}),
-      ...(cutBefore && !inboxBefore ? {
-        inbox: current.inbox.filter((id) => id !== cutBefore.photoId),
-        inboxFrames: without(current.inboxFrames, cutBefore.photoId),
-      } : {}),
-    }));
-    update((current) => {
-      const { [event.id ?? '']: cut, ...cuts } = current.cuts;
-      const remaining = {
-        events: current.events.filter((item) => item !== event),
-        cuts,
-        ...(event.id ? { visitPoints: without(current.visitPoints, eventPointKey(event.id)) } : {}),
-      };
-      // 뒷면 사진이 없어도 원본은 꾸미기 사진으로 새어 나오지 않게 정리할 영수증으로 돌려보낸다.
-      if (!cut) return remaining;
-      return {
-        ...remaining,
-        inbox: [...new Set([...current.inbox, cut.photoId])],
-        inboxFrames: { ...current.inboxFrames, [cut.photoId]: cut.frame ?? WHOLE },
-      };
-    });
+    const { remove, restore } = eventRemoval(state, event);
+    offerUndo('기록을 지웠어요', restore);
+    update(remove);
   };
 
   const removePlan = (plan: Plan) => {
@@ -1239,67 +1133,11 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
     if (scheduleReceipt) setMenu({ type: 'scheduleReceiptDates' });
     if (!atStages && view === 'roll') jump(focus);
   };
-  const openSticker = async () => {
-    if (saving) return;
-    if (!scheduleReceipt) { setStickering(true); return; }
-    setSaving(true);
-    setSaveError('');
-    try {
-      const { uri, width, height } = await captureImage(frame);
-      if (!(width > 0 && height > 0)) throw new Error('일정 영수증의 크기를 확인하지 못했습니다.');
-      setScheduleSticker({ name: '일정 영수증', uri, ratio: width / height });
-      setStickering(true);
-    } catch (problem) {
-      setSaveError(problem instanceof Error ? `사진에 붙일 이미지를 만들지 못했습니다 (${problem.message.slice(0, 80)})` : '사진에 붙일 이미지를 만들지 못했습니다');
-    } finally {
-      setSaving(false);
-    }
-  };
-  const save = async () => {
-    setSaving(true);
-    setSaveError('');
-    try {
-      await saveImage(frame, `receipt-cut-${(share ?? 'all').replace('day:', '')}`);
-    } catch (error) {
-      // 원인을 알 수 있게 오류 내용을 짧게 붙인다.
-      const reason = error instanceof Error && error.message ? ` (${error.message.slice(0, 80)})` : '';
-      setSaveError(`이미지를 저장하지 못했습니다${reason}`);
-    }
-    setSaving(false);
-  };
-
-  const savePdfFile = async () => {
-    setSaving(true);
-    setSaveError('');
-    try {
-      const height = await new Promise<number>((resolve) => {
-        if (!frame.current) resolve(0);
-        else frame.current.measure((_x, _y, _width, h) => resolve(h));
-      });
-      // 덮개가 화면에 반영될 때까지 기다린다.
-      const settle = () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 60))));
-      const clip: SliceClip | undefined = Platform.OS === 'web' ? undefined : {
-        box: clipBox,
-        height,
-        show: async (top, h) => { setClipView({ top, height: h }); await settle(); },
-        reset: async () => { setClipView(null); await settle(); },
-      };
-      // 종이 둘레의 여백(삐져나온 사진 자리)은 빼고 종이 모양만 남긴다.
-      const paper: PaperBox | undefined = margins && height > 0
-        ? {
-            left: margins.left / (1 + margins.left + margins.right),
-            right: (1 + margins.left) / (1 + margins.left + margins.right),
-            top: (previewPaperWidth * margins.top) / height,
-            bottom: 1 - (previewPaperWidth * margins.bottom) / height,
-          }
-        : undefined;
-      await savePdf(frame, `receipt-cut-${(share ?? 'all').replace('day:', '')}`, clip, paper);
-    } catch (error) {
-      const reason = error instanceof Error && error.message ? ` (${error.message.slice(0, 80)})` : '';
-      setSaveError(`PDF를 저장하지 못했습니다${reason}`);
-    }
-    setSaving(false);
-  };
+  const previewPaperWidth = share === 'total' ? Math.min(COMPACT_RECEIPT_MAX_WIDTH, (viewportWidth - 28) * 0.88) : paperWidth;
+  const { openSticker, save, savePdfFile } = receiptSaveActions({
+    frame, clipBox, setClipView, saving, setSaving, setSaveError, share, scheduleReceipt,
+    margins, previewPaperWidth, setScheduleSticker, setStickering,
+  });
 
   const deleteTrip = async (id: string) => {
     const nextId = `trip-${newId()}`;
@@ -1684,7 +1522,6 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
     );
   };
 
-  const previewPaperWidth = share === 'total' ? Math.min(COMPACT_RECEIPT_MAX_WIDTH, (viewportWidth - 28) * 0.88) : paperWidth;
   const frameStyle = preview
     ? margins && {
         width: previewPaperWidth * (1 + margins.left + margins.right),
@@ -2295,32 +2132,3 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
     </ThemeContext.Provider>
   );
 }
-
-const styles = StyleSheet.create({
-  // 높이를 차지하지 않고 아래 도구막대 바로 위에 띄운다.
-  toastSpot: { height: 0, zIndex: 200 },
-  undoSpot: { position: 'absolute', left: 0, right: 0, bottom: 20, alignItems: 'center', zIndex: 300 },
-  undoBox: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, paddingLeft: 16, paddingRight: 4 },
-  undoButton: { minHeight: 44, paddingHorizontal: 12, justifyContent: 'center' },
-  toast: { position: 'absolute', bottom: 10, alignSelf: 'center', borderWidth: 1, paddingVertical: 8, paddingHorizontal: 16 },
-  tripTitle: { ...boldFace, fontSize: 17 },
-  // 접고 펴는 줄이라 글자는 작아도 누르는 높이는 남긴다.
-  preToggle: { minHeight: 32, justifyContent: 'center' },
-  preTitle: { fontSize: 16 },
-  unseen: { opacity: 0 },
-  screen: { flex: 1 },
-  clipBox: { width: '100%', alignItems: 'center', zIndex: 1 },
-  content: { flexGrow: 1, alignItems: 'center', paddingVertical: 12, gap: 8 },
-  sheet: { width: '86%', maxWidth: 400 },
-  padded: { padding: 16, gap: 8 },
-  // 붙인 사진이 위아래 도구 상자 위로 보이도록 앞에 둔다.
-  editFrame: { width: '100%', alignItems: 'center', paddingVertical: 8, zIndex: 1 },
-  head: { paddingTop: 24, paddingHorizontal: SIDE, gap: 8 },
-  section: { paddingHorizontal: SIDE, paddingBottom: 8, gap: 8 },
-  foot: { paddingHorizontal: SIDE, paddingBottom: 24, gap: 8 },
-  bar: { borderTopWidth: 2, padding: 10, gap: 6 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
-  /** 꾸미기 메뉴의 같은 크기 네모 2×2 */
-  decorGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignSelf: 'stretch' },
-  decorCell: { width: '48.5%', flexGrow: 1 },
-});

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
 import { parseAmount, unitProblem } from '../domain/countries.ts';
+import type { RowEdit } from '../domain/edits.ts';
 import { parseRate, rateUnit } from '../domain/rate.ts';
 import { parseTime } from '../domain/plan.ts';
 import { completeDate, isDate } from '../domain/trip.ts';
@@ -12,7 +13,7 @@ import { KaoInput } from './KaoInput.tsx';
 import { Ink, styles as receipt } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
 
-export type RowEdit = { /** 바꾼 날짜 'YYYY-MM-DD'. 날짜를 고칠 수 없는 줄이면 없다. */ date?: string; name?: string; amount?: number; /** 바꾼 환율(외화 단위당 원). 그대로 두면 없다. 선택 환율(준비한 현금)을 비웠으면 null */ rate?: number | null; /** 항목을 고칠 수 있는 줄이면 고른 항목, 풀었으면 null */ topic?: SpendTopic | null; /** 면세 표시를 켰는지 */ taxFree?: boolean; /** 바꾼 결제 방법 */ method?: 'cash' | 'card'; time: string };
+export type { RowEdit };
 
 type Props = {
   /** 있으면 날짜를 고칠 수 있다. value는 지금 날짜 'YYYY-MM-DD'. */
