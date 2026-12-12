@@ -65,14 +65,6 @@ export function PreSetupPage({
   const totals = [...runWallet(prepaid)].filter(([, w]) => w.prepaidSpent !== 0);
   const prepaidText = totals.length === 0 ? formatMoney(0, country.currency) : totals.map(([c, w]) => formatMoney(w.prepaidSpent, c)).join(' · ');
   const brought = runWallet(events.filter((e) => e.kind === 'openingCash' || (e.kind === 'exchange' && e.date < (days[0] ?? '')))).get(country.currency)?.brought ?? 0;
-  const start = tripStart || today;
-  // 출발 전 환전은 출발일 전에 한 것으로 넣는다. 오늘이 출발 전이면 오늘, 아니면 출발 전날.
-  const beforeStart = (() => {
-    if (today < start) return today;
-    const d = new Date(`${start}T00:00:00Z`);
-    d.setUTCDate(d.getUTCDate() - 1);
-    return d.toISOString().slice(0, 10);
-  })();
 
   return (
     <EdgeBack enabled={!form} onBack={onBack}>
@@ -108,9 +100,9 @@ export function PreSetupPage({
             onRemoveEvent={onRemoveEvent}
             onEditPlan={(plan) => setForm({ type: 'edit', plan })}
             onEditEvent={(event) => setForm({ type: 'edit', event })}
-            onPrepaid={() => setForm({ type: 'entry', kind: 'prepaid', date: start })}
-            onOpeningCash={() => setForm({ type: 'entry', kind: 'openingCash', date: start })}
-            onExchange={() => setForm({ type: 'entry', kind: 'exchange', date: beforeStart })}
+            onPrepaid={() => setForm({ type: 'entry', kind: 'prepaid', date: today })}
+            onOpeningCash={() => setForm({ type: 'entry', kind: 'openingCash', date: today })}
+            onExchange={() => setForm({ type: 'entry', kind: 'exchange', date: today })}
           />
           <PackingList items={packing} onAdd={onAddPacking} onToggle={onTogglePacking} onRemove={onRemovePacking} />
         </View>

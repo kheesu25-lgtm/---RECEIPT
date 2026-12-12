@@ -46,7 +46,7 @@ export function NewTripPopup({ onStart, onClose }: { onStart: (setup: NewTripSet
       <View accessibilityViewIsModal style={[styles.paper, { backgroundColor: theme.paper, borderColor: theme.accent }]}>
         <Ink style={[receipt.center, styles.face]}>{rollcutFaces.start}</Ink>
         <Ink style={[styles.title, { color: theme.accent }]}>어디로 떠나요?</Ink>
-        <Ink muted style={receipt.center}>비워 두면 오늘부터 1일로 시작해요. 나중에 사전 설정에서 고칠 수 있어요.</Ink>
+        <Ink muted style={receipt.center}>{`비워 두면 오늘부터 1일로 시작해요.\n나중에 사전 설정에서 고쳐요.`}</Ink>
         <TextInput accessibilityLabel="여행 제목" value={title} onChangeText={(text) => { setTitle(text); setError(''); }}
           style={input} placeholder="여행 제목 (선택)" placeholderTextColor={theme.muted} />
         <TextInput accessibilityLabel="출발일" value={date} onChangeText={(text) => { setDate(formatDateInput(text)); setError(''); }}
