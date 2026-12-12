@@ -47,3 +47,16 @@ test('남는 화소가 없거나 크기가 맞지 않으면 던진다', () => {
   assert.throws(() => pdf.add(4, 4, new Uint8Array(3)), RangeError);
   assert.throws(() => pdf.add(5, 4, slice(5, 4, null)), RangeError);
 });
+
+test('PNG를 RGBA로 맞출 때 8비트 RGBA·RGB는 빠른 길로, 나머지는 기존대로 바꾼다', async () => {
+  const { toRgba } = await import('../src/domain/pngFilter.ts');
+  const base = { width: 2, height: 1, depth: 8 as const };
+  const rgba = toRgba({ ...base, channels: 4, data: new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]) } as never);
+  assert.deepEqual([...rgba], [1, 2, 3, 4, 5, 6, 7, 8]);
+  const rgb = toRgba({ ...base, channels: 3, data: new Uint8Array([1, 2, 3, 4, 5, 6]) } as never);
+  assert.deepEqual([...rgb], [1, 2, 3, 255, 4, 5, 6, 255]);
+  const gray = toRgba({ ...base, channels: 1, data: new Uint8Array([9, 10]) } as never);
+  assert.deepEqual([...gray], [9, 9, 9, 255, 10, 10, 10, 255]);
+  const wide = toRgba({ ...base, depth: 16 as const, channels: 1, data: new Uint16Array([0x1234, 0xff00]) } as never);
+  assert.deepEqual([...wide], [0x12, 0x12, 0x12, 255, 0xff, 0xff, 0xff, 255]);
+});
