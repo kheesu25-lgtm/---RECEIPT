@@ -25,21 +25,22 @@ export function WidgetPreview({ snapshot, capturing, notice, onCapture, onReceip
     { label: '준비한 현금', value: snapshot.funded },
     { label: '지출 현금', value: snapshot.cashSpent },
   ];
-  const summary = (
+  // 가로형(4×2)은 소형보다 글씨를 키워 보여 준다. 실제 위젯과 같은 비율이다.
+  const summary = (wide: boolean) => (
     <>
       <View style={styles.line}>
-        <Ink maxFontSizeMultiplier={1.15} style={[styles.brand, { color: snapshot.ink }]}>남은 현금</Ink>
-        <Ink accessibilityLabel="롤컷" maxFontSizeMultiplier={1.15} style={[styles.brand, { color: snapshot.accent }]}>{ROLLCUT_FACE}</Ink>
+        <Ink maxFontSizeMultiplier={1.15} style={[styles.brand, wide && styles.wideBrand, { color: snapshot.ink }]}>남은 현금</Ink>
+        <Ink accessibilityLabel="롤컷" maxFontSizeMultiplier={1.15} style={[styles.brand, wide && styles.wideFace, { color: snapshot.accent }]}>{ROLLCUT_FACE}</Ink>
       </View>
       <View style={[styles.balance, { borderColor: snapshot.ink }]}>
         <Ink numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65} maxFontSizeMultiplier={1.15}
-          style={[styles.cash, { color: snapshot.accent }]}>{snapshot.cash}</Ink>
+          style={[styles.cash, wide && styles.wideCash, { color: snapshot.accent }]}>{snapshot.cash}</Ink>
       </View>
       {rows.map(({ label, value }) => (
         <View key={label} style={styles.line}>
-          <Ink maxFontSizeMultiplier={1.15} style={[styles.label, { color: snapshot.ink }]}>{label}</Ink>
+          <Ink maxFontSizeMultiplier={1.15} style={[styles.label, wide && styles.wideLine, { color: snapshot.ink }]}>{label}</Ink>
           <Ink numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={1.15}
-            style={[styles.value, { color: snapshot.ink }]}>{value}</Ink>
+            style={[styles.value, wide && styles.wideLine, { color: snapshot.ink }]}>{value}</Ink>
         </View>
       ))}
     </>
@@ -48,10 +49,10 @@ export function WidgetPreview({ snapshot, capturing, notice, onCapture, onReceip
     <Pressable accessibilityRole="button" accessibilityLabel="영수증 찍기" disabled={capturing} onPress={onCapture}
       style={({ pressed }) => [styles.capture, wide && styles.wideCapture,
         { backgroundColor: snapshot.accent, opacity: pressed || capturing ? 0.7 : 1 }]}>
-      <Ink maxFontSizeMultiplier={1.15} style={[styles.value, receipt.center, { color: snapshot.onAccent }]}>
+      <Ink maxFontSizeMultiplier={1.15} style={[styles.value, wide && styles.wideButtonText, receipt.center, { color: snapshot.onAccent }]}>
         {capturing ? '카메라 여는 중…' : wide ? '영수증\n찍기' : '영수증 찍기'}
       </Ink>
-      {wide && <Ink style={{ color: snapshot.onAccent }}>📷</Ink>}
+      {wide && <Ink style={{ color: snapshot.onAccent, fontSize: 20 }}>📷</Ink>}
     </Pressable>
   );
 
@@ -96,14 +97,14 @@ export function WidgetPreview({ snapshot, capturing, notice, onCapture, onReceip
           <>
             <Ink muted style={receipt.center}>소형 · 2×2</Ink>
             <View style={[styles.sample, styles.paper, { backgroundColor: snapshot.paper }]}>
-              {summary}
+              {summary(false)}
               {capture(false)}
             </View>
             <Ink muted style={receipt.center}>가로형 · 4×2</Ink>
-            <View style={[styles.wide, styles.paper, { backgroundColor: snapshot.paper }]}>
+            <View style={[styles.paper, styles.wide, { backgroundColor: snapshot.paper }]}>
               <Pressable accessibilityRole="button" accessibilityLabel="우리의 영수증 열기" disabled={capturing}
                 onPress={onReceipts} style={styles.wideSummary}>
-                {summary}
+                {summary(true)}
               </Pressable>
               {capture(true)}
             </View>
@@ -124,9 +125,14 @@ const styles = StyleSheet.create({
   groups: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
   sample: { width: SIZE, height: SIZE },
   paper: { paddingHorizontal: 9, paddingVertical: 7, justifyContent: 'space-between', borderRadius: 14 },
-  wide: { flexDirection: 'row', width: '100%', maxWidth: 330, minHeight: SIZE, padding: 12, gap: 12 },
+  wide: { flexDirection: 'row', width: '100%', maxWidth: 330, minHeight: SIZE, paddingHorizontal: 18, paddingVertical: 18, gap: 12 },
   wideSummary: { flex: 1, minWidth: 0, justifyContent: 'space-between' },
-  wideCapture: { width: 76, alignSelf: 'stretch', marginTop: 0, padding: 5, gap: 8 },
+  wideCapture: { width: 84, alignSelf: 'stretch', marginTop: 0, padding: 5, gap: 8 },
+  wideBrand: { fontSize: 14 },
+  wideFace: { fontSize: 12 },
+  wideCash: { fontSize: 30 },
+  wideLine: { fontSize: 14 },
+  wideButtonText: { fontSize: 15 },
   line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 4 },
   balance: { borderBottomWidth: 1, borderStyle: 'dashed', paddingBottom: 3 },
   brand: { ...boldFace, fontSize: 10 },
