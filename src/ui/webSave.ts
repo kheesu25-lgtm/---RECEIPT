@@ -34,7 +34,7 @@ export async function saveBlob(blob: Blob, name: string): Promise<void> {
       const picker = (window as unknown as { showSaveFilePicker?: SaveFilePicker }).showSaveFilePicker;
       if (picker) {
         const extension = name.slice(name.lastIndexOf('.'));
-        const handle = await picker({ suggestedName: name, types: [{ description: '이미지', accept: { [blob.type]: [extension] } }] });
+        const handle = await picker({ suggestedName: name, types: [{ description: blob.type === 'application/pdf' ? 'PDF' : '이미지', accept: { [blob.type]: [extension] } }] });
         const writable = await handle.createWritable();
         await writable.write(blob);
         await writable.close();

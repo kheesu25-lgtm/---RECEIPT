@@ -55,7 +55,7 @@ import { PhotoControls, PhotoToolbar, Placed, PlacedPhoto, TintControls, usePhot
 import type { Photo, PhotoSource } from './src/ui/photoTypes.ts';
 import { HideMoney, Ink, Row, Rule, styles as receipt } from './src/ui/Receipt.tsx';
 // 확장자를 빼야 웹에서 saveImage.web.ts가 선택된다.
-import { captureImage, saveImage } from './src/ui/saveImage';
+import { captureImage, saveImage, savePdf, type PaperBox, type SliceClip } from './src/ui/saveImage';
 import { chosenOf, defaultPick, SettlePicker } from './src/ui/SettlePicker.tsx';
 import { ScrollStyle } from './src/ui/ScrollStyle.tsx';
 import { Sheet } from './src/ui/Sheet.tsx';
@@ -235,6 +235,9 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
   // 친구와 나눠 내는 화면
   const [friends, setFriends] = useState(false);
   const frame = useRef<ComponentRef<typeof View>>(null);
+  // PDF로 저장할 때 영수증을 한 조각씩 보이게 하는 덮개(폰). null이면 평소 모습.
+  const clipBox = useRef<ComponentRef<typeof View>>(null);
+  const [clipView, setClipView] = useState<{ top: number; height: number } | null>(null);
 
   // 영수증의 폭과 구역별 높이. 구역은 틈 없이 이어져 높이를 더하면 위치가 된다.
   const [paperWidth, setPaperWidth] = useState(0);
@@ -1265,6 +1268,39 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
     setSaving(false);
   };
 
+  const savePdfFile = async () => {
+    setSaving(true);
+    setSaveError('');
+    try {
+      const height = await new Promise<number>((resolve) => {
+        if (!frame.current) resolve(0);
+        else frame.current.measure((_x, _y, _width, h) => resolve(h));
+      });
+      // 덮개가 화면에 반영될 때까지 기다린다.
+      const settle = () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 60))));
+      const clip: SliceClip | undefined = Platform.OS === 'web' ? undefined : {
+        box: clipBox,
+        height,
+        show: async (top, h) => { setClipView({ top, height: h }); await settle(); },
+        reset: async () => { setClipView(null); await settle(); },
+      };
+      // 종이 둘레의 여백(삐져나온 사진 자리)은 빼고 종이 모양만 남긴다.
+      const paper: PaperBox | undefined = margins && height > 0
+        ? {
+            left: margins.left / (1 + margins.left + margins.right),
+            right: (1 + margins.left) / (1 + margins.left + margins.right),
+            top: (previewPaperWidth * margins.top) / height,
+            bottom: 1 - (previewPaperWidth * margins.bottom) / height,
+          }
+        : undefined;
+      await savePdf(frame, `receipt-cut-${(share ?? 'all').replace('day:', '')}`, clip, paper);
+    } catch (error) {
+      const reason = error instanceof Error && error.message ? ` (${error.message.slice(0, 80)})` : '';
+      setSaveError(`PDF를 저장하지 못했습니다${reason}`);
+    }
+    setSaving(false);
+  };
+
   const deleteTrip = async (id: string) => {
     const nextId = `trip-${newId()}`;
     const { change, photoIds } = dropTrip(state, id, allIds, nextId);
@@ -1714,7 +1750,8 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
           )}
 
           <HideMoney.Provider value={preview && hideMoney}>
-            <View ref={frame} collapsable={false} style={frameStyle}>
+            <View ref={clipBox} collapsable={false} style={[styles.clipBox, clipView && { height: clipView.height, overflow: 'hidden' }]}>
+            <View ref={frame} collapsable={false} style={[frameStyle, clipView && { marginTop: -clipView.top }]}>
               <View style={preview ? { width: previewPaperWidth } : styles.sheet}>
                 <View style={{ backgroundColor: theme.paper }} onLayout={(e) => setPaperWidth(e.nativeEvent.layout.width)}>
                   <View style={styles.head} onLayout={(e) => measure('head', e.nativeEvent.layout.height)}>
@@ -1750,6 +1787,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
                 <TornEdge width={preview ? previewPaperWidth : paperWidth} color={theme.paper} />
               </View>
             </View>
+            </View>
           </HideMoney.Provider>
           <View style={{ height: tail }} />
         </ScrollView>
@@ -1765,6 +1803,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
               <Chip label="금액 숨기기" selected={hideMoney} onPress={() => setHideMoney((on) => !on)} />
               {!scheduleReceipt && <Chip label="예정 일정 포함" selected={withPending} onPress={() => setWithPending((on) => !on)} />}
               <Chip label={saving ? '저장 중…' : '이미지 저장'} selected onPress={() => !saving && save()} />
+              <Chip label="PDF로 저장" selected={false} onPress={() => !saving && savePdfFile()} />
               <Chip label="스티커로 붙여넣기" selected={false} onPress={() => { void openSticker(); }} />
               <Chip label="돌아가기" selected={false} onPress={closePreview} />
             </View>
@@ -2242,6 +2281,7 @@ const styles = StyleSheet.create({
   preTitle: { fontSize: 16 },
   unseen: { opacity: 0 },
   screen: { flex: 1 },
+  clipBox: { width: '100%', alignItems: 'center', zIndex: 1 },
   content: { flexGrow: 1, alignItems: 'center', paddingVertical: 12, gap: 8 },
   sheet: { width: '86%', maxWidth: 400 },
   padded: { padding: 16, gap: 8 },

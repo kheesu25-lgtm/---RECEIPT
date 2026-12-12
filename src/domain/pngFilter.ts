@@ -3,7 +3,7 @@ import { decode, encode, type DecodedPng } from 'fast-png';
 import { toGrayscale, toHalftone } from './imageFilter.ts';
 
 /** 해석한 PNG를 8비트 RGBA 배열로 맞춘다. */
-function toRgba({ width, height, data, channels, depth, palette }: DecodedPng): Uint8ClampedArray {
+export function toRgba({ width, height, data, channels, depth, palette }: DecodedPng): Uint8ClampedArray {
   if (depth !== 8 && depth !== 16) throw new RangeError('지원하지 않는 이미지 형식입니다');
   const shift = depth === 16 ? 8 : 0;
   const out = new Uint8ClampedArray(width * height * 4);
