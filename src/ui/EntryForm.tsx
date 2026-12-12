@@ -60,6 +60,8 @@ export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind 
   const [topic, setTopic] = useState<SpendTopic>();
   const [taxFree, setTaxFree] = useState(false);
   const [error, setError] = useState('');
+  // 입력을 고치면 이전에 저장하려다 생긴 오류 문구는 거둔다. 고쳤는데도 빨간 글씨가 남아 있지 않게 한다.
+  useEffect(() => setError(''), [amount, krw, rate, date, time, memo]);
   const [point, setPoint] = useState<VisitPoint>();
   const [picking, setPicking] = useState(false);
   const [locating, setLocating] = useState(false);
