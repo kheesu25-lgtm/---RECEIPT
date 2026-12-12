@@ -1837,7 +1837,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
               removeTape(selectedTape[0]);
               setSelectedId(undefined);
             }}
-            onDone={() => setSelectedId(undefined)}
+            onDone={quiet}
           />
         )}
         {!preview && saved > 0 && (
@@ -1864,7 +1864,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
               removeStamp(selectedStamp[0]);
               setSelectedId(undefined);
             }}
-            onDone={() => setSelectedId(undefined)}
+            onDone={quiet}
           />
         )}
         {selected && (
@@ -1882,7 +1882,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
               // 파일이 사라져 되돌릴 수 없으므로 한 번 더 묻는다.
               setConfirmPhoto(selected);
             }}
-            onDone={() => setSelectedId(undefined)}
+            onDone={quiet}
             removeLabel={archivedPhotoIds.has(selected.id) ? '메인 영수증에서 빼기' : undefined}
             onCut={archivedPhotoIds.has(selected.id) ? undefined : () => startCut(selected)}
           />
@@ -2169,7 +2169,7 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
           </Sheet>
         )}
         {menu?.type === 'decorSettings' && (
-          <Sheet title="테마·표시 설정" onClose={() => setMenu({ type: 'decor' })}>
+          <Sheet title="테마·표시 설정" onClose={() => setMenu(undefined)}>
             <Chip
               label="카드 결제 따로 보기"
               selected={state.separateCard}
