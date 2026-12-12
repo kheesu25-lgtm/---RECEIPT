@@ -2,6 +2,7 @@
  * 사진 배치. 크기와 위치는 기기가 달라도 같은 모양이 되도록 비율로 저장한다.
  * inline은 영수증 내용 사이에 넣고, float는 영수증 위에 붙인다.
  */
+import type { SavedState } from './saved.ts';
 export type PhotoLayout = {
   placement: 'inline' | 'float';
   /** 사진이 놓인 페이지: pre, day:<날짜>, now, total. 없으면 pre. */
@@ -67,4 +68,20 @@ export function isLayout(value: unknown): value is PhotoLayout {
   return (l.placement === 'inline' || l.placement === 'float') && typeof l.anchor === 'string' &&
     (l.page === undefined || typeof l.page === 'string') &&
     [l.width, l.rotation, l.x, l.y].every((n) => Number.isFinite(n));
+}
+
+/**
+ * 사진·테이프·이모티콘이 보이는 구역. 사전비용에는 꾸미기 기능이 없어 아무것도 두지 않는다.
+ * 사전비용에 놓였거나 여행 기간이 바뀌어 없어진 일차의 것은 첫째 날에 보여, 거기서 옮기거나 지울 수 있다.
+ */
+export function shownSection(layout: Pick<PhotoLayout, 'page'>, pages: readonly string[], days: readonly string[]): string {
+  return layout.page && layout.page !== 'pre' && pages.includes(layout.page) ? layout.page : `day:${days[0]}`;
+}
+
+/** 본문에 사진으로 펼치지 않는 사진: 상호·합계 조각의 원본과 긴 영수증의 이어진 장 */
+export function cutPhotoIds(state: Pick<SavedState, 'cuts' | 'receiptPages'>): Set<string> {
+  return new Set([
+    ...Object.values(state.cuts).flatMap((cut) => cut.totalPhotoId ? [cut.photoId, cut.totalPhotoId] : [cut.photoId]),
+    ...Object.values(state.receiptPages).flat(),
+  ]);
 }

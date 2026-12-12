@@ -9,7 +9,7 @@ import { countries, formatMoney } from './src/domain/countries.ts';
 import { Barcode, TripBarcode } from './src/ui/Barcode.tsx';
 import { BottomBar } from './src/ui/BottomBar.tsx';
 import { frameMargins, type Box } from './src/domain/frame.ts';
-import { defaultLayout, moveAnchor, type PhotoLayout } from './src/domain/layout.ts';
+import { cutPhotoIds, defaultLayout, moveAnchor, shownSection, type PhotoLayout } from './src/domain/layout.ts';
 import { appendReceiptPhotos, applyGachaEdit, applyRowEdit, eventRemoval, periodProblem, putBack, without } from './src/domain/edits.ts';
 import type { Plan } from './src/domain/plan.ts';
 import { addRecent, newStamp, type Stamp } from './src/domain/emoticon.ts';
@@ -346,16 +346,10 @@ function Main({ saved: store, widgetRequest }: { saved: ReturnType<typeof useSav
   const layoutOf = (id: string) => state.photoLayouts[id] ?? defaultLayout;
   const setLayout = (id: string, layout: PhotoLayout) =>
     update((current) => ({ photoLayouts: { ...current.photoLayouts, [id]: layout } }));
-  // 사전비용에는 꾸미기 기능이 없어 사진·테이프·이모티콘을 두지 않는다. 사전비용에 놓였거나 여행 기간이 바뀌어
-  // 없어진 일차의 것은 첫째 날에 보여, 거기서 꾸미기로 옮기거나 지울 수 있다.
-  const shownOn = (layout: PhotoLayout) =>
-    layout.page && layout.page !== 'pre' && pages.includes(layout.page) ? layout.page : `day:${days[0]}`;
+  const shownOn = (layout: PhotoLayout) => shownSection(layout, pages, days);
   const pageOf = (id: string) => shownOn(layoutOf(id));
   // 상호·합계 조각과 긴 영수증의 원본은 본문에 사진으로 펼치지 않는다.
-  const cutPhotos = new Set([
-    ...Object.values(state.cuts).flatMap((cut) => cut.totalPhotoId ? [cut.photoId, cut.totalPhotoId] : [cut.photoId]),
-    ...Object.values(state.receiptPages).flat(),
-  ]);
+  const cutPhotos = cutPhotoIds(state);
   const waiting = new Set(state.inbox);
   const archivedPhotoIds = new Set(Object.values(state.receiptPhotos).flat());
   const photosOn = (section: string) =>

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { defaultLayout, moveAnchor, moveTo, topLimit, resize, rotate, stick } from '../src/domain/layout.ts';
+import { cutPhotoIds, defaultLayout, moveAnchor, moveTo, shownSection, topLimit, resize, rotate, stick } from '../src/domain/layout.ts';
 
 test('크기와 기울기는 정해진 범위에서 바뀐다', () => {
   assert.equal(resize(defaultLayout, 0.1).width, 1.1);
@@ -33,4 +33,19 @@ test('내용 안의 자리를 위아래로 옮긴다', () => {
   assert.equal(moveAnchor(anchors, 'bottom', -1), 'records');
   assert.equal(moveAnchor(anchors, 'top', -1), 'top');
   assert.equal(moveAnchor(anchors, 'event:gone', -1), 'records');
+});
+
+test('보이는 구역: 사전비용·없어진 일차에 놓인 것은 첫째 날에 보인다', () => {
+  const days = ['2026-12-12', '2026-12-13'];
+  const pages = ['pre', 'day:2026-12-12', 'day:2026-12-13', 'now', 'total'];
+  assert.equal(shownSection({ page: 'day:2026-12-13' }, pages, days), 'day:2026-12-13');
+  assert.equal(shownSection({ page: 'pre' }, pages, days), 'day:2026-12-12');
+  assert.equal(shownSection({ page: 'day:2026-12-20' }, pages, days), 'day:2026-12-12');
+  assert.equal(shownSection({}, pages, days), 'day:2026-12-12');
+});
+
+test('본문에 펼치지 않는 사진: 조각 원본, 합계 사진, 이어진 장', () => {
+  const cut = (photoId: string, totalPhotoId?: string) => ({ photoId, totalPhotoId }) as never;
+  const ids = cutPhotoIds({ cuts: { a: cut('p1'), b: cut('p2', 'p3') }, receiptPages: { p1: ['p4', 'p5'] } });
+  assert.deepEqual([...ids].sort(), ['p1', 'p2', 'p3', 'p4', 'p5']);
 });
