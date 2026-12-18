@@ -2,6 +2,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { boldFace } from './Chip.tsx';
 import { useTheme } from './theme.ts';
+import { fontSize, space } from './tokens.ts';
 
 type Props = {
   onDecorate: () => void;
@@ -41,8 +42,8 @@ export function BottomBar({ onDecorate, onAdd, onGallery, waiting, onCapture }: 
 
 const styles = StyleSheet.create({
   // 휴대폰은 화면 아래 홈 막대를 피할 만큼 아래를 남긴다.
-  bar: { flexDirection: 'row', gap: 6, borderTopWidth: 2, paddingTop: 6, paddingHorizontal: 12, paddingBottom: Platform.OS === 'web' ? 6 : 18 },
-  button: { flex: 1, minWidth: 0, minHeight: 44, paddingVertical: 4, paddingHorizontal: 2, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  bar: { flexDirection: 'row', gap: space.sm, borderTopWidth: 2, paddingTop: space.sm, paddingHorizontal: space.lg, paddingBottom: Platform.OS === 'web' ? 6 : 18 },
+  button: { flex: 1, minWidth: 0, minHeight: 44, paddingVertical: space.xs, paddingHorizontal: 2, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   strong: { flex: 1.5 },
-  text: { ...boldFace, fontSize: 14, lineHeight: 19, textAlign: 'center' },
+  text: { ...boldFace, fontSize: fontSize.body, lineHeight: 19, textAlign: 'center' },
 });

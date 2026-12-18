@@ -7,6 +7,7 @@ import type { WalletEvent } from '../domain/types.ts';
 import { boldFace, Chip, mono } from './Chip.tsx';
 import { describe, Ink, styles as receipt } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
+import { fontSize, space } from './tokens.ts';
 
 type Props = {
   title?: string;
@@ -122,18 +123,18 @@ export function PreSetup({ title, onTitle, destination, region, onRegion, days, 
 }
 
 const styles = StyleSheet.create({
-  box: { gap: 8 },
-  heading: { ...boldFace, fontSize: 17, marginTop: 4 },
-  section: { borderTopWidth: 1, borderStyle: 'dashed', paddingTop: 14, marginTop: 18, gap: 8 },
-  day: { paddingTop: 6, gap: 6 },
-  dayHead: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  dayTitle: { ...boldFace, fontSize: 15 },
-  date: { fontFamily: mono, fontSize: 11 },
-  empty: { fontSize: 12 },
-  plan: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  time: { fontFamily: mono, fontSize: 12, minWidth: 44 },
+  box: { gap: space.md },
+  heading: { ...boldFace, fontSize: fontSize.strong, marginTop: space.xs },
+  section: { borderTopWidth: 1, borderStyle: 'dashed', paddingTop: space.xl, marginTop: space.xl, gap: space.md },
+  day: { paddingTop: space.sm, gap: space.sm },
+  dayHead: { flexDirection: 'row', alignItems: 'baseline', gap: space.md },
+  dayTitle: { ...boldFace, fontSize: fontSize.body },
+  date: { fontFamily: mono, fontSize: fontSize.small },
+  empty: { fontSize: fontSize.body },
+  plan: { flexDirection: 'row', alignItems: 'baseline', gap: space.md },
+  time: { fontFamily: mono, fontSize: fontSize.body, minWidth: 44 },
   planTitle: { flex: 1, minWidth: 0 },
-  titleText: { fontSize: 14 },
-  amount: { ...boldFace, fontSize: 14 },
-  remove: { fontFamily: mono, fontSize: 11 },
+  titleText: { fontSize: fontSize.body },
+  amount: { ...boldFace, fontSize: fontSize.body },
+  remove: { fontFamily: mono, fontSize: fontSize.small },
 });

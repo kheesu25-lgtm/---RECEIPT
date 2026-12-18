@@ -8,6 +8,7 @@ import { Chip, mono } from './Chip.tsx';
 import { photoStore } from './photoStore';
 import { CAMERA_DENIED, type Photo, type PhotoSource, type Shown } from './photoTypes.ts';
 import { useTheme } from './theme.ts';
+import { fontSize, space } from './tokens.ts';
 
 const dotNames: Record<DotCell, string> = { 6: '작은 점', 9: '중간 점', 13: '큰 점' };
 const tintNames: Record<PhotoTint, string> = { 0: '없음', 1: '은은하게', 2: '강하게' };
@@ -208,7 +209,7 @@ export function Placed(props: PlacedProps) {
         width: layout.width * paper.width,
         zIndex: selected ? level + 1 : level,
       }
-    : { width: `${layout.width * 100}%`, alignSelf: 'center', marginVertical: 6 };
+    : { width: `${layout.width * 100}%`, alignSelf: 'center', marginVertical: space.sm };
   // 웹의 터치 화면에서 끄는 동안 화면이 같이 스크롤되지 않게 한다.
   const noScroll = Platform.OS === 'web' && draggable ? ({ touchAction: 'none', userSelect: 'none' } as ViewStyle) : null;
 
@@ -341,11 +342,11 @@ export function PhotoToolbar({ onRemove, onDone, onCut, removeLabel = '사진 �
 }
 
 const styles = StyleSheet.create({
-  box: { gap: 8 },
-  line: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
+  box: { gap: space.md },
+  line: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.sm },
   frame: { borderWidth: 2, borderStyle: 'dashed' },
   // 아직 타입에 없는 격리 옵션이라 형을 맞춰 준다. 웹은 isolation, 앱은 experimental_isolation이다.
   tinted: { width: '100%', overflow: 'hidden', ...({ experimental_isolation: 'isolate', isolation: 'isolate' } as ViewStyle) },
-  toolbar: { borderTopWidth: 2, padding: 10, gap: 6 },
-  text: { fontFamily: mono, fontSize: 13, textAlign: 'center' },
+  toolbar: { borderTopWidth: 2, padding: space.lg, gap: space.sm },
+  text: { fontFamily: mono, fontSize: fontSize.body, textAlign: 'center' },
 });

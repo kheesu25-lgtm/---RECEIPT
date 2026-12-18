@@ -36,6 +36,7 @@ import { BillRow } from './BillRow.tsx';
 import { Chip } from './Chip.tsx';
 import { describe, Ink, styles as receipt, useMoneyText } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
+import { fontSize, space } from './tokens.ts';
 
 /** 날짜를 뺀 기록 이름 */
 const titleOf = (event: WalletEvent) => describe(event).slice(event.date.length + 1);
@@ -313,10 +314,10 @@ export function timelineRows(items: readonly Item[], actions: TimelineActions, r
 }
 const styles = StyleSheet.create({
   storeRow: { flex: 1, minWidth: 0, gap: 2 },
-  row: { gap: 8 },
+  row: { gap: space.md },
   // 상위 구역의 간격(8)에 더해 기록 사이만 12로 띄운다.
-  betweenRows: { marginTop: 4 },
-  record: { gap: 3 },
+  betweenRows: { marginTop: space.xs },
+  record: { gap: space.xs },
   gutter: { position: 'absolute', left: -18, top: 0, bottom: 0, width: 10 },
   // × 자리는 종이 여백으로 빼서 금액의 오른쪽 끝을 합계 줄과 맞춘다.
   line: { flexDirection: 'row', gap: COLUMN_GAP, alignItems: 'flex-start', marginRight: -18 },
@@ -327,11 +328,11 @@ const styles = StyleSheet.create({
   gachaDetail: { flex: 1, minWidth: 0, textAlign: 'left' },
   afterTime: { marginLeft: TIME_WIDTH + COLUMN_GAP },
   name: { flex: 1, minWidth: 0 },
-  tag: { fontSize: 11, fontFamily: receipt.text.fontFamily },
-  shared: { marginLeft: 8 },
+  tag: { fontSize: fontSize.small, fontFamily: receipt.text.fontFamily },
+  shared: { marginLeft: space.md },
   remove: { width: 10 },
   invisible: { opacity: 0 },
-  panel: { borderWidth: 1, borderStyle: 'dashed', padding: 8, gap: 6 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
+  panel: { borderWidth: 1, borderStyle: 'dashed', padding: space.md, gap: space.sm },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.sm },
   oneLine: { flexWrap: 'nowrap' },
 });

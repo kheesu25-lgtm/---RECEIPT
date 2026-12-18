@@ -17,6 +17,7 @@ import { topPad } from './safeTop.ts';
 import { useTheme } from './theme.ts';
 import { EventRow, PlanRow, timelineRows, type TimelineActions } from './Timeline.tsx';
 import { TripWrapUp } from './TripWrapUp.tsx';
+import { fontSize, space } from './tokens.ts';
 
 export function TripSettlement({ currency, events, trip, dayNames, memories, dataFor, actions, onBack, onShare, onAddMemory, onRemoveMemory, onSaveReview }: {
   currency: string;
@@ -131,16 +132,16 @@ export function TripSettlement({ currency, events, trip, dayNames, memories, dat
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  header: { paddingTop: topPad(8), paddingHorizontal: 16, paddingBottom: 10, borderBottomWidth: 2, gap: 4 },
-  headerActions: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
+  header: { paddingTop: topPad(8), paddingHorizontal: space.xl, paddingBottom: space.lg, borderBottomWidth: 2, gap: space.xs },
+  headerActions: { flexDirection: 'row', justifyContent: 'space-between', gap: space.lg },
   action: { minHeight: 44, justifyContent: 'center' },
-  content: { padding: 20, gap: 14 },
-  paper: { width: '100%', maxWidth: 480, alignSelf: 'center', padding: 16, gap: 7 },
-  day: { gap: 6 },
+  content: { padding: space.xxl, gap: space.xl },
+  paper: { width: '100%', maxWidth: 480, alignSelf: 'center', padding: space.xl, gap: space.sm },
+  day: { gap: space.sm },
   topic: { gap: 2 },
-  way: { fontSize: 12 },
-  barRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  way: { fontSize: fontSize.body },
+  barRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   track: { flex: 1, height: 8, borderWidth: 1 },
   bar: { height: '100%' },
-  percent: { width: 40, textAlign: 'right', fontSize: 12 },
+  percent: { width: 40, textAlign: 'right', fontSize: fontSize.body },
 });

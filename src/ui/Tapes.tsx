@@ -10,6 +10,7 @@ import {
 import { Chip } from './Chip.tsx';
 import { Ink, styles as receipt } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
+import { space, radius } from './tokens.ts';
 
 const patternNames: Record<TapePattern, string> = { plain: '무지', stripe: '줄무늬', dot: '물방울' };
 const shownColor = (color: string, mode: Mode) => (mode === 'color' ? color : grayHex(color));
@@ -171,10 +172,10 @@ const styles = StyleSheet.create({
   strip: { width: '100%', aspectRatio: 4.5, opacity: 0.72, overflow: 'hidden' },
   marker: { width: '100%', opacity: 0.42, borderRadius: 2 },
   stripe: { position: 'absolute', top: 0, bottom: 0, width: '7%', backgroundColor: 'rgba(255,255,255,0.65)' },
-  dot: { position: 'absolute', width: '4%', aspectRatio: 1, borderRadius: 99, backgroundColor: 'rgba(255,255,255,0.8)' },
+  dot: { position: 'absolute', width: '4%', aspectRatio: 1, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.8)' },
   // 붙인 사진과 테이프보다 앞에서 손가락을 받는다.
   layer: { zIndex: 10 },
-  toolbar: { borderTopWidth: 2, padding: 10, gap: 6 },
-  line: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 6 },
-  swatch: { width: 30, height: 30, borderRadius: 15, borderWidth: 3 },
+  toolbar: { borderTopWidth: 2, padding: space.lg, gap: space.sm },
+  line: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: space.sm },
+  swatch: { width: 30, height: 30, borderRadius: radius.lg, borderWidth: 3 },
 });

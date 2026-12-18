@@ -6,6 +6,7 @@ import { Chip } from './Chip.tsx';
 import { inputFace } from './japaneseFace.tsx';
 import { Ink, styles as receipt } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
+import { space } from './tokens.ts';
 
 /** 내가 등록한 이모티콘. 단축어를 찾을 때 쓴다. */
 export const MyEmoticons = createContext<readonly Emoticon[]>([]);
@@ -44,6 +45,6 @@ export function KaoInput({ value, onChangeText, noHints, ...props }: Props) {
 }
 
 const styles = StyleSheet.create({
-  box: { gap: 6 },
-  hints: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  box: { gap: space.sm },
+  hints: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
 });

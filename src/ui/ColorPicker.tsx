@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { cuteGrays, cuteWheel, normalizeHex } from '../domain/color.ts';
 import { Chip, mono } from './Chip.tsx';
 import { useTheme } from './theme.ts';
+import { fontSize, space } from './tokens.ts';
 
 const dots = cuteWheel();
 const DOT = 30;
@@ -89,10 +90,10 @@ export function ColorPicker({ value, onPick }: Props) {
 }
 
 const styles = StyleSheet.create({
-  box: { gap: 8 },
-  line: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 6 },
+  box: { gap: space.md },
+  line: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: space.sm },
   wheel: { width: SIZE, height: SIZE, alignSelf: 'center' },
   dot: { width: DOT, height: DOT, borderRadius: DOT / 2 },
-  input: { borderWidth: 1, paddingVertical: 6, paddingHorizontal: 10, width: 110, fontFamily: mono, fontSize: 13 },
-  text: { fontFamily: mono, fontSize: 13, textAlign: 'center' },
+  input: { borderWidth: 1, paddingVertical: space.sm, paddingHorizontal: space.lg, width: 110, fontFamily: mono, fontSize: fontSize.body },
+  text: { fontFamily: mono, fontSize: fontSize.body, textAlign: 'center' },
 });

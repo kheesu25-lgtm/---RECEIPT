@@ -5,6 +5,7 @@ import { Chip } from './Chip.tsx';
 import { Ink, styles as receipt } from './Receipt.tsx';
 import { topPad } from './safeTop.ts';
 import { useTheme } from './theme.ts';
+import { space } from './tokens.ts';
 
 export function ShareDateScreen({ title, children, onBack, actions }: {
   title: string;
@@ -29,7 +30,7 @@ export function ShareDateScreen({ title, children, onBack, actions }: {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  header: { paddingTop: topPad(14), paddingBottom: 12, borderBottomWidth: 2 },
-  content: { width: '100%', maxWidth: 420, alignSelf: 'center', padding: 16, gap: 10 },
-  bar: { borderTopWidth: 2, padding: 10, gap: 6 },
+  header: { paddingTop: topPad(14), paddingBottom: space.lg, borderBottomWidth: 2 },
+  content: { width: '100%', maxWidth: 420, alignSelf: 'center', padding: space.xl, gap: space.lg },
+  bar: { borderTopWidth: 2, padding: space.lg, gap: space.sm },
 });

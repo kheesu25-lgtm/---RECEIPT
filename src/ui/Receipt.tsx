@@ -8,6 +8,7 @@ import type { WalletEvent } from '../domain/types.ts';
 import { boldFace, mono } from './Chip.tsx';
 import { print } from './japaneseFace.tsx';
 import { useTheme } from './theme.ts';
+import { fontSize, space } from './tokens.ts';
 
 /** 공유용 미리보기에서 금액을 가릴지 */
 export const HideMoney = createContext(false);
@@ -94,15 +95,15 @@ export function describe(event: WalletEvent): string {
 }
 
 export const styles = StyleSheet.create({
-  title: { ...boldFace, fontSize: 22, textAlign: 'center' },
-  center: { fontFamily: mono, fontSize: 13, lineHeight: 19, textAlign: 'center' },
-  rule: { borderTopWidth: 1, borderStyle: 'dashed', borderColor: '#777', marginVertical: 8 },
-  row: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
+  title: { ...boldFace, fontSize: fontSize.title, textAlign: 'center' },
+  center: { fontFamily: mono, fontSize: fontSize.body, lineHeight: 19, textAlign: 'center' },
+  rule: { borderTopWidth: 1, borderStyle: 'dashed', borderColor: '#777', marginVertical: space.md },
+  row: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: space.lg },
   label: { flex: 1, minWidth: 0 },
   value: { flexShrink: 1, maxWidth: '60%', textAlign: 'right' },
-  about: { fontFamily: mono, fontSize: 12, lineHeight: 17, textAlign: 'right' },
-  text: { fontFamily: mono, fontSize: 14 },
-  bold: { ...boldFace, fontSize: 16 },
-  small: { fontSize: 12 },
+  about: { fontFamily: mono, fontSize: fontSize.body, lineHeight: 17, textAlign: 'right' },
+  text: { fontFamily: mono, fontSize: fontSize.body },
+  bold: { ...boldFace, fontSize: fontSize.strong },
+  small: { fontSize: fontSize.body },
   track: { height: 8, borderWidth: 1, flexDirection: 'row' },
 });

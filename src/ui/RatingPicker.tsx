@@ -6,6 +6,7 @@ import { MAX_STARS, starsText } from '../domain/rating.ts';
 import { Chip } from './Chip.tsx';
 import { Ink } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
+import { fontSize, space } from './tokens.ts';
 
 /** 별 5개 만점으로 점수와 색(포인트 색·흑백)을 고르고 영수증에 붙인다. 같은 별을 다시 누르면 한 점 내려간다. */
 export function RatingPicker({ onPick }: { onPick: (rating: number, tone: StampTone) => void }) {
@@ -48,10 +49,10 @@ export function RatingPicker({ onPick }: { onPick: (rating: number, tone: StampT
 }
 
 const styles = StyleSheet.create({
-  box: { gap: 12, alignItems: 'center' },
-  stars: { flexDirection: 'row', gap: 4 },
+  box: { gap: space.lg, alignItems: 'center' },
+  stars: { flexDirection: 'row', gap: space.xs },
   star: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
-  glyph: { fontSize: 34, lineHeight: 40 },
+  glyph: { fontSize: fontSize.display, lineHeight: 40 },
   caption: { textAlign: 'center' },
-  tones: { flexDirection: 'row', gap: 8 },
+  tones: { flexDirection: 'row', gap: space.md },
 });

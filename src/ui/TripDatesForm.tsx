@@ -5,6 +5,7 @@ import { completeDate, formatDateInput, MAX_DAYS, tripPeriod, type Trip } from '
 import { Chip, mono } from './Chip.tsx';
 import { Ink } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
+import { fontSize, space } from './tokens.ts';
 
 type Period = Pick<Trip, 'startDate' | 'endDate'>;
 
@@ -42,7 +43,7 @@ export function TripDatesForm({ start, count, onSave }: {
 }
 
 const styles = StyleSheet.create({
-  form: { gap: 8 },
-  input: { minHeight: 44, borderWidth: 1, paddingHorizontal: 10, fontFamily: mono, fontSize: 15 },
-  presets: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  form: { gap: space.md },
+  input: { minHeight: 44, borderWidth: 1, paddingHorizontal: space.lg, fontFamily: mono, fontSize: fontSize.body },
+  presets: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
 });

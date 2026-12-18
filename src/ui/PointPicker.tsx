@@ -5,6 +5,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
 import { createMap, JAPAN_CENTER } from './mapBase.ts';
+import { fontSize } from './tokens.ts';
 
 // 'use dom' 모듈은 기본 내보내기 하나만 둘 수 있다. 높이를 바꾸면 EntryForm.tsx의 pickerMap도 함께 바꾼다.
 const HEIGHT = 300;
@@ -52,7 +53,7 @@ export default function PointPicker({ start, accent, onPick, dom: _dom }: {
       <div ref={container} style={{ position: 'absolute', inset: 0 }} />
       {status !== 'ready' && (
         <div role="status" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center',
-          pointerEvents: 'none', color: '#292722', fontSize: 13, zIndex: 1000 }}>
+          pointerEvents: 'none', color: '#292722', fontSize: fontSize.body, zIndex: 1000 }}>
           {status === 'failed' ? '지도를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.' : '지도 불러오는 중…'}
         </div>
       )}

@@ -5,6 +5,7 @@ import { customTopic, isCustomTopic, MAX_TOPIC_NAME, spendTopics, topicLabel, ty
 import { Chip, mono } from './Chip.tsx';
 import { Ink } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
+import { fontSize, space } from './tokens.ts';
 
 /** 내가 적어 둔 항목 이름. 새 이름을 적으면 add로 저장해 다음 지출에서도 고를 수 있다. */
 export const MyTopics = createContext<{ names: readonly string[]; add: (name: string) => void; remove: (name: string) => void }>({
@@ -82,8 +83,8 @@ export function TopicChips({ value, onChange }: { value?: SpendTopic; onChange: 
 }
 
 const styles = StyleSheet.create({
-  box: { gap: 6 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  write: { gap: 6 },
-  input: { minHeight: 44, borderWidth: 1, paddingHorizontal: 10, fontFamily: mono, fontSize: 14 },
+  box: { gap: space.sm },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
+  write: { gap: space.sm },
+  input: { minHeight: 44, borderWidth: 1, paddingHorizontal: space.lg, fontFamily: mono, fontSize: fontSize.body },
 });

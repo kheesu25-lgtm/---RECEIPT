@@ -9,6 +9,7 @@ import type { Photo } from './photoTypes.ts';
 import { Ink, styles as receipt } from './Receipt.tsx';
 import { topPad } from './safeTop.ts';
 import { useTheme } from './theme.ts';
+import { fontSize, space } from './tokens.ts';
 
 export type GalleryItem = { id: string; photo: Photo; frame?: ReceiptFrame; title: string; date: string; amount: string };
 
@@ -120,20 +121,20 @@ export function ReceiptGallery({ pending, items, onOpenPending, onOpen, onImport
 }
 const styles = StyleSheet.create({
   cover: { zIndex: 19 },
-  head: { borderBottomWidth: 2, paddingTop: topPad(10), paddingBottom: 10, gap: 2 },
-  heading: { ...boldFace, fontSize: 16, textAlign: 'center' },
-  list: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12, padding: 12 },
+  head: { borderBottomWidth: 2, paddingTop: topPad(10), paddingBottom: space.lg, gap: 2 },
+  heading: { ...boldFace, fontSize: fontSize.strong, textAlign: 'center' },
+  list: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: space.lg, padding: space.lg },
   wide: { width: '100%' },
   empty: { marginTop: 40 },
-  section: { ...boldFace, width: '100%', fontSize: 13 },
+  section: { ...boldFace, width: '100%', fontSize: fontSize.body },
   waiting: { borderStyle: 'dashed' },
   centered: { textAlign: 'center' },
-  card: { width: '48%', borderWidth: 1, padding: 8, gap: 2 },
+  card: { width: '48%', borderWidth: 1, padding: space.md, gap: 2 },
   frame: { height: 170, backgroundColor: '#fff', justifyContent: 'center' },
-  date: { fontSize: 11 },
-  title: { ...boldFace, fontSize: 14 },
-  amount: { ...boldFace, fontSize: 15, textAlign: 'right' },
-  bar: { borderTopWidth: 2, gap: 6, paddingTop: 6, paddingHorizontal: 12, paddingBottom: Platform.OS === 'web' ? 6 : 18 },
-  row: { flexDirection: 'row', gap: 8 },
+  date: { fontSize: fontSize.small },
+  title: { ...boldFace, fontSize: fontSize.body },
+  amount: { ...boldFace, fontSize: fontSize.body, textAlign: 'right' },
+  bar: { borderTopWidth: 2, gap: space.sm, paddingTop: space.sm, paddingHorizontal: space.lg, paddingBottom: Platform.OS === 'web' ? 6 : 18 },
+  row: { flexDirection: 'row', gap: space.md },
   button: { flex: 1, minHeight: 44, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });

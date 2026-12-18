@@ -10,6 +10,7 @@ import { saveImage } from './saveImage';
 import type { StickerChoice } from './stickerChoices.tsx';
 import { topPad } from './safeTop.ts';
 import { useTheme } from './theme.ts';
+import { space } from './tokens.ts';
 
 const STICKER_WIDTH = 160;
 const CENTER = { x: 0.5, y: 0.5 };
@@ -267,15 +268,15 @@ export function StickerScreen({ choices, fixedChoice, fixedImage, paperWidth: ar
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { flexGrow: 1, alignItems: 'center', paddingTop: topPad(40), paddingBottom: 24, paddingHorizontal: 12, gap: 12 },
-  sources: { width: '100%', maxWidth: 320, gap: 8 },
-  sourceGroup: { padding: 10, gap: 8, borderWidth: 1 },
-  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  toolbar: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
-  tools: { flexDirection: 'row', gap: 4 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, paddingHorizontal: 12 },
+  content: { flexGrow: 1, alignItems: 'center', paddingTop: topPad(40), paddingBottom: space.xxl, paddingHorizontal: space.lg, gap: space.lg },
+  sources: { width: '100%', maxWidth: 320, gap: space.md },
+  sourceGroup: { padding: space.lg, gap: space.md, borderWidth: 1 },
+  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  toolbar: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.md },
+  tools: { flexDirection: 'row', gap: space.xs },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.sm, paddingHorizontal: space.lg },
   canvas: { position: 'relative', overflow: 'hidden' },
   sticker: { position: 'absolute' },
   art: { position: 'absolute' },
-  bar: { borderTopWidth: 2, padding: 10, gap: 6 },
+  bar: { borderTopWidth: 2, padding: space.lg, gap: space.sm },
 });

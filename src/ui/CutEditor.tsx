@@ -20,6 +20,7 @@ import { topPad } from './safeTop.ts';
 import { useTheme } from './theme.ts';
 import { TopicChips } from './TopicChips.tsx';
 import type { SpendTopic } from '../domain/topics.ts';
+import { fontSize, space } from './tokens.ts';
 
 export type CutDraft = {
   date: string;
@@ -415,18 +416,18 @@ export function CutEditor({ photo, pages = [], initial, onSave, onKeep, onBack, 
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, paddingTop: topPad(44), paddingBottom: 24, paddingHorizontal: 12, gap: 8 },
+  screen: { flex: 1, paddingTop: topPad(44), paddingBottom: space.xxl, paddingHorizontal: space.lg, gap: space.md },
   area: { flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   preview: { height: 84, justifyContent: 'center' },
   window: { overflow: 'hidden' },
   arrow: { width: 44, height: 44, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  arrowText: { fontSize: 16 },
-  itemRow: { gap: 6 },
-  line: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
-  form: { paddingTop: topPad(44), paddingBottom: 40, paddingHorizontal: 24, gap: 10, width: '100%', maxWidth: 440, alignSelf: 'center' },
-  input: { borderWidth: 1, padding: 10, fontFamily: mono, fontSize: 16 },
+  arrowText: { fontSize: fontSize.strong },
+  itemRow: { gap: space.sm },
+  line: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.sm },
+  form: { paddingTop: topPad(44), paddingBottom: 40, paddingHorizontal: space.xxl, gap: space.lg, width: '100%', maxWidth: 440, alignSelf: 'center' },
+  input: { borderWidth: 1, padding: space.lg, fontFamily: mono, fontSize: fontSize.strong },
   // 오릴 글자를 가리지 않게 네모 위에 둔다.
-  tag: { position: 'absolute', left: -2, bottom: '100%', fontFamily: mono, fontSize: 11, paddingHorizontal: 3 },
+  tag: { position: 'absolute', left: -2, bottom: '100%', fontFamily: mono, fontSize: fontSize.small, paddingHorizontal: space.xs },
   // 범위가 사진 전체일 때도 이름표가 보이게 네모 안에 둔다.
   tagInside: { left: 0, bottom: undefined, top: 0 },
 });

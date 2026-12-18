@@ -11,6 +11,7 @@ import TripVisitMap from './TripVisitMap.tsx';
 // 확장자를 빼야 웹에서 mapImage.web.ts가 선택된다.
 import { shareMapImage } from './mapImage';
 import { PointEditor } from './PointEditor.tsx';
+import { fontSize, space } from './tokens.ts';
 
 type DayVisit = VisitItem & { number: number };
 
@@ -193,19 +194,19 @@ export function TripVisits({ visits, onBack, onSetPoint, mapStart }: {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  header: { paddingTop: topPad(8), paddingHorizontal: 16, borderBottomWidth: 2 },
+  header: { paddingTop: topPad(8), paddingHorizontal: space.xl, borderBottomWidth: 2 },
   back: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
-  content: { padding: 20 },
-  paper: { width: '100%', maxWidth: 480, alignSelf: 'center', padding: 16, gap: 8 },
-  day: { gap: 8 },
-  tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  content: { padding: space.xxl },
+  paper: { width: '100%', maxWidth: 480, alignSelf: 'center', padding: space.xl, gap: space.md },
+  day: { gap: space.md },
+  tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
   embeddedMap: { width: '100%', height: 340, flex: 0 },
-  mapPanel: { padding: 8, gap: 8, borderWidth: 1 },
-  date: { ...boldFace, paddingTop: 6 },
-  item: { gap: 4 },
-  note: { fontSize: 12, paddingLeft: 30 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 5 },
+  mapPanel: { padding: space.md, gap: space.md, borderWidth: 1 },
+  date: { ...boldFace, paddingTop: space.sm },
+  item: { gap: space.xs },
+  note: { fontSize: fontSize.body, paddingLeft: space.huge },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.lg, paddingVertical: space.xs },
   place: { flex: 1, gap: 2 },
-  title: { ...boldFace, fontSize: 15 },
+  title: { ...boldFace, fontSize: fontSize.body },
   map: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center' },
 });

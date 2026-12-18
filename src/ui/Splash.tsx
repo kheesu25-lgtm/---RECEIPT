@@ -8,6 +8,7 @@ import { mono } from './Chip.tsx';
 import { Ink, Rule, styles as receipt } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
 import { TornEdge } from './TornEdge.tsx';
+import { fontSize, space, radius } from './tokens.ts';
 
 const OPEN_DISTANCE = 72;
 const webDragStyle = Platform.OS === 'web' ? { touchAction: 'none', userSelect: 'none' } as ViewStyle : undefined;
@@ -88,14 +89,14 @@ export function Splash({ onDone }: { onDone: () => void }) {
 const PAPER_PADDING = 20;
 
 const styles = StyleSheet.create({
-  screen: { ...StyleSheet.absoluteFill, justifyContent: 'center', padding: 32, zIndex: 100 },
+  screen: { ...StyleSheet.absoluteFill, justifyContent: 'center', padding: space.huge, zIndex: 100 },
   printer: { width: '100%', maxWidth: 320, alignSelf: 'center' },
-  slot: { height: 14, borderRadius: 7 },
+  slot: { height: 14, borderRadius: radius.sm },
   // 종이는 막대 가운데에서 나와 아래쪽 절반을 덮는다. 그보다 위로 올라가 있는 부분은 보이지 않는다.
-  outlet: { overflow: 'hidden', marginTop: -7, marginHorizontal: 14, paddingBottom: 376, marginBottom: -376, zIndex: 1 },
+  outlet: { overflow: 'hidden', marginTop: -7, marginHorizontal: space.xl, paddingBottom: 376, marginBottom: -376, zIndex: 1 },
   feed: { position: 'absolute', top: 0, left: 0, right: 0 },
   feedEdge: { position: 'absolute', top: 8, left: 0, right: 0 },
   topEdge: { position: 'absolute', top: -7, left: 0, right: 0, transform: [{ scaleY: -1 }] },
-  paper: { paddingHorizontal: PAPER_PADDING, paddingTop: 28, paddingBottom: 34, gap: 8 },
-  rollcut: { alignSelf: 'center', fontFamily: mono, fontSize: 30, lineHeight: 40, marginVertical: 24 },
+  paper: { paddingHorizontal: PAPER_PADDING, paddingTop: space.xxl, paddingBottom: space.huge, gap: space.md },
+  rollcut: { alignSelf: 'center', fontFamily: mono, fontSize: fontSize.display, lineHeight: 40, marginVertical: space.xxl },
 });

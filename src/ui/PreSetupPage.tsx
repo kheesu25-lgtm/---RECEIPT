@@ -21,6 +21,7 @@ import { topPad } from './safeTop.ts';
 import { Sheet } from './Sheet.tsx';
 import { TextForm } from './TextForm.tsx';import { useTheme } from './theme.ts';
 import { TripDatesForm } from './TripDatesForm.tsx';
+import { fontSize, space } from './tokens.ts';
 
 type Form = { type: 'entry'; kind: Kind; date: string } | { type: 'edit'; plan?: Plan; event?: WalletEvent } | { type: 'dates' } | { type: 'region' } | { type: 'title' };
 
@@ -166,13 +167,13 @@ export function PreSetupPage({
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  header: { paddingTop: topPad(8), paddingHorizontal: 16, paddingBottom: 10, borderBottomWidth: 2, gap: 4 },
+  header: { paddingTop: topPad(8), paddingHorizontal: space.xl, paddingBottom: space.lg, borderBottomWidth: 2, gap: space.xs },
   back: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
-  summary: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: 8, width: '100%', maxWidth: 440, alignSelf: 'center' },
+  summary: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: space.md, width: '100%', maxWidth: 440, alignSelf: 'center' },
   right: { alignItems: 'flex-end' },
-  caption: { fontFamily: mono, fontSize: 11 },
-  big: { ...boldFace, fontSize: 28, lineHeight: 34 },
-  brought: { ...boldFace, fontSize: 16 },
-  content: { padding: 20 },
-  paper: { width: '100%', maxWidth: 480, alignSelf: 'center', padding: 16 },
+  caption: { fontFamily: mono, fontSize: fontSize.small },
+  big: { ...boldFace, fontSize: fontSize.display, lineHeight: 34 },
+  brought: { ...boldFace, fontSize: fontSize.strong },
+  content: { padding: space.xxl },
+  paper: { width: '100%', maxWidth: 480, alignSelf: 'center', padding: space.xl },
 });

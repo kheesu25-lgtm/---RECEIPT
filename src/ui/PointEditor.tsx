@@ -8,6 +8,7 @@ import { currentPoint } from './currentPoint';
 import PointPicker from './PointPicker.tsx';
 import { Ink } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
+import { space } from './tokens.ts';
 
 /** 방문 한 곳의 위치를 등록·수정·삭제한다. 지금 위치를 읽거나 지도를 눌러 고른다. */
 export function PointEditor({ point, start, onSave, onClose }: {
@@ -55,7 +56,7 @@ export function PointEditor({ point, start, onSave, onClose }: {
 }
 
 const styles = StyleSheet.create({
-  box: { borderWidth: 1, padding: 8, gap: 8 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  box: { borderWidth: 1, padding: space.md, gap: space.md },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
   picker: { width: '100%', height: 300, flex: 0 },
 });

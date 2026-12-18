@@ -3,6 +3,7 @@ import { createContext, useContext, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { DEFAULT_BARCODE_TEXT, isBarcodeText } from '../domain/barcode.ts';
+import { space } from './tokens.ts';
 
 export const TripBarcode = createContext(DEFAULT_BARCODE_TEXT);
 
@@ -35,6 +36,6 @@ export function TextBarcode({ text, availableWidth }: { text: string; availableW
 }
 
 const styles = StyleSheet.create({
-  line: { flexDirection: 'row', alignSelf: 'center', marginTop: 4 },
+  line: { flexDirection: 'row', alignSelf: 'center', marginTop: space.xs },
   fullWidth: { alignSelf: 'stretch' },
 });

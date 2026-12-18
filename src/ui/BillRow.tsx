@@ -7,6 +7,7 @@ import type { WalletEvent } from '../domain/types.ts';
 import { Chip, mono } from './Chip.tsx';
 import { describe, Ink, styles as receipt } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
+import { fontSize, space } from './tokens.ts';
 
 type Props = {
   event: WalletEvent;
@@ -72,7 +73,7 @@ export function BillRow({ event, about, onBill, locked }: Props) {
 
 const styles = StyleSheet.create({
   link: { textDecorationLine: 'underline' },
-  panel: { borderWidth: 1, borderStyle: 'dashed', padding: 8, gap: 6 },
-  input: { borderWidth: 1, padding: 8, fontFamily: mono, fontSize: 16, textAlign: 'right' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
+  panel: { borderWidth: 1, borderStyle: 'dashed', padding: space.md, gap: space.sm },
+  input: { borderWidth: 1, padding: space.md, fontFamily: mono, fontSize: fontSize.strong, textAlign: 'right' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.sm },
 });

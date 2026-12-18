@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Image, Platform, StyleSheet, Text, View } from 'react-native';
+import { fontSize, space } from './tokens.ts';
 
 // 글꼴과 저장한 내용을 읽기 전에도 보여야 해서, 앱 글꼴·테마 없이 기기 글꼴과 기본 색으로 그린다.
 const face = Platform.select({ ios: 'Courier', default: 'monospace' });
@@ -33,10 +34,10 @@ export function Loading({ screen = '#d9d9d6', ink = '#111111' }: Props) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 14 },
-  group: { alignItems: 'flex-end', gap: 14 },
-  title: { fontFamily: face, fontSize: 20, fontWeight: 'bold', letterSpacing: 1 },
+  screen: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.huge, gap: space.xl },
+  group: { alignItems: 'flex-end', gap: space.xl },
+  title: { fontFamily: face, fontSize: fontSize.title, fontWeight: 'bold', letterSpacing: 1 },
   face: { width: 168, height: 84 },
-  note: { fontFamily: face, fontSize: 13, opacity: 0.6, position: 'absolute', bottom: 72, alignSelf: 'center' },
+  note: { fontFamily: face, fontSize: fontSize.body, opacity: 0.6, position: 'absolute', bottom: 72, alignSelf: 'center' },
   hidden: { opacity: 0 },
 });

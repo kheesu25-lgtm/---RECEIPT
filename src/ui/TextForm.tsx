@@ -5,6 +5,7 @@ import { Chip, mono } from './Chip.tsx';
 import { KaoInput } from './KaoInput.tsx';
 import { Ink, styles as receipt } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
+import { fontSize, space } from './tokens.ts';
 
 type Props = {
   /** 지금 적어 둔 글. 없으면 빈 글자 */
@@ -41,7 +42,7 @@ export function TextForm({ value, label, placeholder, hint, multiline = true, on
 }
 
 const styles = StyleSheet.create({
-  box: { gap: 8 },
-  input: { minHeight: 64, borderWidth: 1, padding: 8, fontFamily: mono, fontSize: 14, textAlignVertical: 'top' },
+  box: { gap: space.md },
+  input: { minHeight: 64, borderWidth: 1, padding: space.md, fontFamily: mono, fontSize: fontSize.body, textAlignVertical: 'top' },
   singleLine: { minHeight: 44, textAlignVertical: 'center' },
 });

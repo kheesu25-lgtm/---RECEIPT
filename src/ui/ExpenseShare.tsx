@@ -12,6 +12,7 @@ import { saveImage } from './saveImage';
 import { ShareDateScreen } from './ShareDateScreen.tsx';
 import { useTheme } from './theme.ts';
 import { TornEdge } from './TornEdge.tsx';
+import { space } from './tokens.ts';
 
 type Props = {
   days: readonly string[];
@@ -86,5 +87,5 @@ export function ExpenseShare({ days, dayNames, events, currency, tripTitle, onTo
 }
 
 const styles = StyleSheet.create({
-  paper: { padding: 16, gap: 8 },
+  paper: { padding: space.xl, gap: space.md },
 });

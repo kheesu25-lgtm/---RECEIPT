@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import type { Selection } from '../domain/trip.ts';
 import { Chip } from './Chip.tsx';
 import { Ink, styles as receipt } from './Receipt.tsx';
+import { space } from './tokens.ts';
 
 /** 직접 고른 내용. days가 null이면 오늘까지의 일차를 따라간다. */
 export type Pick = { days: readonly string[] | null; prepaid: boolean };
@@ -41,6 +42,6 @@ export function SettlePicker({ days, pick, selection, onChange }: Props) {
 }
 
 const styles = StyleSheet.create({
-  box: { gap: 8 },
-  line: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
+  box: { gap: space.md },
+  line: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.sm },
 });

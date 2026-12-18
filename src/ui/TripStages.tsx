@@ -4,6 +4,7 @@ import { boldFace } from './Chip.tsx';
 import { Ink, Rule, styles as receipt } from './Receipt.tsx';
 import { topPad } from './safeTop.ts';
 import { useTheme } from './theme.ts';
+import { fontSize, space } from './tokens.ts';
 
 export type TripStage = 'pre' | 'during' | 'total' | 'visits';
 
@@ -84,16 +85,16 @@ export function TripStages({ title, destination, period, capturing, notice, onBa
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  header: { paddingTop: topPad(8), paddingHorizontal: 16, borderBottomWidth: 2 },
+  header: { paddingTop: topPad(8), paddingHorizontal: space.xl, borderBottomWidth: 2 },
   back: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
-  content: { padding: 20, gap: 14 },
+  content: { padding: space.xxl, gap: space.xl },
   width: { width: '100%', maxWidth: 480, alignSelf: 'center' },
-  paper: { padding: 16, gap: 10 },
-  actions: { gap: 4 },
-  row: { minHeight: 86, padding: 12, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  visits: { minHeight: 52, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  rowText: { flex: 1, gap: 4 },
-  title: { ...boldFace, fontSize: 17 },
+  paper: { padding: space.xl, gap: space.lg },
+  actions: { gap: space.xs },
+  row: { minHeight: 86, padding: space.lg, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: space.lg },
+  visits: { minHeight: 52, paddingHorizontal: space.lg, flexDirection: 'row', alignItems: 'center', gap: space.lg },
+  rowText: { flex: 1, gap: space.xs },
+  title: { ...boldFace, fontSize: fontSize.strong },
   capture: { minHeight: 50, alignItems: 'center', justifyContent: 'center' },
   preview: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
 });

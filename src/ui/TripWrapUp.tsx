@@ -11,6 +11,7 @@ import { Chip, mono } from './Chip.tsx';
 import { KaoInput } from './KaoInput.tsx';
 import { Ink, Row, Rule, styles as receipt } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
+import { fontSize, space } from './tokens.ts';
 
 type Spend = Extract<WalletEvent, { kind: 'spend' }>;
 
@@ -122,15 +123,15 @@ export function TripWrapUp({ currency, taxFree, memories, review, rating, onAddM
 }
 
 const styles = StyleSheet.create({
-  paper: { width: '100%', maxWidth: 480, alignSelf: 'center', padding: 16, gap: 7 },
+  paper: { width: '100%', maxWidth: 480, alignSelf: 'center', padding: space.xl, gap: space.sm },
   line: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderStyle: 'dashed', borderColor: '#999' },
   lineText: { flex: 1 },
   remove: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  add: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  add: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   field: { flex: 1, minWidth: 0 },
-  input: { minHeight: 44, borderWidth: 1, paddingHorizontal: 10, fontFamily: mono, fontSize: 14 },
-  stars: { flexDirection: 'row', justifyContent: 'center', gap: 4 },
+  input: { minHeight: 44, borderWidth: 1, paddingHorizontal: space.lg, fontFamily: mono, fontSize: fontSize.body },
+  stars: { flexDirection: 'row', justifyContent: 'center', gap: space.xs },
   star: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  starText: { fontSize: 30, lineHeight: 34 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
+  starText: { fontSize: fontSize.display, lineHeight: 34 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md, justifyContent: 'center' },
 });
