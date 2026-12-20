@@ -9,7 +9,7 @@ import type { Photo } from './photoTypes.ts';
 import { Ink, styles as receipt } from './Receipt.tsx';
 import { topPad } from './safeTop.ts';
 import { useTheme } from './theme.ts';
-import { fontSize, space } from './tokens.ts';
+import { fontSize, space, palette } from './tokens.ts';
 
 export type GalleryItem = { id: string; photo: Photo; frame?: ReceiptFrame; title: string; date: string; amount: string };
 
@@ -130,7 +130,7 @@ const styles = StyleSheet.create({
   waiting: { borderStyle: 'dashed' },
   centered: { textAlign: 'center' },
   card: { width: '48%', borderWidth: 1, padding: space.md, gap: 2 },
-  frame: { height: 170, backgroundColor: '#fff', justifyContent: 'center' },
+  frame: { height: 170, backgroundColor: palette.white, justifyContent: 'center' },
   date: { fontSize: fontSize.small },
   title: { ...boldFace, fontSize: fontSize.body },
   amount: { ...boldFace, fontSize: fontSize.body, textAlign: 'right' },

@@ -2,10 +2,11 @@ import { createContext, useContext } from 'react';
 
 import { readableInk } from '../domain/color.ts';
 import type { Mode, PhotoTint } from '../domain/saved.ts';
+import { palette } from './tokens.ts';
 
-const SCREEN = '#d9d9d6';
-const PAPER = '#fbfbf8';
-const ACCENT = '#111111';
+const SCREEN = palette.screen;
+const PAPER = palette.paper;
+const ACCENT = palette.ink;
 
 export type Theme = {
   /** 컬러·흑백·하프톤. 컬러일 때만 포인트 색을 고를 수 있는 곳에서 쓴다. */

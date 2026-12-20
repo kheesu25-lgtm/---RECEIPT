@@ -11,7 +11,7 @@ import { Chip, mono } from './Chip.tsx';
 import { KaoInput } from './KaoInput.tsx';
 import { Ink, Row, Rule, styles as receipt } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
-import { fontSize, space } from './tokens.ts';
+import { fontSize, space, palette } from './tokens.ts';
 
 type Spend = Extract<WalletEvent, { kind: 'spend' }>;
 
@@ -124,7 +124,7 @@ export function TripWrapUp({ currency, taxFree, memories, review, rating, onAddM
 
 const styles = StyleSheet.create({
   paper: { width: '100%', maxWidth: 480, alignSelf: 'center', padding: space.xl, gap: space.sm },
-  line: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderStyle: 'dashed', borderColor: '#999' },
+  line: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderStyle: 'dashed', borderColor: palette.rule },
   lineText: { flex: 1 },
   remove: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   add: { flexDirection: 'row', alignItems: 'center', gap: space.md },

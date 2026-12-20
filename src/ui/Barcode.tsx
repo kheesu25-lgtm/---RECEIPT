@@ -3,7 +3,7 @@ import { createContext, useContext, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { DEFAULT_BARCODE_TEXT, isBarcodeText } from '../domain/barcode.ts';
-import { space } from './tokens.ts';
+import { space, palette } from './tokens.ts';
 
 export const TripBarcode = createContext(DEFAULT_BARCODE_TEXT);
 
@@ -27,9 +27,9 @@ export function TextBarcode({ text, availableWidth }: { text: string; availableW
   if (!data) return null;
   const unit = Math.min(2, availableWidth / (data.length + 20));
   return (
-    <View accessibilityLabel="CODE128 바코드" style={[styles.line, { height: 30, backgroundColor: '#fff', paddingHorizontal: unit * 10, paddingVertical: 2 }]}>
+    <View accessibilityLabel="CODE128 바코드" style={[styles.line, { height: 30, backgroundColor: palette.white, paddingHorizontal: unit * 10, paddingVertical: 2 }]}>
       {data.match(/1+|0+/g)?.map((run, index) => (
-        <View key={index} style={{ width: run.length * unit, backgroundColor: run.startsWith('1') ? '#000' : '#fff' }} />
+        <View key={index} style={{ width: run.length * unit, backgroundColor: run.startsWith('1') ? palette.black : palette.white }} />
       ))}
     </View>
   );

@@ -9,7 +9,7 @@ import type { Photo } from './photoTypes.ts';
 import { Ink, styles as receipt } from './Receipt.tsx';
 import { topPad } from './safeTop.ts';
 import { useTheme } from './theme.ts';
-import { fontSize, space } from './tokens.ts';
+import { fontSize, space, palette } from './tokens.ts';
 
 type Props = {
   photo: Photo;
@@ -215,10 +215,10 @@ const styles = StyleSheet.create({
   content: { padding: space.lg, gap: space.lg },
   back: { padding: space.xl, gap: space.xxl },
   flip: { marginTop: space.md, alignItems: 'center' },
-  archiveCard: { width: '90%', maxWidth: 330, alignSelf: 'center', backgroundColor: '#fffdf8', padding: space.md, paddingBottom: space.xl, marginTop: space.md, shadowColor: '#201a13', shadowOpacity: 0.24, shadowRadius: 4, shadowOffset: { width: 1, height: 3 }, elevation: 3 },
+  archiveCard: { width: '90%', maxWidth: 330, alignSelf: 'center', backgroundColor: palette.archive, padding: space.md, paddingBottom: space.xl, marginTop: space.md, shadowColor: palette.archiveShadow, shadowOpacity: 0.24, shadowRadius: 4, shadowOffset: { width: 1, height: 3 }, elevation: 3 },
   tape: { position: 'absolute', width: 64, height: 20, top: -10, alignSelf: 'center', zIndex: 1, opacity: 0.46, transform: [{ rotate: '-8deg' }] },
   archiveImage: { width: '100%', height: 180 },
-  scrim: { flex: 1, backgroundColor: '#0008', alignItems: 'center', justifyContent: 'center', padding: space.xxl },
+  scrim: { flex: 1, backgroundColor: palette.scrim, alignItems: 'center', justifyContent: 'center', padding: space.xxl },
   prompt: { width: '100%', maxWidth: 360, padding: space.xl, gap: space.lg },
   promptActions: { flexDirection: 'row', gap: space.md },
   bar: { gap: space.md, borderTopWidth: 2, paddingTop: space.sm, paddingHorizontal: space.lg, paddingBottom: Platform.OS === 'web' ? 6 : 18 },

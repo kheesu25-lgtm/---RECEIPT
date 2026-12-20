@@ -3,6 +3,7 @@ import { Image, StyleSheet, View } from 'react-native';
 
 import { framedRect, rotatedCropBox, rotatedRatio, type ReceiptFrame } from '../domain/cut.ts';
 import type { Shown } from './photoTypes.ts';
+import { palette } from './tokens.ts';
 
 type Props = {
   shown: Shown | undefined;
@@ -41,5 +42,5 @@ export function CutPiece({ shown, rect, frame, angle = frame?.angle ?? rect.angl
 const styles = StyleSheet.create({
   room: { alignSelf: 'stretch', alignItems: 'center' },
   window: { overflow: 'hidden' },
-  covered: { backgroundColor: '#222' },
+  covered: { backgroundColor: palette.cover },
 });

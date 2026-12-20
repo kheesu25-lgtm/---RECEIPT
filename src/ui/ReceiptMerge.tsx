@@ -10,7 +10,7 @@ import { saveDataToGallery } from './photoStore';
 import { captureImage } from './saveImage';
 import { topPad } from './safeTop.ts';
 import { useTheme } from './theme.ts';
-import { fontSize, space } from './tokens.ts';
+import { fontSize, space, palette } from './tokens.ts';
 
 const noScroll = Platform.OS === 'web' ? ({ touchAction: 'none', userSelect: 'none' } as unknown as ViewStyle) : null;
 
@@ -54,7 +54,7 @@ function CutPage({ photo, rect, onChange }: { photo: Photo; rect: Rect; onChange
             <View pointerEvents="none" style={{
               position: 'absolute', left: rect.x * size.width, top: rect.y * size.height,
               width: rect.w * size.width, height: rect.h * size.height,
-              borderWidth: 3, borderColor: theme.accent, backgroundColor: '#ffffff22',
+              borderWidth: 3, borderColor: theme.accent, backgroundColor: palette.whiteFaint,
             }} />
           </View>
         </View>
@@ -251,7 +251,7 @@ export function ReceiptMerge({ pages, onMerge, onCancel, saveError }: Props) {
             // 양옆을 비워 둬 그 자리를 밀어 스크롤할 수 있게 한다.
             <View style={{ width, height: canvasHeight, alignSelf: 'center' }}>
               <View ref={stack} collapsable={false} accessibilityLabel="합친 영수증 미리보기"
-                style={{ width, height: canvasHeight, backgroundColor: '#fff', overflow: 'hidden' }}>
+                style={{ width, height: canvasHeight, backgroundColor: palette.white, overflow: 'hidden' }}>
                 {items.map((item, i) => (
                   <Piece key={item.photo.id} item={item} selected={i === pick}
                     onSelect={() => setSelected(i)}

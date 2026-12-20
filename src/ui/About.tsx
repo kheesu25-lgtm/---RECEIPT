@@ -6,7 +6,7 @@ import { boldFace, mono } from './Chip.tsx';
 import { Ink, Rule, styles as receipt } from './Receipt.tsx';
 import { topPad } from './safeTop.ts';
 import { useTheme } from './theme.ts';
-import { fontSize, space, radius } from './tokens.ts';
+import { fontSize, space, radius, palette } from './tokens.ts';
 
 /** 앱 실제 화면(흑백 테마)에서 잘라 노란 상자로 짚은 그림. w·h는 그림 픽셀 크기(비율용). */
 type Shot = { source: ImageSourcePropType; w: number; h: number; label: string; /** 화면에 보일 가로 길이 */ width: number };
@@ -78,7 +78,7 @@ const guide: readonly Guide[] = [
     shot: shot(require('../../assets/guide/widget.png'), 1544, 1748, '위젯 미리보기', 260),
   },
 ];
-const HIGHLIGHT = '#FFE066';
+const HIGHLIGHT = palette.highlight;
 
 /** `**글자**`는 형광펜 바탕을 깐다. */
 function Body({ text }: { text: string }) {
@@ -181,7 +181,7 @@ const styles = StyleSheet.create({
   // 소제목과 구분되게 본문은 작고 가볍게, 줄 사이를 넓힌다.
   // 웹은 낱말 중간에서 끊지 않는다. 휴대폰은 기본 줄바꿈을 따른다.
   body: { fontFamily: mono, fontSize: fontSize.body, lineHeight: 22, ...(Platform.OS === 'web' ? ({ wordBreak: 'keep-all' } as object) : null) },
-  mark: { ...boldFace, fontFamily: mono, color: '#111' },
+  mark: { ...boldFace, fontFamily: mono, color: palette.ink },
   shot: { width: '100%', alignSelf: 'center', borderWidth: 1 },
   shotImage: { width: '100%', height: '100%' },
   bar: { borderTopWidth: 2, paddingTop: space.sm, paddingHorizontal: space.lg, paddingBottom: space.xl },

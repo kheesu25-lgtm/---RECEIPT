@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { cuteGrays, cuteWheel, normalizeHex } from '../domain/color.ts';
 import { Chip, mono } from './Chip.tsx';
 import { useTheme } from './theme.ts';
-import { fontSize, space } from './tokens.ts';
+import { fontSize, space, palette } from './tokens.ts';
 
 const dots = cuteWheel();
 const DOT = 30;
@@ -22,7 +22,7 @@ function Swatch({ color, selected, onPress }: { color: string; selected: boolean
       onPress={onPress}
       style={[
         styles.dot,
-        { backgroundColor: color, borderColor: selected ? theme.ink : '#00000033', borderWidth: selected ? 3 : 1 },
+        { backgroundColor: color, borderColor: selected ? theme.ink : palette.hairline, borderWidth: selected ? 3 : 1 },
       ]}
     />
   );

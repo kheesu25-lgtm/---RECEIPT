@@ -6,7 +6,7 @@ import { CutPiece } from './CutPiece.tsx';
 import { useShown } from './Photos.tsx';
 import type { Photo } from './photoTypes.ts';
 import { useTheme } from './theme.ts';
-import { space } from './tokens.ts';
+import { space, palette } from './tokens.ts';
 
 /**
  * 오려 둔 영수증의 상호 부분. 일정 영수증에서 상호명 아래에 붙인다.
@@ -29,6 +29,6 @@ export function StoreCutImage({ photo, cut, mode }: { photo: Photo; cut: Cut; mo
 
 const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: space.lg, marginTop: 2 },
-  piece: { flex: 3, borderWidth: 1, borderStyle: 'dashed', padding: 2, backgroundColor: '#fff' },
+  piece: { flex: 3, borderWidth: 1, borderStyle: 'dashed', padding: 2, backgroundColor: palette.white },
   note: { flex: 2, minWidth: 0 },
 });

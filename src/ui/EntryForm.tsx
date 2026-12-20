@@ -17,7 +17,7 @@ import { SplitPicker } from './SplitPicker.tsx';
 import { TopicChips } from './TopicChips.tsx';
 import type { SpendTopic } from '../domain/topics.ts';
 import { useTheme } from './theme.ts';
-import { fontSize, space } from './tokens.ts';
+import { fontSize, space, palette } from './tokens.ts';
 
 export type Kind = 'spend' | 'prepaid' | 'openingCash' | 'exchange' | 'plan';
 
@@ -304,7 +304,7 @@ export function EntryForm({ country, defaultDate, onAdd, onAddPlan, initialKind 
 const styles = StyleSheet.create({
   form: { gap: space.md },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
-  input: { borderWidth: 1, borderColor: '#777', padding: space.lg, fontFamily: mono, fontSize: fontSize.body, color: '#111' },
+  input: { borderWidth: 1, borderColor: palette.rule, padding: space.lg, fontFamily: mono, fontSize: fontSize.body, color: palette.ink },
   error: { fontFamily: mono, fontSize: fontSize.body },
   hint: { fontFamily: mono, fontSize: fontSize.body },
   pickerMap: { width: '100%', height: 300, flex: 0 },

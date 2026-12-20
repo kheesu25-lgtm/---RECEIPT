@@ -8,7 +8,7 @@ import type { WalletEvent } from '../domain/types.ts';
 import { boldFace, mono } from './Chip.tsx';
 import { print } from './japaneseFace.tsx';
 import { useTheme } from './theme.ts';
-import { fontSize, space } from './tokens.ts';
+import { fontSize, space, palette } from './tokens.ts';
 
 /** 공유용 미리보기에서 금액을 가릴지 */
 export const HideMoney = createContext(false);
@@ -97,7 +97,7 @@ export function describe(event: WalletEvent): string {
 export const styles = StyleSheet.create({
   title: { ...boldFace, fontSize: fontSize.title, textAlign: 'center' },
   center: { fontFamily: mono, fontSize: fontSize.body, lineHeight: 19, textAlign: 'center' },
-  rule: { borderTopWidth: 1, borderStyle: 'dashed', borderColor: '#777', marginVertical: space.md },
+  rule: { borderTopWidth: 1, borderStyle: 'dashed', borderColor: palette.rule, marginVertical: space.md },
   row: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: space.lg },
   label: { flex: 1, minWidth: 0 },
   value: { flexShrink: 1, maxWidth: '60%', textAlign: 'right' },

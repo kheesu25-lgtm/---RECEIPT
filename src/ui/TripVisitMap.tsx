@@ -6,7 +6,7 @@ import 'leaflet/dist/leaflet.css';
 
 import type { VisitPoint } from '../domain/visits.ts';
 import { ATTRIBUTION, createMap, JAPAN_CENTER, TILE_SUBDOMAINS, TILE_URL } from './mapBase.ts';
-import { fontSize, space } from './tokens.ts';
+import { fontSize, space, palette } from './tokens.ts';
 
 // 'use dom' 모듈은 기본 내보내기 하나만 둘 수 있어서 내보내지 않는다. 높이를 바꾸면 TripVisits.tsx의 embeddedMap도 함께 바꾼다.
 const MAP_HEIGHT = 340;
@@ -131,7 +131,7 @@ export default function TripVisitMap({ stops, accent, onAccent, paper, ink, onOp
       openButton.type = 'button';
       openButton.textContent = '구글 지도에서 열기';
       Object.assign(popup.style, { display: 'grid', gap: '6px', fontSize: '13px', maxWidth: '200px' });
-      Object.assign(openButton.style, { minHeight: '32px', border: `1px solid ${accent}`, background: 'white', color: '#111', font: 'inherit', padding: '4px 8px' });
+      Object.assign(openButton.style, { minHeight: '32px', border: `1px solid ${accent}`, background: palette.white, color: palette.ink, font: 'inherit', padding: '4px 8px' });
       openButton.addEventListener('click', () => { void open.current(group.first.latitude, group.first.longitude); });
       popup.append(text, openButton);
       L.marker([group.first.latitude, group.first.longitude], { icon: pin }).bindPopup(popup, { offset: [0, -10] }).addTo(map);
@@ -234,7 +234,7 @@ export default function TripVisitMap({ stops, accent, onAccent, paper, ink, onOp
         g.fillStyle = color;
         g.fill();
         g.lineWidth = 2 * ratio;
-        g.strokeStyle = '#ffffff';
+        g.strokeStyle = palette.white;
         g.stroke();
         g.fillStyle = textColor;
         g.fillText(group.text, x, y);
@@ -249,12 +249,12 @@ export default function TripVisitMap({ stops, accent, onAccent, paper, ink, onOp
       <div ref={container} style={{ position: 'absolute', inset: 0, background: paper }} />
       {status !== 'ready' && (
         <div role="status" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center',
-          pointerEvents: 'none', color: '#292722', fontSize: fontSize.body, zIndex: 1000 }}>
+          pointerEvents: 'none', color: palette.mapInk, fontSize: fontSize.body, zIndex: 1000 }}>
           {status === 'failed' ? '지도를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.' : '지도 불러오는 중…'}
         </div>
       )}
       {problem && (
-        <div role="alert" style={{ position: 'absolute', left: 8, right: 8, bottom: 28, background: '#fff', color: '#a02020', fontSize: fontSize.body, padding: space.sm, zIndex: 1000 }}>{problem}</div>
+        <div role="alert" style={{ position: 'absolute', left: 8, right: 8, bottom: 28, background: palette.white, color: palette.mapError, fontSize: fontSize.body, padding: space.sm, zIndex: 1000 }}>{problem}</div>
       )}
     </div>
   );

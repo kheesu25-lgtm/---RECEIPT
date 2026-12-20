@@ -5,7 +5,7 @@ import type { TripCard } from '../domain/shelf.ts';
 import { boldFace } from './Chip.tsx';
 import { Ink, styles as receipt } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
-import { fontSize, space } from './tokens.ts';
+import { fontSize, space, palette } from './tokens.ts';
 
 type Props = {
   card: TripCard;
@@ -65,7 +65,7 @@ export function TripPopup({ card, onDelete, onClose }: Props) {
 
 const styles = StyleSheet.create({
   cover: { zIndex: 20, justifyContent: 'center', padding: space.xxl },
-  dim: { backgroundColor: 'rgba(0,0,0,0.45)' },
+  dim: { backgroundColor: palette.scrim },
   paper: { width: '100%', maxWidth: 320, alignSelf: 'center', borderWidth: 1, padding: space.xl, gap: space.md },
   title: { ...boldFace, fontSize: fontSize.strong, textAlign: 'center' },
   button: { minHeight: 44, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
