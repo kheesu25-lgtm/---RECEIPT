@@ -101,9 +101,9 @@ export const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: space.lg },
   label: { flex: 1, minWidth: 0 },
   value: { flexShrink: 1, maxWidth: '60%', textAlign: 'right' },
-  about: { fontFamily: mono, fontSize: fontSize.body, lineHeight: 17, textAlign: 'right' },
+  about: { fontFamily: mono, fontSize: fontSize.small, lineHeight: 17, textAlign: 'right' },
   text: { fontFamily: mono, fontSize: fontSize.body },
   bold: { ...boldFace, fontSize: fontSize.strong },
-  small: { fontSize: fontSize.body },
+  small: { fontSize: fontSize.small },
   track: { height: 8, borderWidth: 1, flexDirection: 'row' },
 });

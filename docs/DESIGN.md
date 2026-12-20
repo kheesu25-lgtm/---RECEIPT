@@ -89,6 +89,27 @@ OSAKA / DAY 02
 
 일정과 지출은 같은 목록에서 시각순으로 표시한다. 일정 금액 칸은 비우고 합계는 지출만 계산한다.
 
+## 3-1. 공용 부품 (2026-12-19)
+
+여러 화면이 같이 쓰는 부품이다. 새 화면은 이 부품을 먼저 쓰고, 없을 때만 새로 만든다. 모서리는 각지게(0), 테두리는 1px 포인트 색, 선택한 것은 포인트 색으로 채우는 것이 공통 규칙이다.
+
+| 부품 | 파일 | 모양과 쓰임 |
+| --- | --- | --- |
+| `Chip` | [Chip.tsx](../src/ui/Chip.tsx) | 고르는 네모 단추. 포인트 색 테두리, 선택하면 포인트 색으로 채우고 글자는 `onAccent`. `tall`은 최소 높이 32(위아래 막대), `fill`은 칸을 가득 채운다. |
+| `BottomBar` | [BottomBar.tsx](../src/ui/BottomBar.tsx) | 하단 도구막대 `꾸미기 · + 기록 · 갤러리 · 영수증 찍기`. 단추 높이 44, 굵은 글꼴, 촬영 단추만 1.5배 폭에 포인트 색으로 채운다. |
+| `Sheet` | [Sheet.tsx](../src/ui/Sheet.tsx) | 아래에서 여는 메뉴. 위쪽 2px 포인트 색 테두리, 바깥을 누르면 닫히고 맨 아래에 `닫기`가 붙는다. 뒤는 옅게 어둡게(`palette.scrimSoft`). |
+| `Ink` | [Receipt.tsx](../src/ui/Receipt.tsx) | 모든 글자의 바탕. 테마 글자색, 금액 숨기기, 일본어 글꼴, 한글 줄바꿈을 한꺼번에 적용한다. 화면에서 `Text`를 직접 쓰지 않고 `Ink`를 쓴다. `muted`는 흐린 글씨. |
+| `Row` · `Amount` | 같은 파일 | 왼쪽 이름·오른쪽 금액 한 줄. `bold`는 `strong` 크기 굵은 글씨(포인트 색), `small`은 `small` 크기 흐린 보조 줄. `Amount`는 아래에 `약 ₩…` 환산 줄(`small`, 오른쪽 정렬)을 더한다. |
+| `Rule` · `Heading` · `UsageBar` | 같은 파일 | 점선 절취선(`palette.rule`), 가운데 정렬 포인트 색 머리글, 현금 사용 비율 막대(금액을 숨기면 사라진다). |
+| `TornEdge` | [TornEdge.tsx](../src/ui/TornEdge.tsx) | 찢긴 종이 끝. 공유 이미지(일정·지출·스티커)의 아래 가장자리에 둔다. |
+| `Barcode` | [Barcode.tsx](../src/ui/Barcode.tsx) | CODE128 바코드. 흰 바탕에 검정(`palette.white`·`palette.black`)이다. |
+| `KaoInput` | [KaoInput.tsx](../src/ui/KaoInput.tsx) | 텍스트 이모티콘을 고를 수 있는 입력칸. 일본어가 들어가면 칸 전체에 일본어 글꼴을 쓴다. |
+| `TopicChips` | [TopicChips.tsx](../src/ui/TopicChips.tsx) | 지출 항목 고르기. `Chip`을 늘어놓은 것이다. |
+| `CutPiece` · `CutCard` | [CutPiece.tsx](../src/ui/CutPiece.tsx) · [CutCard.tsx](../src/ui/CutCard.tsx) | 사진에서 오려 낸 상호·합계 조각. 점선 테두리 흰 바탕이고 금액 숨기기 때는 가린다. |
+| `TapeStrip` · `StampText` | [Tapes.tsx](../src/ui/Tapes.tsx) · [Emoticons.tsx](../src/ui/Emoticons.tsx) | 영수증에 붙이는 테이프와 이모티콘 장식. 화면 크기에 맞춰 크기를 계산하므로 글자 크기 단계를 쓰지 않는다. |
+
+글자 위계는 `small`(보조·환산·라벨) → `body`(본문) → `strong`(소계·합계) → `title` → `display` 순이다. 굵은 글씨는 굵은 글꼴 파일(`boldFace`)로 만들고 `fontWeight`를 쓰지 않는다.
+
 ## 4. 롤컷
 
 롤컷은 감열지 롤에서 태어난 텍스트 캐릭터다. `@`는 말린 종이, 아래 줄은 풀린 감열지를 표현한다.
