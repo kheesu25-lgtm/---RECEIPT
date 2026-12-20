@@ -95,8 +95,8 @@ OSAKA / DAY 02
 
 | 부품 | 파일 | 모양과 쓰임 |
 | --- | --- | --- |
-| `Chip` | [Chip.tsx](../src/ui/Chip.tsx) | 고르는 네모 단추. 포인트 색 테두리, 선택하면 포인트 색으로 채우고 글자는 `onAccent`. `tall`은 최소 높이 32(위아래 막대), `fill`은 칸을 가득 채운다. |
-| `BottomBar` | [BottomBar.tsx](../src/ui/BottomBar.tsx) | 하단 도구막대 `꾸미기 · + 기록 · 갤러리 · 영수증 찍기`. 단추 높이 44, 굵은 글꼴, 촬영 단추만 1.5배 폭에 포인트 색으로 채운다. |
+| `Chip` | [Chip.tsx](../src/ui/Chip.tsx) | 고르는 네모 단추. 포인트 색 테두리, 선택하면 포인트 색으로 채우고 글자는 `onAccent`. `tall`은 최소 높이 32(위아래 막대), `fill`은 칸을 가득 채우고, `bar`는 높이 44의 굵은 글꼴 단추(하단 막대), `strong`은 선택과 상관없이 늘 채운다. |
+| `BottomBar` | [BottomBar.tsx](../src/ui/BottomBar.tsx) | 하단 도구막대 `꾸미기 · + 기록 · 갤러리 · 영수증 찍기`. 단추는 `Chip`의 `bar` 형태(높이 44, 굵은 글꼴)이고, 촬영 단추만 `strong`으로 1.5배 폭에 포인트 색으로 채운다. |
 | `Sheet` | [Sheet.tsx](../src/ui/Sheet.tsx) | 아래에서 여는 메뉴. 위쪽 2px 포인트 색 테두리, 바깥을 누르면 닫히고 맨 아래에 `닫기`가 붙는다. 뒤는 옅게 어둡게(`palette.scrimSoft`). |
 | `Ink` | [Receipt.tsx](../src/ui/Receipt.tsx) | 모든 글자의 바탕. 테마 글자색, 금액 숨기기, 일본어 글꼴, 한글 줄바꿈을 한꺼번에 적용한다. 화면에서 `Text`를 직접 쓰지 않고 `Ink`를 쓴다. `muted`는 흐린 글씨. |
 | `Row` · `Amount` | 같은 파일 | 왼쪽 이름·오른쪽 금액 한 줄. `bold`는 `strong` 크기 굵은 글씨(포인트 색), `small`은 `small` 크기 흐린 보조 줄. `Amount`는 아래에 `약 ₩…` 환산 줄(`small`, 오른쪽 정렬)을 더한다. |
