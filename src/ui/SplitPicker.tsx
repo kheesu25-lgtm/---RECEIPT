@@ -5,6 +5,7 @@ import { buildSplit, ME, nameOf, sharesOf, type Member, type SplitDraft } from '
 import { Chip, mono } from './Chip.tsx';
 import { Ink, Row, styles as receipt } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
+import { fontSize, space } from './tokens.ts';
 
 type Props = {
   members: readonly Member[];
@@ -78,9 +79,9 @@ export function SplitPicker({ members, me, currency, amount, draft, onChange }: 
 }
 
 const styles = StyleSheet.create({
-  box: { gap: 8 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
-  line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  box: { gap: space.md },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.md },
+  line: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   name: { flex: 1 },
-  input: { width: 130, borderWidth: 1, padding: 8, fontFamily: mono, fontSize: 14, textAlign: 'right' },
+  input: { width: 130, borderWidth: 1, padding: space.md, fontFamily: mono, fontSize: fontSize.body, textAlign: 'right' },
 });

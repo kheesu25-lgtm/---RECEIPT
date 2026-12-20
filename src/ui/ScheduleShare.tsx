@@ -13,6 +13,7 @@ import { ScheduleGutter } from './Timeline.tsx';
 import { topPad } from './safeTop.ts';
 import { useTheme } from './theme.ts';
 import { TornEdge } from './TornEdge.tsx';
+import { fontSize, space } from './tokens.ts';
 
 /** 오려 둔 영수증 한 장. 일정 사이에 시각 순으로 끼워 넣는다. */
 export type SchedulePiece = { id: string; date: string; time: string; name: string };
@@ -179,20 +180,20 @@ export function ScheduleShare({ plans, pieces = [], days, dayNames, date, tripTi
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  header: { paddingTop: topPad(14), paddingBottom: 12, borderBottomWidth: 2 },
-  content: { padding: 14, gap: 10 },
+  header: { paddingTop: topPad(14), paddingBottom: space.lg, borderBottomWidth: 2 },
+  content: { padding: space.xl, gap: space.lg },
   preview: { width: '100%', maxWidth: 400, alignSelf: 'center' },
-  paper: { paddingHorizontal: 18, paddingVertical: 16, gap: 8 },
-  smallPaper: { padding: 8, gap: 4 },
-  smallTitle: { ...receipt.title, fontSize: 16 },
-  smallDate: { fontSize: 11, lineHeight: 15 },
-  section: { gap: 5, paddingBottom: 6 },
-  timeline: { paddingLeft: 18 },
-  smallTimeline: { paddingLeft: 14 },
-  plan: { flexDirection: 'row', alignItems: 'baseline', gap: 5, minHeight: 18 },
+  paper: { paddingHorizontal: space.xl, paddingVertical: space.xl, gap: space.md },
+  smallPaper: { padding: space.md, gap: space.xs },
+  smallTitle: { ...receipt.title, fontSize: fontSize.strong },
+  smallDate: { fontSize: fontSize.small, lineHeight: 15 },
+  section: { gap: space.xs, paddingBottom: space.sm },
+  timeline: { paddingLeft: space.xl },
+  smallTimeline: { paddingLeft: space.xl },
+  plan: { flexDirection: 'row', alignItems: 'baseline', gap: space.xs, minHeight: 18 },
   time: { width: 34, fontVariant: ['tabular-nums'] },
-  smallTime: { width: 30, fontSize: 11 },
+  smallTime: { width: 30, fontSize: fontSize.small },
   name: { flex: 1, minWidth: 0 },
-  bar: { borderTopWidth: 2, padding: 10, gap: 6 },
-  actions: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 6 },
+  bar: { borderTopWidth: 2, padding: space.lg, gap: space.sm },
+  actions: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: space.sm },
 });

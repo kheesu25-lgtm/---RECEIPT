@@ -9,6 +9,7 @@ import type { Photo } from './photoTypes.ts';
 import { Ink, styles as receipt } from './Receipt.tsx';
 import { topPad } from './safeTop.ts';
 import { useTheme } from './theme.ts';
+import { fontSize, space, palette } from './tokens.ts';
 
 type Props = {
   photo: Photo;
@@ -207,21 +208,21 @@ export function ReceiptViewer({ photo, frame, title, continueFromFront, actions,
 
 const styles = StyleSheet.create({
   cover: { zIndex: 20 },
-  head: { borderBottomWidth: 2, paddingTop: topPad(10), paddingBottom: 10, paddingHorizontal: 16 },
-  title: { ...boldFace, fontSize: 16, textAlign: 'center' },
-  sheet: { flex: 1, width: '94%', maxWidth: 480, alignSelf: 'center', marginVertical: 10 },
+  head: { borderBottomWidth: 2, paddingTop: topPad(10), paddingBottom: space.lg, paddingHorizontal: space.xl },
+  title: { ...boldFace, fontSize: fontSize.strong, textAlign: 'center' },
+  sheet: { flex: 1, width: '94%', maxWidth: 480, alignSelf: 'center', marginVertical: space.lg },
   face: { ...StyleSheet.absoluteFill, backfaceVisibility: 'hidden', overflow: 'hidden' },
-  content: { padding: 12, gap: 10 },
-  back: { padding: 18, gap: 22 },
-  flip: { marginTop: 8, alignItems: 'center' },
-  archiveCard: { width: '90%', maxWidth: 330, alignSelf: 'center', backgroundColor: '#fffdf8', padding: 8, paddingBottom: 16, marginTop: 9, shadowColor: '#201a13', shadowOpacity: 0.24, shadowRadius: 4, shadowOffset: { width: 1, height: 3 }, elevation: 3 },
+  content: { padding: space.lg, gap: space.lg },
+  back: { padding: space.xl, gap: space.xxl },
+  flip: { marginTop: space.md, alignItems: 'center' },
+  archiveCard: { width: '90%', maxWidth: 330, alignSelf: 'center', backgroundColor: palette.archive, padding: space.md, paddingBottom: space.xl, marginTop: space.md, shadowColor: palette.archiveShadow, shadowOpacity: 0.24, shadowRadius: 4, shadowOffset: { width: 1, height: 3 }, elevation: 3 },
   tape: { position: 'absolute', width: 64, height: 20, top: -10, alignSelf: 'center', zIndex: 1, opacity: 0.46, transform: [{ rotate: '-8deg' }] },
   archiveImage: { width: '100%', height: 180 },
-  scrim: { flex: 1, backgroundColor: '#0008', alignItems: 'center', justifyContent: 'center', padding: 20 },
-  prompt: { width: '100%', maxWidth: 360, padding: 16, gap: 12 },
-  promptActions: { flexDirection: 'row', gap: 8 },
-  bar: { gap: 8, borderTopWidth: 2, paddingTop: 6, paddingHorizontal: 12, paddingBottom: Platform.OS === 'web' ? 6 : 18 },
-  barRow: { flexDirection: 'row', gap: 8 },
-  button: { flex: 1, minWidth: 0, minHeight: 44, padding: 4, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  buttonText: { ...boldFace, fontSize: 14, lineHeight: 19, textAlign: 'center' },
+  scrim: { flex: 1, backgroundColor: palette.scrim, alignItems: 'center', justifyContent: 'center', padding: space.xxl },
+  prompt: { width: '100%', maxWidth: 360, padding: space.xl, gap: space.lg },
+  promptActions: { flexDirection: 'row', gap: space.md },
+  bar: { gap: space.md, borderTopWidth: 2, paddingTop: space.sm, paddingHorizontal: space.lg, paddingBottom: Platform.OS === 'web' ? 6 : 18 },
+  barRow: { flexDirection: 'row', gap: space.md },
+  button: { flex: 1, minWidth: 0, minHeight: 44, padding: space.xs, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  buttonText: { ...boldFace, fontSize: fontSize.body, lineHeight: 19, textAlign: 'center' },
 });

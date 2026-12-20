@@ -10,6 +10,7 @@ import { saveDataToGallery } from './photoStore';
 import { captureImage } from './saveImage';
 import { topPad } from './safeTop.ts';
 import { useTheme } from './theme.ts';
+import { fontSize, space, palette } from './tokens.ts';
 
 const noScroll = Platform.OS === 'web' ? ({ touchAction: 'none', userSelect: 'none' } as unknown as ViewStyle) : null;
 
@@ -53,7 +54,7 @@ function CutPage({ photo, rect, onChange }: { photo: Photo; rect: Rect; onChange
             <View pointerEvents="none" style={{
               position: 'absolute', left: rect.x * size.width, top: rect.y * size.height,
               width: rect.w * size.width, height: rect.h * size.height,
-              borderWidth: 3, borderColor: theme.accent, backgroundColor: '#ffffff22',
+              borderWidth: 3, borderColor: theme.accent, backgroundColor: palette.whiteFaint,
             }} />
           </View>
         </View>
@@ -250,7 +251,7 @@ export function ReceiptMerge({ pages, onMerge, onCancel, saveError }: Props) {
             // 양옆을 비워 둬 그 자리를 밀어 스크롤할 수 있게 한다.
             <View style={{ width, height: canvasHeight, alignSelf: 'center' }}>
               <View ref={stack} collapsable={false} accessibilityLabel="합친 영수증 미리보기"
-                style={{ width, height: canvasHeight, backgroundColor: '#fff', overflow: 'hidden' }}>
+                style={{ width, height: canvasHeight, backgroundColor: palette.white, overflow: 'hidden' }}>
                 {items.map((item, i) => (
                   <Piece key={item.photo.id} item={item} selected={i === pick}
                     onSelect={() => setSelected(i)}
@@ -303,14 +304,14 @@ export function ReceiptMerge({ pages, onMerge, onCancel, saveError }: Props) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  head: { borderBottomWidth: 2, paddingTop: topPad(10), paddingBottom: 10, paddingHorizontal: 16, gap: 4 },
-  area: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 8 },
-  content: { padding: 12, gap: 10, maxWidth: 480, width: '100%', alignSelf: 'center' },
+  head: { borderBottomWidth: 2, paddingTop: topPad(10), paddingBottom: space.lg, paddingHorizontal: space.xl, gap: space.xs },
+  area: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.md },
+  content: { padding: space.lg, gap: space.lg, maxWidth: 480, width: '100%', alignSelf: 'center' },
   preview: { width: '100%' },
-  bar: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 24, gap: 8 },
-  row: { flexDirection: 'row', gap: 8 },
+  bar: { paddingHorizontal: space.xl, paddingTop: space.lg, paddingBottom: space.xxl, gap: space.md },
+  row: { flexDirection: 'row', gap: space.md },
   wrap: { flexWrap: 'wrap' },
   cell: { flexGrow: 1, flexBasis: 0, minWidth: 92 },
   step: { flex: 1, minHeight: 40, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  stepText: { fontSize: 14 },
+  stepText: { fontSize: fontSize.body },
 });

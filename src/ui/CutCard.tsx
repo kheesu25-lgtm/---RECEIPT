@@ -9,6 +9,7 @@ import { useShown } from './Photos.tsx';
 import type { Photo } from './photoTypes.ts';
 import { HideMoney, Ink, styles as receipt } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
+import { space, palette } from './tokens.ts';
 
 type Props = {
   photo: Photo;
@@ -71,9 +72,9 @@ export function CutCard({ photo, totalPhoto, cut, mode, cell, label, amount, abo
 }
 
 const styles = StyleSheet.create({
-  card: { gap: 4, paddingBottom: 4 },
-  line: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  piece: { flex: 3, borderWidth: 1, borderStyle: 'dashed', padding: 2, backgroundColor: '#fff' },
+  card: { gap: space.xs, paddingBottom: space.xs },
+  line: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
+  piece: { flex: 3, borderWidth: 1, borderStyle: 'dashed', padding: 2, backgroundColor: palette.white },
   note: { flex: 2, minWidth: 0 },
   about: { textAlign: 'left' },
 });

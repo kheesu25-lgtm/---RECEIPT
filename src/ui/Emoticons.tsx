@@ -7,6 +7,7 @@ import { Chip, mono } from './Chip.tsx';
 import { PlaceControls, type PlaceProps } from './Photos.tsx';
 import { Ink, styles as receipt } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
+import { fontSize, space } from './tokens.ts';
 
 /** 영수증에 넣은 이모티콘의 글자. 놓인 폭에 맞춰 크기가 정해진다. */
 export function StampText({ stamp, baseWidth }: { stamp: Stamp; baseWidth: number }) {
@@ -173,16 +174,16 @@ export function StampToolbar({ onRemove, onDone, rating, onRate, tone, onTone, .
 
 const styles = StyleSheet.create({
   stamp: { fontFamily: mono, textAlign: 'left', alignSelf: 'center' },
-  box: { gap: 8 },
-  line: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  pick: { flex: 1, borderWidth: 1, padding: 8, alignItems: 'center' },
-  text: { fontFamily: mono, fontSize: 14 },
-  shortcut: { fontFamily: mono, fontSize: 11 },
-  input: { borderWidth: 1, padding: 10, fontFamily: mono, fontSize: 14 },
+  box: { gap: space.md },
+  line: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.sm },
+  item: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  pick: { flex: 1, borderWidth: 1, padding: space.md, alignItems: 'center' },
+  text: { fontFamily: mono, fontSize: fontSize.body },
+  shortcut: { fontFamily: mono, fontSize: fontSize.small },
+  input: { borderWidth: 1, padding: space.lg, fontFamily: mono, fontSize: fontSize.body },
   art: { minHeight: 72, textAlignVertical: 'top' },
-  toolbar: { borderTopWidth: 2, padding: 10, gap: 6 },
+  toolbar: { borderTopWidth: 2, padding: space.lg, gap: space.sm },
   rate: { flexDirection: 'row', justifyContent: 'center', gap: 2 },
   rateStar: { minWidth: 44, minHeight: 40, alignItems: 'center', justifyContent: 'center' },
-  rateGlyph: { fontSize: 26, lineHeight: 32 },
+  rateGlyph: { fontSize: fontSize.display, lineHeight: 32 },
 });

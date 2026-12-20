@@ -12,6 +12,7 @@ import { topPad } from './safeTop.ts';
 import { useTheme } from './theme.ts';
 import { NewTripPopup, type NewTripSetup } from './NewTripPopup.tsx';
 import { TripPopup } from './TripPopup.tsx';
+import { fontSize, space } from './tokens.ts';
 
 type Props = {
   current: TripCard | null;
@@ -226,36 +227,36 @@ const HEAD_BOTTOM = 14;
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  welcome: { justifyContent: 'center', padding: 24 },
-  paper: { width: '100%', maxWidth: 360, alignSelf: 'center', padding: 20, gap: 8 },
-  rollcut: { alignSelf: 'center', fontFamily: mono, fontSize: 30, lineHeight: 40, marginVertical: 24 },
+  welcome: { justifyContent: 'center', padding: space.xxl },
+  paper: { width: '100%', maxWidth: 360, alignSelf: 'center', padding: space.xxl, gap: space.md },
+  rollcut: { alignSelf: 'center', fontFamily: mono, fontSize: fontSize.display, lineHeight: 40, marginVertical: space.xxl },
   head: { borderBottomWidth: 2, paddingTop: HEAD_TOP, paddingBottom: HEAD_BOTTOM, gap: 2 },
   headHelp: { position: 'absolute', right: 16, top: HEAD_TOP, bottom: HEAD_BOTTOM, justifyContent: 'center' },
   paperHelp: { position: 'absolute', right: 10, top: 10, zIndex: 1 },
-  content: { width: '100%', maxWidth: 400, alignSelf: 'center', padding: 16, gap: 10 },
+  content: { width: '100%', maxWidth: 400, alignSelf: 'center', padding: space.xl, gap: space.lg },
   add: { minHeight: 52, alignItems: 'center', justifyContent: 'center' },
-  addText: { ...boldFace, fontSize: 16 },
-  heading: { ...boldFace, fontSize: 13, marginTop: 8 },
-  card: { borderWidth: 1, padding: 12, gap: 4 },
-  cardTitle: { ...boldFace, fontSize: 16 },
-  body: { gap: 4 },
+  addText: { ...boldFace, fontSize: fontSize.strong },
+  heading: { ...boldFace, fontSize: fontSize.body, marginTop: space.md },
+  card: { borderWidth: 1, padding: space.lg, gap: space.xs },
+  cardTitle: { ...boldFace, fontSize: fontSize.strong },
+  body: { gap: space.xs },
   // 오른쪽 위의 ▼와 겹치지 않게 비운다.
   beside: { marginRight: 40 },
   toggle: { position: 'absolute', top: -8, right: -8, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  toggleText: { fontFamily: mono, fontSize: 14 },
-  options: { gap: 6, marginTop: 6 },
+  toggleText: { fontFamily: mono, fontSize: fontSize.body },
+  options: { gap: space.sm, marginTop: space.sm },
   option: { minHeight: 44, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  optionText: { ...boldFace, fontSize: 14 },
-  optionRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  optionStar: { fontSize: 26, lineHeight: 30 },
-  cardStar: { fontSize: 30, lineHeight: 26 },
-  small: { fontFamily: mono, fontSize: 12 },
+  optionText: { ...boldFace, fontSize: fontSize.body },
+  optionRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  optionStar: { fontSize: fontSize.display, lineHeight: 30 },
+  cardStar: { fontSize: fontSize.display, lineHeight: 26 },
+  small: { fontFamily: mono, fontSize: fontSize.body },
   total: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: 8,
-    borderTopWidth: 1, borderStyle: 'dashed', paddingTop: 6, marginTop: 4,
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: space.md,
+    borderTopWidth: 1, borderStyle: 'dashed', paddingTop: space.sm, marginTop: space.xs,
   },
   amounts: { alignItems: 'flex-end' },
-  amount: { ...boldFace, fontSize: 18 },
-  bar: { borderTopWidth: 2, paddingTop: 6, paddingHorizontal: 12, paddingBottom: Platform.OS === 'web' ? 6 : 18 },
+  amount: { ...boldFace, fontSize: fontSize.strong },
+  bar: { borderTopWidth: 2, paddingTop: space.sm, paddingHorizontal: space.lg, paddingBottom: Platform.OS === 'web' ? 6 : 18 },
   back: { minHeight: 44, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });

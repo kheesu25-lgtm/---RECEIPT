@@ -6,6 +6,7 @@ import { boldFace, mono } from './Chip.tsx';
 import { Ink, Rule, styles as receipt } from './Receipt.tsx';
 import { topPad } from './safeTop.ts';
 import { useTheme } from './theme.ts';
+import { fontSize, space, radius, palette } from './tokens.ts';
 
 /** 앱 실제 화면(흑백 테마)에서 잘라 노란 상자로 짚은 그림. w·h는 그림 픽셀 크기(비율용). */
 type Shot = { source: ImageSourcePropType; w: number; h: number; label: string; /** 화면에 보일 가로 길이 */ width: number };
@@ -33,7 +34,7 @@ const guide: readonly Guide[] = [
   },
   {
     title: '상호와 합계 오리기',
-    body: '가져온 사진에서 **상호 줄**과 **합계 줄**을 오려요.\n오린 조각은 지출 줄 아래에 점선 상자로 붙어요.\n\n조각을 누르면 원본 사진이 열려요.\n잘못 오렸으면 **영수증 편집**에서 다시 오려요.\n사진 여러 장짜리 긴 영수증은 **긴 영수증**으로 가져오면 하나로 이어 붙어요.\n\n일단 앞부분만 찍어 두어도 돼요.\n나중에 원본 사진을 열어 **이어서 찍기**로 뒷부분을 더하고, **영수증 합치기**로 길게 이어 붙여요.',
+    body: '가져온 사진에서 **상호 줄**과 **합계 줄**을 오려요.\n남기고 싶은 메뉴나 물건이 있으면 **품목 줄**로 따로 오려요.\n품목은 최대 5개까지 오리고, 이름을 적어 둘 수 있어요.\n\n오린 조각은 지출 줄 아래에 점선 상자로 붙어요.\n\n조각을 누르면 원본 사진이 열려요.\n잘못 오렸으면 **영수증 편집**에서 다시 오려요.\n사진 여러 장짜리 긴 영수증은 **긴 영수증**으로 가져오면 하나로 이어 붙어요.\n\n일단 앞부분만 찍어 두어도 돼요.\n나중에 원본 사진을 열어 **이어서 찍기**로 뒷부분을 더하고, **영수증 합치기**로 길게 이어 붙여요.',
     shot: shot(require('../../assets/guide/cut.png'), 1448, 477, '오려 붙인 상호와 합계', 300),
   },
   {
@@ -77,7 +78,7 @@ const guide: readonly Guide[] = [
     shot: shot(require('../../assets/guide/widget.png'), 1544, 1748, '위젯 미리보기', 260),
   },
 ];
-const HIGHLIGHT = '#FFE066';
+const HIGHLIGHT = palette.highlight;
 
 /** `**글자**`는 형광펜 바탕을 깐다. */
 function Body({ text }: { text: string }) {
@@ -167,23 +168,23 @@ export function About({ onClose }: { onClose: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  help: { width: 32, height: 32, borderRadius: 16, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  helpText: { ...boldFace, fontSize: 16 },
+  help: { width: 32, height: 32, borderRadius: radius.lg, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  helpText: { ...boldFace, fontSize: fontSize.strong },
   cover: { zIndex: 20 },
-  content: { width: '100%', maxWidth: 400, alignSelf: 'center', padding: 16, paddingTop: topPad(40) },
-  paper: { padding: 16, gap: 10 },
-  item: { gap: 8 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  num: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  numText: { ...boldFace, fontSize: 13 },
-  title: { ...boldFace, flex: 1, fontSize: 18 },
+  content: { width: '100%', maxWidth: 400, alignSelf: 'center', padding: space.xl, paddingTop: topPad(40) },
+  paper: { padding: space.xl, gap: space.lg },
+  item: { gap: space.md },
+  head: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  num: { width: 24, height: 24, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
+  numText: { ...boldFace, fontSize: fontSize.body },
+  title: { ...boldFace, flex: 1, fontSize: fontSize.strong },
   // 소제목과 구분되게 본문은 작고 가볍게, 줄 사이를 넓힌다.
   // 웹은 낱말 중간에서 끊지 않는다. 휴대폰은 기본 줄바꿈을 따른다.
-  body: { fontFamily: mono, fontSize: 13, lineHeight: 22, ...(Platform.OS === 'web' ? ({ wordBreak: 'keep-all' } as object) : null) },
-  mark: { ...boldFace, fontFamily: mono, color: '#111' },
+  body: { fontFamily: mono, fontSize: fontSize.body, lineHeight: 22, ...(Platform.OS === 'web' ? ({ wordBreak: 'keep-all' } as object) : null) },
+  mark: { ...boldFace, fontFamily: mono, color: palette.ink },
   shot: { width: '100%', alignSelf: 'center', borderWidth: 1 },
   shotImage: { width: '100%', height: '100%' },
-  bar: { borderTopWidth: 2, paddingTop: 6, paddingHorizontal: 12, paddingBottom: 18 },
+  bar: { borderTopWidth: 2, paddingTop: space.sm, paddingHorizontal: space.lg, paddingBottom: space.xl },
   close: { minHeight: 44, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  closeText: { ...boldFace, fontSize: 16 },
+  closeText: { ...boldFace, fontSize: fontSize.strong },
 });

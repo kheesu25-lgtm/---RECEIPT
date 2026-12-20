@@ -6,6 +6,7 @@ import { completeDate, formatDateInput, MAX_DAYS, tripPeriod, type Trip } from '
 import { boldFace, Chip, mono } from './Chip.tsx';
 import { Ink, styles as receipt } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
+import { fontSize, space, palette } from './tokens.ts';
 
 /** 새 여행을 시작하며 미리 적은 사전 설정. 비워 두면 오늘부터 1일로 시작한다. */
 export type NewTripSetup = Partial<Pick<Trip, 'title' | 'startDate' | 'endDate'>>;
@@ -67,11 +68,11 @@ export function NewTripPopup({ onStart, onClose }: { onStart: (setup: NewTripSet
 }
 
 const styles = StyleSheet.create({
-  cover: { zIndex: 20, justifyContent: 'center', padding: 28 },
-  dim: { backgroundColor: 'rgba(0,0,0,0.45)' },
-  paper: { width: '100%', maxWidth: 340, alignSelf: 'center', borderWidth: 1, padding: 18, gap: 8 },
-  face: { fontSize: 20 },
-  title: { ...boldFace, fontSize: 17, textAlign: 'center' },
-  input: { minHeight: 44, borderWidth: 1, paddingHorizontal: 10, fontFamily: mono, fontSize: 14 },
-  presets: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  cover: { zIndex: 20, justifyContent: 'center', padding: space.xxl },
+  dim: { backgroundColor: palette.scrim },
+  paper: { width: '100%', maxWidth: 340, alignSelf: 'center', borderWidth: 1, padding: space.xl, gap: space.md },
+  face: { fontSize: fontSize.title },
+  title: { ...boldFace, fontSize: fontSize.strong, textAlign: 'center' },
+  input: { minHeight: 44, borderWidth: 1, paddingHorizontal: space.lg, fontFamily: mono, fontSize: fontSize.body },
+  presets: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
 });

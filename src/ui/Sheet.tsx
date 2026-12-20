@@ -5,6 +5,7 @@ import { Chip } from './Chip.tsx';
 import { Ink, styles as receipt } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
 import { useInputScroll } from './useInputScroll.ts';
+import { space, palette } from './tokens.ts';
 
 /** 화면 아래에서 여는 메뉴. 위쪽의 영수증은 계속 보인다. */
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
@@ -26,7 +27,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
 
 const styles = StyleSheet.create({
   cover: { justifyContent: 'flex-end', zIndex: 200 },
-  outside: { flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' },
+  outside: { flex: 1, backgroundColor: palette.scrimSoft },
   panel: { borderTopWidth: 2, maxHeight: '90%', width: '100%', flexShrink: 1 },
-  body: { padding: 20, gap: 10, width: '100%', maxWidth: 440, alignSelf: 'center' },
+  body: { padding: space.xxl, gap: space.lg, width: '100%', maxWidth: 440, alignSelf: 'center' },
 });

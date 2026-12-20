@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Image, Platform, StyleSheet, Text, View } from 'react-native';
+import { fontSize, space, palette } from './tokens.ts';
 
 // 글꼴과 저장한 내용을 읽기 전에도 보여야 해서, 앱 글꼴·테마 없이 기기 글꼴과 기본 색으로 그린다.
 const face = Platform.select({ ios: 'Courier', default: 'monospace' });
@@ -7,7 +8,7 @@ const face = Platform.select({ ios: 'Courier', default: 'monospace' });
 type Props = { screen?: string; /** 예전 호출과 맞추려고 받지만 쓰지 않는다. */ paper?: string; ink?: string };
 
 /** 앱이 열리는 동안 보이는 화면. 바탕 위에 이름과 롤컷 얼굴, 움직이는 불러오는 중 글자를 띄운다. */
-export function Loading({ screen = '#d9d9d6', ink = '#111111' }: Props) {
+export function Loading({ screen = palette.screen, ink = palette.ink }: Props) {
   // 점이 하나씩 늘어나게 한다. 안 보이는 점도 자리는 차지해 글자가 흔들리지 않는다.
   const [dots, setDots] = useState(1);
   useEffect(() => {
@@ -33,10 +34,10 @@ export function Loading({ screen = '#d9d9d6', ink = '#111111' }: Props) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 14 },
-  group: { alignItems: 'flex-end', gap: 14 },
-  title: { fontFamily: face, fontSize: 20, fontWeight: 'bold', letterSpacing: 1 },
+  screen: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.huge, gap: space.xl },
+  group: { alignItems: 'flex-end', gap: space.xl },
+  title: { fontFamily: face, fontSize: fontSize.title, fontWeight: 'bold', letterSpacing: 1 },
   face: { width: 168, height: 84 },
-  note: { fontFamily: face, fontSize: 13, opacity: 0.6, position: 'absolute', bottom: 72, alignSelf: 'center' },
+  note: { fontFamily: face, fontSize: fontSize.body, opacity: 0.6, position: 'absolute', bottom: 72, alignSelf: 'center' },
   hidden: { opacity: 0 },
 });

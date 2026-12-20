@@ -4,6 +4,7 @@ import { Animated, Easing, PanResponder, Platform, StyleSheet, View } from 'reac
 import { boldFace } from './Chip.tsx';
 import { Ink } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
+import { fontSize } from './tokens.ts';
 
 const EDGE = 18;
 const START = 12;
@@ -118,5 +119,5 @@ const styles = StyleSheet.create({
   rollcut: { position: 'absolute', top: 0, bottom: 0, justifyContent: 'center' },
   left: { left: 14 },
   right: { right: 14 },
-  face: { ...boldFace, fontSize: 16 },
+  face: { ...boldFace, fontSize: fontSize.strong },
 });

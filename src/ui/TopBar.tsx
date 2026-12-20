@@ -11,6 +11,7 @@ import { boldFace, Chip, mono } from './Chip.tsx';
 import { Amount, describe, Ink, Row, styles as receipt } from './Receipt.tsx';
 import { topPad } from './safeTop.ts';
 import { useTheme } from './theme.ts';
+import { fontSize, space } from './tokens.ts';
 
 type Props = {
   days: readonly string[];
@@ -223,35 +224,35 @@ export function TopBar({ days, tab, events, today, onTab, onEdit, onShare, onSet
 }
 
 const styles = StyleSheet.create({
-  bar: { borderBottomWidth: 2, paddingTop: topPad(4), paddingBottom: 4, paddingHorizontal: 12 },
-  inner: { width: '100%', maxWidth: 400, alignSelf: 'center', gap: 3 },
-  line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  bar: { borderBottomWidth: 2, paddingTop: topPad(4), paddingBottom: space.xs, paddingHorizontal: space.lg },
+  inner: { width: '100%', maxWidth: 400, alignSelf: 'center', gap: space.xs },
+  line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
   side: { flex: 1, minWidth: 0, alignItems: 'flex-start' },
   right: { alignItems: 'flex-end' },
   home: { flexShrink: 1, minHeight: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
-  title: { ...boldFace, fontSize: 15, lineHeight: 20 },
+  title: { ...boldFace, fontSize: fontSize.body, lineHeight: 20 },
   chevronBox: { width: 22, height: 20, alignItems: 'center', justifyContent: 'center' },
   chevron: { width: 10, height: 10, borderLeftWidth: 2, borderBottomWidth: 2, transform: [{ rotate: '45deg' }] },
   action: { minHeight: 32, justifyContent: 'center' },
-  actionText: { fontFamily: mono, fontSize: 13 },
-  tabs: { flexDirection: 'row', gap: 4 },
+  actionText: { fontFamily: mono, fontSize: fontSize.body },
+  tabs: { flexDirection: 'row', gap: space.xs },
   strip: { flex: 1 },
-  dayTabs: { gap: 4 },
-  tab: { minHeight: 36, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
-  tabText: { ...boldFace, fontSize: 14 },
-  plus: { ...boldFace, fontSize: 20, lineHeight: 24 },
-  detail: { gap: 4 },
+  dayTabs: { gap: space.xs },
+  tab: { minHeight: 36, paddingHorizontal: space.xl, alignItems: 'center', justifyContent: 'center' },
+  tabText: { ...boldFace, fontSize: fontSize.body },
+  plus: { ...boldFace, fontSize: fontSize.title, lineHeight: 24 },
+  detail: { gap: space.xs },
   // 이름과 금액을 한 줄에 놓아 낮추되, 줄 전체를 눌러 펼친다.
-  summary: { gap: 2, paddingHorizontal: 8, paddingVertical: 4 },
-  balanceRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 8 },
-  more: { minHeight: 32, justifyContent: 'center', paddingLeft: 8 },
+  summary: { gap: 2, paddingHorizontal: space.md, paddingVertical: space.xs },
+  balanceRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: space.md },
+  more: { minHeight: 32, justifyContent: 'center', paddingLeft: space.md },
   balanceText: { flexShrink: 1, gap: 0 },
-  balance: { ...boldFace, fontSize: 28, lineHeight: 34 },
-  dayRow: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
-  dayFigure: { ...boldFace, fontSize: 15 },
-  caption: { fontFamily: mono, fontSize: 11 },
-  ledgerRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
-  ledgerName: { flex: 1, minWidth: 0, fontSize: 13 },
-  ledgerValue: { ...boldFace, fontSize: 14 },
+  balance: { ...boldFace, fontSize: fontSize.display, lineHeight: 34 },
+  dayRow: { flexDirection: 'row', alignItems: 'baseline', gap: space.lg },
+  dayFigure: { ...boldFace, fontSize: fontSize.body },
+  caption: { fontFamily: mono, fontSize: fontSize.small },
+  ledgerRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: space.md },
+  ledgerName: { flex: 1, minWidth: 0, fontSize: fontSize.body },
+  ledgerValue: { ...boldFace, fontSize: fontSize.body },
   rule: { borderTopWidth: 1, borderStyle: 'dashed', marginVertical: 2 },
 });

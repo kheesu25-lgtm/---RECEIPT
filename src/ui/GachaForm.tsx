@@ -7,6 +7,7 @@ import { Chip, mono } from './Chip.tsx';
 import { KaoInput } from './KaoInput.tsx';
 import { Ink, Row } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
+import { fontSize, space } from './tokens.ts';
 
 export function GachaForm({ country, date, onSave, editing, onEdit, crane }: {
   country: Country;
@@ -76,8 +77,8 @@ export function GachaForm({ country, date, onSave, editing, onEdit, crane }: {
 }
 
 const styles = StyleSheet.create({
-  form: { gap: 8 },
-  row: { flexDirection: 'row', gap: 8 },
-  input: { minHeight: 44, borderWidth: 1, paddingHorizontal: 8, fontFamily: mono, fontSize: 16 },
+  form: { gap: space.md },
+  row: { flexDirection: 'row', gap: space.md },
+  input: { minHeight: 44, borderWidth: 1, paddingHorizontal: space.md, fontFamily: mono, fontSize: fontSize.strong },
   field: { flex: 1, minWidth: 0 },
 });

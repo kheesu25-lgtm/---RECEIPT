@@ -8,6 +8,7 @@ import { Ink, styles as receipt } from './Receipt.tsx';
 import { topPad } from './safeTop.ts';
 import { useTheme } from './theme.ts';
 import { useInputScroll } from './useInputScroll.ts';
+import { fontSize, space } from './tokens.ts';
 
 export function TripBarcodeEditor({ value, onSave, onBack }: {
   value?: string;
@@ -47,7 +48,7 @@ export function TripBarcodeEditor({ value, onSave, onBack }: {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  header: { paddingTop: topPad(14), paddingBottom: 12, borderBottomWidth: 2 },
-  content: { width: '100%', maxWidth: 460, alignSelf: 'center', padding: 16, gap: 10 },
-  input: { borderWidth: 1, minHeight: 44, paddingHorizontal: 10, fontSize: 16 },
+  header: { paddingTop: topPad(14), paddingBottom: space.lg, borderBottomWidth: 2 },
+  content: { width: '100%', maxWidth: 460, alignSelf: 'center', padding: space.xl, gap: space.lg },
+  input: { borderWidth: 1, minHeight: 44, paddingHorizontal: space.lg, fontSize: fontSize.strong },
 });

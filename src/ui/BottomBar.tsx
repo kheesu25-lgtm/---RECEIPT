@@ -1,7 +1,8 @@
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
-import { boldFace } from './Chip.tsx';
+import { Chip } from './Chip.tsx';
 import { useTheme } from './theme.ts';
+import { space } from './tokens.ts';
 
 type Props = {
   onDecorate: () => void;
@@ -13,17 +14,7 @@ type Props = {
 };
 
 function Button({ label, name, strong, onPress }: { label: string; name?: string; strong?: boolean; onPress: () => void }) {
-  const theme = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={name}
-      onPress={onPress}
-      style={[styles.button, { borderColor: theme.accent }, strong && [styles.strong, { backgroundColor: theme.accent }]]}
-    >
-      <Text lineBreakStrategyIOS="hangul-word" style={[styles.text, { color: strong ? theme.onAccent : theme.ink }]}>{label}</Text>
-    </Pressable>
-  );
+  return <Chip bar flex={strong ? 1.5 : 1} strong={strong} selected={false} label={label} accessibilityLabel={name} onPress={onPress} />;
 }
 
 /** 하단 도구막대. 촬영 버튼은 늘 보인다. */
@@ -41,8 +32,5 @@ export function BottomBar({ onDecorate, onAdd, onGallery, waiting, onCapture }: 
 
 const styles = StyleSheet.create({
   // 휴대폰은 화면 아래 홈 막대를 피할 만큼 아래를 남긴다.
-  bar: { flexDirection: 'row', gap: 6, borderTopWidth: 2, paddingTop: 6, paddingHorizontal: 12, paddingBottom: Platform.OS === 'web' ? 6 : 18 },
-  button: { flex: 1, minWidth: 0, minHeight: 44, paddingVertical: 4, paddingHorizontal: 2, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  strong: { flex: 1.5 },
-  text: { ...boldFace, fontSize: 14, lineHeight: 19, textAlign: 'center' },
+  bar: { flexDirection: 'row', gap: space.sm, borderTopWidth: 2, paddingTop: space.sm, paddingHorizontal: space.lg, paddingBottom: Platform.OS === 'web' ? 6 : 18 },
 });

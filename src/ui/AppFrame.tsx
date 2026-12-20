@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { palette } from './tokens.ts';
 
 /** 앱 화면 크기. PC 브라우저에서도 휴대폰과 같은 크기로 본다. */
 export const APP_WIDTH = 390;
@@ -21,6 +22,6 @@ export function AppFrame({ children }: { children: ReactNode }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  desk: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#3a3a38' },
+  desk: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.desk },
   device: { width: APP_WIDTH, overflow: 'hidden' },
 });

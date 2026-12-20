@@ -12,6 +12,7 @@ import { Chip, mono } from './Chip.tsx';
 import { KaoInput } from './KaoInput.tsx';
 import { Ink, styles as receipt } from './Receipt.tsx';
 import { useTheme } from './theme.ts';
+import { fontSize, space } from './tokens.ts';
 
 export type { RowEdit };
 
@@ -161,7 +162,7 @@ export function EditRowForm({ date, name, amount, rate, topic, taxFree, method, 
 }
 
 const styles = StyleSheet.create({
-  box: { gap: 8 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  input: { minHeight: 44, borderWidth: 1, paddingHorizontal: 10, fontFamily: mono, fontSize: 14 },
+  box: { gap: space.md },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
+  input: { minHeight: 44, borderWidth: 1, paddingHorizontal: space.lg, fontFamily: mono, fontSize: fontSize.body },
 });

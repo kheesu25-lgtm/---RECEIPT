@@ -12,6 +12,7 @@ import { describe, Ink, Row, Rule, styles as receipt } from './Receipt.tsx';
 import { SplitPicker } from './SplitPicker.tsx';
 import { topPad } from './safeTop.ts';
 import { useTheme } from './theme.ts';
+import { fontSize, space } from './tokens.ts';
 
 type Spend = Extract<WalletEvent, { kind: 'spend' }>;
 
@@ -220,21 +221,21 @@ export function FriendsScreen({ members, myName, onRename, events, onAdd, onRemo
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  head: { borderBottomWidth: 2, paddingTop: topPad(10), paddingBottom: 10 },
-  title: { fontSize: 16 },
-  content: { width: '100%', maxWidth: 400, alignSelf: 'center', padding: 12, gap: 10 },
-  paper: { padding: 14, gap: 8 },
-  group: { gap: 6 },
-  card: { borderWidth: 1, padding: 10, gap: 6 },
-  line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  head: { borderBottomWidth: 2, paddingTop: topPad(10), paddingBottom: space.lg },
+  title: { fontSize: fontSize.strong },
+  content: { width: '100%', maxWidth: 400, alignSelf: 'center', padding: space.lg, gap: space.lg },
+  paper: { padding: space.xl, gap: space.md },
+  group: { gap: space.sm },
+  card: { borderWidth: 1, padding: space.lg, gap: space.sm },
+  line: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   grow: { flex: 1 },
-  settle: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderStyle: 'dashed', padding: 8, minHeight: 48 },
-  settleMark: { fontSize: 22, lineHeight: 26 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
-  input: { minWidth: 0, borderWidth: 1, padding: 8, fontFamily: mono, fontSize: 14 },
-  heading: { ...boldFace, fontSize: 13, marginTop: 4 },
-  small: { fontFamily: mono, fontSize: 12 },
-  bar: { borderTopWidth: 2, paddingTop: 6, paddingHorizontal: 12, paddingBottom: Platform.OS === 'web' ? 6 : 18 },
+  settle: { flexDirection: 'row', alignItems: 'center', gap: space.lg, borderWidth: 1, borderStyle: 'dashed', padding: space.md, minHeight: 48 },
+  settleMark: { fontSize: fontSize.title, lineHeight: 26 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.md },
+  input: { minWidth: 0, borderWidth: 1, padding: space.md, fontFamily: mono, fontSize: fontSize.body },
+  heading: { ...boldFace, fontSize: fontSize.body, marginTop: space.xs },
+  small: { fontFamily: mono, fontSize: fontSize.body },
+  bar: { borderTopWidth: 2, paddingTop: space.sm, paddingHorizontal: space.lg, paddingBottom: Platform.OS === 'web' ? 6 : 18 },
   back: { minHeight: 44, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  backText: { ...boldFace, fontSize: 14 },
+  backText: { ...boldFace, fontSize: fontSize.body },
 });

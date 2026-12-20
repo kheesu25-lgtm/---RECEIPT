@@ -21,6 +21,40 @@
 - iOS 실기기에서 D2Coding과 대표 롤컷의 표시를 확인했다. Android와 웹, PNG 내보내기에서도 일본어 혼용, 긴 품목명, 천 단위 쉼표, 두 줄 이모티콘의 폭과 줄바꿈을 확인한다.
 - 글꼴 및 라이선스는 [D2Coding](../assets/fonts/D2Coding-OFL.txt)과 [BIZ UDGothic](../assets/fonts/BIZUDGothic-OFL.txt)을 참고한다. 로딩과 혼합 표기는 [FontGate](../src/ui/FontGate.tsx)와 [japaneseFace](../src/ui/japaneseFace.tsx)에 있다.
 
+### 글자 크기 (2026-12-19)
+
+화면 글자 크기는 5단계만 쓴다. 값은 [tokens.ts](../src/ui/tokens.ts)의 `fontSize`에 있고, 화면 코드는 숫자를 직접 적지 않는다.
+
+| 단계 | 크기 | 쓰임 |
+| --- | --- | --- |
+| `small` | 11 | 보조 문구, 라벨, 작은 줄 |
+| `body` | 13 | 본문, 영수증 줄, 입력칸 |
+| `strong` | 16 | 강조, 단추, 소계 |
+| `title` | 20 | 화면 제목, 일차 머리글 |
+| `display` | 30 | 남은 현금 같은 큰 숫자 |
+
+홈 화면 위젯 미리보기와 위젯 코드, 사진 위에 붙이는 영수증·스티커처럼 실제 크기에 맞춰 계산하는 곳은 이 단계를 쓰지 않는다.
+
+### 간격과 모서리 (2026-12-19)
+
+여백·간격은 7단계, 모서리는 3단계만 쓴다. 값은 [tokens.ts](../src/ui/tokens.ts)의 `space`·`radius`에 있다.
+
+| 단계 | 값 | 합친 기존 값 |
+| --- | --- | --- |
+| `xs` | 4 | 2~5 |
+| `sm` | 6 | 6~7 |
+| `md` | 8 | 8~9 |
+| `lg` | 12 | 10~13 |
+| `xl` | 16 | 14~18 |
+| `xxl` | 24 | 20~28 |
+| `huge` | 32 | 30~34 |
+
+모서리는 `sm 8`(3~12) · `lg 16`(14~18) · `pill 99`이고, 영수증 종이는 각지게(0) 둔다. 0·1·2와 크기에 맞춰 정하는 값(원형 단추, 화면 바깥으로 밀어내는 값)은 숫자로 둔다. 위젯 미리보기는 제외한다.
+
+### 고정 색 (2026-12-19)
+
+모드와 상관없이 고정인 색(흰색·검정·절취선·팝업 뒤 어둡게·지도 바탕 등)은 [tokens.ts](../src/ui/tokens.ts)의 `palette`에 모았다. 컬러·흑백·하프톤에 따라 달라지는 색(종이·잉크·포인트·오류)은 [theme.ts](../src/ui/theme.ts)가 맡는다. 화면 코드는 색 값을 직접 적지 않는다. 총 경비 명세서 PDF는 인쇄물이라 자체 색을 따로 쓰고, 위젯 미리보기는 제외한다.
+
 ## 3. 화면별 구성
 
 | 화면 | 디자인 기준 |
@@ -54,6 +88,27 @@ OSAKA / DAY 02
 ```
 
 일정과 지출은 같은 목록에서 시각순으로 표시한다. 일정 금액 칸은 비우고 합계는 지출만 계산한다.
+
+## 3-1. 공용 부품 (2026-12-19)
+
+여러 화면이 같이 쓰는 부품이다. 새 화면은 이 부품을 먼저 쓰고, 없을 때만 새로 만든다. 모서리는 각지게(0), 테두리는 1px 포인트 색, 선택한 것은 포인트 색으로 채우는 것이 공통 규칙이다.
+
+| 부품 | 파일 | 모양과 쓰임 |
+| --- | --- | --- |
+| `Chip` | [Chip.tsx](../src/ui/Chip.tsx) | 고르는 네모 단추. 포인트 색 테두리, 선택하면 포인트 색으로 채우고 글자는 `onAccent`. `tall`은 최소 높이 32(위아래 막대), `fill`은 칸을 가득 채우고, `bar`는 높이 44의 굵은 글꼴 단추(하단 막대), `strong`은 선택과 상관없이 늘 채운다. |
+| `BottomBar` | [BottomBar.tsx](../src/ui/BottomBar.tsx) | 하단 도구막대 `꾸미기 · + 기록 · 갤러리 · 영수증 찍기`. 단추는 `Chip`의 `bar` 형태(높이 44, 굵은 글꼴)이고, 촬영 단추만 `strong`으로 1.5배 폭에 포인트 색으로 채운다. |
+| `Sheet` | [Sheet.tsx](../src/ui/Sheet.tsx) | 아래에서 여는 메뉴. 위쪽 2px 포인트 색 테두리, 바깥을 누르면 닫히고 맨 아래에 `닫기`가 붙는다. 뒤는 옅게 어둡게(`palette.scrimSoft`). |
+| `Ink` | [Receipt.tsx](../src/ui/Receipt.tsx) | 모든 글자의 바탕. 테마 글자색, 금액 숨기기, 일본어 글꼴, 한글 줄바꿈을 한꺼번에 적용한다. 화면에서 `Text`를 직접 쓰지 않고 `Ink`를 쓴다. `muted`는 흐린 글씨. |
+| `Row` · `Amount` | 같은 파일 | 왼쪽 이름·오른쪽 금액 한 줄. `bold`는 `strong` 크기 굵은 글씨(포인트 색), `small`은 `small` 크기 흐린 보조 줄. `Amount`는 아래에 `약 ₩…` 환산 줄(`small`, 오른쪽 정렬)을 더한다. |
+| `Rule` · `Heading` · `UsageBar` | 같은 파일 | 점선 절취선(`palette.rule`), 가운데 정렬 포인트 색 머리글, 현금 사용 비율 막대(금액을 숨기면 사라진다). |
+| `TornEdge` | [TornEdge.tsx](../src/ui/TornEdge.tsx) | 찢긴 종이 끝. 공유 이미지(일정·지출·스티커)의 아래 가장자리에 둔다. |
+| `Barcode` | [Barcode.tsx](../src/ui/Barcode.tsx) | CODE128 바코드. 흰 바탕에 검정(`palette.white`·`palette.black`)이다. |
+| `KaoInput` | [KaoInput.tsx](../src/ui/KaoInput.tsx) | 텍스트 이모티콘을 고를 수 있는 입력칸. 일본어가 들어가면 칸 전체에 일본어 글꼴을 쓴다. |
+| `TopicChips` | [TopicChips.tsx](../src/ui/TopicChips.tsx) | 지출 항목 고르기. `Chip`을 늘어놓은 것이다. |
+| `CutPiece` · `CutCard` | [CutPiece.tsx](../src/ui/CutPiece.tsx) · [CutCard.tsx](../src/ui/CutCard.tsx) | 사진에서 오려 낸 상호·합계 조각. 점선 테두리 흰 바탕이고 금액 숨기기 때는 가린다. |
+| `TapeStrip` · `StampText` | [Tapes.tsx](../src/ui/Tapes.tsx) · [Emoticons.tsx](../src/ui/Emoticons.tsx) | 영수증에 붙이는 테이프와 이모티콘 장식. 화면 크기에 맞춰 크기를 계산하므로 글자 크기 단계를 쓰지 않는다. |
+
+글자 위계는 `small`(보조·환산·라벨) → `body`(본문) → `strong`(소계·합계) → `title` → `display` 순이다. 굵은 글씨는 굵은 글꼴 파일(`boldFace`)로 만들고 `fontWeight`를 쓰지 않는다.
 
 ## 4. 롤컷
 
